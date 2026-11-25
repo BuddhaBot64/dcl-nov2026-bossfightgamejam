@@ -2,6 +2,7 @@ import {
   Entity,
   engine,
   ColliderLayer,
+  InputAction,
   Material,
   MeshCollider,
   MeshRenderer,
@@ -9,7 +10,7 @@ import {
   TriggerArea,
   Transform
 } from '@dcl/sdk/ecs'
-import { triggerAreaEventsSystem } from '@dcl/sdk/ecs'
+import { inputSystem, triggerAreaEventsSystem } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 
 const CENTER_X = 24
@@ -123,6 +124,7 @@ export function setupRotationPrototype(): void {
   // avatar inconsistently, so simulate the rotating floor as a conveyor force.
   const carryForceSource = engine.addEntity()
   let previousRadius: number | undefined
+  let heldRadius: number | undefined
   engine.addSystem((dt: number) => {
     elapsed += dt
     const floorAngle = elapsed * RING_ANGULAR_SPEED
@@ -167,21 +169,23 @@ export function setupRotationPrototype(): void {
       const dz = playerPosition.z - CENTER_Z
       const radius = Math.hypot(dx, dz)
       if (radius > 0.1 && radius < 22 && playerPosition.y < 2.5) {
+        const isSteering = [
+          InputAction.IA_FORWARD,
+          InputAction.IA_BACKWARD,
+          InputAction.IA_LEFT,
+          InputAction.IA_RIGHT
+        ].some((action) => inputSystem.isPressed(action))
+        if (isSteering || heldRadius === undefined) heldRadius = radius
+
         const radialVelocity = previousRadius === undefined || dt <= 0
           ? 0
           : (radius - previousRadius) / dt
-        // Hold the avatar near the closest test ring, rather than always
-        // pulling toward 18 m or letting small outward drift accumulate.
-        let targetRadius = MARKER_RADII[0]
-        for (const markerRadius of MARKER_RADII) {
-          if (Math.abs(markerRadius - radius) < Math.abs(targetRadius - radius)) {
-            targetRadius = markerRadius
-          }
-        }
-        const radialCorrection = Math.max(
-          -12,
-          Math.min(12, (targetRadius - radius) * 3 - radialVelocity * 2.5)
-        )
+        // While the player steers, follow their chosen radius. Once they
+        // release movement, damp drift around that exact radius; never snap
+        // them toward one of the visual marker bands.
+        const radialCorrection = isSteering
+          ? 0
+          : Math.max(-12, Math.min(12, ((heldRadius ?? radius) - radius) * 3 - radialVelocity * 2.5))
         const outwardX = dx / radius
         const outwardZ = dz / radius
         const tangentX = -outwardZ
@@ -202,6 +206,7 @@ export function setupRotationPrototype(): void {
       } else {
         Physics.removeForceFromPlayer(carryForceSource)
         previousRadius = undefined
+        heldRadius = undefined
       }
     }
   })
