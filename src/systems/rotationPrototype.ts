@@ -28,7 +28,7 @@ const TEST_HEALTH_MAX = 100
 
 type FireWall = { entity: Entity; trigger: Entity; baseAngle: number }
 
-export function setupRotationPrototype(): void {
+export function setupRotationPrototype(onPlayerDamage?: (amount: number) => void): void {
   const floor = engine.addEntity()
   Transform.create(floor, {
     position: Vector3.create(CENTER_X, 0.08, CENTER_Z),
@@ -113,6 +113,7 @@ export function setupRotationPrototype(): void {
       if (result.trigger?.entity !== engine.PlayerEntity || testHealth <= 0) return
       const previousHealth = testHealth
       testHealth = Math.max(0, testHealth - FIRE_WALL_DAMAGE)
+      onPlayerDamage?.(FIRE_WALL_DAMAGE)
       console.log(`Fire wall test hit: ${FIRE_WALL_DAMAGE} damage (${previousHealth} -> ${testHealth}/${TEST_HEALTH_MAX} HP).`)
     })
 
