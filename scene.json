@@ -64,5 +64,6 @@
   "skyboxConfig": {
     "transitionMode": 0
   },
-  "landscapeTerrain": false
+  "landscapeTerrain": false,
+  "authoritativeMultiplayer": true
 }
