@@ -1,4 +1,4 @@
-# OFFICE APOCALYPSE
+# PAPER JAM PANIC (WORKING TITLE)
 
 ## Game Design Document
 
@@ -16,7 +16,7 @@
 
 ## 1.1 Concept
 
-Office Apocalypse is a cooperative boss-fight game set inside a chaotic open-plan office.
+Paper Jam Panic is a cooperative boss-fight game set inside a chaotic open-plan office.
 
 Players are tasked with defeating an enormous, malfunctioning commercial office printer. Rather than using conventional weapons, players collect loose paper, turn it into paper balls and throw them at the printer to fill its Jam Meter.
 
@@ -465,7 +465,7 @@ The same panel activation mechanic is used.
 
 All attacks and rotating hazards stop.
 
-## 9.6 Stage 3 — Full Office Apocalypse
+## 9.6 Stage 3 — Full Office Meltdown
 
 - Floor rotation increases.
 - Fire-wall rotation increases.

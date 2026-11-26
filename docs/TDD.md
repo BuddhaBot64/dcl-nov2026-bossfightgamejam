@@ -1,4 +1,4 @@
-﻿# Office Apocalypse â€” Technical Development Plan
+# Paper Jam Panic (Working Title) - Technical Development Plan
 
 **Status:** Implementation plan derived from [`GDD.md`](GDD.md) (v0.1). This document is a handoff for contributors and AI agents; it does not supersede the GDD.
 
