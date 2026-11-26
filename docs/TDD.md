@@ -14,7 +14,7 @@ Build the GDD's cooperative office-printer encounter as an SDK7 scene. Work in s
 
 ### Current project state (updated 2026-11-26)
 
-- **Layout:** 3×3 parcels, `(0,0)` to `(2,2)`, giving a 48×48 m scene. Base `(0,0)`. Arena centre `(24,24)`. Preview spawn is centred in a `21–27 m` range on both horizontal axes; camera target `(24,1,24)`.
+- **Layout:** 3×3 parcels, `(0,0)` to `(2,2)`, giving a 48×48 m scene. Base `(0,0)`. Arena centre `(24,24)`. Spawn `LoungeSpawn` is in the greybox lounge (x 20–28, y 12.3, z 44.5–46.5), camera target `(24,0,24)` — changed from the arena centre on 2026-11-26 for the lobby test, per GDD §13.1.
 - **SDK:** stable `@dcl/sdk` / `@dcl/js-runtime` **7.34.0** (exact pins). The Multiplayer Server (auth-branch) SDK is **not** installed; see §2.
 - **Authored entities:** one Creator Hub Smart Item, `Cover Test Desk` (Wooden Office Desk), at `(24,0,30)`. All other prototype geometry is created in code.
 - **Build:** `npm run build` fails on this machine because Creator Hub's bundled `npm`/`npx` wrapper points to a missing installation. Run `node_modules/.bin/sdk-commands.cmd build` directly; it succeeds. This is an environment issue, not a code issue.
@@ -35,6 +35,7 @@ Keep `src/index.ts` and `src/ui/index.tsx`. Add modules only when the correspond
 | `src/systems/cameraPrototype.ts` | Angled follow `VirtualCamera` and cyan printer proxy |
 | `src/systems/rotationPrototype.ts` | Floor pivot (checkerboard, cyan markers, riding desk), fire walls, floor-carry controller |
 | `src/systems/hazardCollisionPrototype.ts` | Paper/staple/toner cover test against the authored desk |
+| `src/systems/lobbyPrototype.ts` | Greybox lounge, participation terminal, synced countdown, deploy/return |
 
 ### Source of truth
 
@@ -76,10 +77,10 @@ Run each as a small isolated experiment and record outcome, limitations, and fol
 | --- | --- | --- |
 | 1 | Input, aiming, projectile | ✅ Owner-confirmed |
 | 2 | Camera | ✅ Owner-confirmed |
-| 3 | Rotating assembly | ✅ Single-client verified in Explorer (carry, walking, riding furniture); ⚠️ multi-client mismatch open (see below) |
+| 3 | Rotating assembly | ✅ Verified in Explorer (carry, walking, riding furniture); two-client lag measured and accepted (see below) |
 | 4 | Hazard collision | ✅ Confirmed in Explorer console |
 | 5 | Multiplayer sync | ⏸ Not started — blocked by Multiplayer Server toggle (§2) |
-| 6 | Lobby deployment/return | ⏳ Not started |
+| 6 | Lobby deployment/return | ✅ Two-client test passed in Explorer (peer-to-peer) |
 
 1. **Input, aiming, projectile:** move/aim with the angled camera, map the pointer to a floor target, throw a visible arc, confirm predictable landing and cooldown.
 2. **Camera:** player-follow framing that keeps the player readable and the printer partly visible.
@@ -112,9 +113,12 @@ Run each as a small isolated experiment and record outcome, limitations, and fol
 - **Radius hold history:** spring-to-18 m and nearest-marker versions were rejected by the owner; the player-chosen radius hold was approved and is preserved (now a full floor-spot hold).
 - **Fire walls:** three red bars, 120° apart, centred at radius 12, rotating clockwise at 0.12 rad/s (relative speed against the floor is 0.24 rad/s, so they look faster). Per owner request they have **no physical collider**; each has a separate `CL_MAIN_PLAYER` trigger for damage. A four-wall variant was tried and reverted; not a design decision.
 - **Rotating furniture — ✅ approach found:** the earlier trial wrote the *authored* desk's world Transform every frame; after ~12 s all motion stopped and the avatar slid off (likely a runtime error stopping the system). New test: a **code-spawned** desk (same GLB, `CL_PHYSICS` collider) parented to the floor pivot at 9 m. Results: it rides the floor smoothly; the player standing nearby keeps a constant gap (both carried identically); walking into the moving desk is blocked cleanly at its edge with no stutter; no errors over several minutes. The authored `Cover Test Desk` is left static for the cover test (`setupHazardCollisionPrototype` runs first so it finds the authored desk, not the riding copy). **For the real arena:** parent authored furniture, pickups, bins and panels to a floor pivot (set `Transform.parent` at startup) rather than writing world transforms per entity.
-- **⚠️ Open — multi-client mismatch (next to fix after Phase 1):** in a two-client test each player sees themself on a cyan marker, but the other player appears off it. Causes: (a) each client started the ring phase at its own load time; (b) remote avatars are displayed with network latency/interpolation — the ring moves ~2.2 m/s at 18 m, so ~0.3 s delay ≈ 0.6 m offset; (c) client clock skew.
+- **Multi-client mismatch (resolved: measured and accepted):** in a two-client test each player sees themself on a cyan marker, but the other player appears off it. Causes: (a) each client started the ring phase at its own load time; (b) remote avatars are displayed with network latency/interpolation — the ring moves ~2.2 m/s at 18 m, so ~0.3 s delay ≈ 0.6 m offset; (c) client clock skew.
   - **(a) fixed and tested:** ring phase is now `(Date.now() / 1000 mod period) × ω`. Verified: the floor angle carried on continuously across a scene reload (no reset to 0), and desk positions predicted from the wall clock alone matched the running scene. A true two-client check still needs two signed-in accounts.
   - **(b)** cannot be removed by scene code; plan tolerant hit/marker areas. **(c)** PC clocks can differ by up to ~1 s (≈ 2.5 m at the rim); under the Multiplayer Server the phase should come from server time.
+  - **Two-client test (2026-11-26, multi-instance preview, two accounts, same PC):** `setupSyncDiagnostic` (enable `DEBUG_SYNC_LOG`) logs each player's floor-relative position once a second in each client. Both players standing still: player at 18 m — own client φ = 0.4623, other client shows 0.3898 (Δ 0.0725 rad ≈ **1.3 m behind**); player at 12 m — own 1.9879, other shows 1.9129 (Δ 0.075 rad ≈ **0.9 m behind**). Both directions show the same **≈ 0.6 s display delay** of remote avatars (Δφ / ω). Ring phase itself matched exactly (same machine, so clock skew was not tested). Conclusion: (a) is fixed; the remaining mismatch is entirely remote-avatar display delay, ≈ ω × r × 0.6 s (≈ 1.5 m at the rim at 0.12 rad/s; grows with Stage 3 speed).
+  - **Options considered:** remote avatars' Transforms are engine-controlled, so the only "fix" is hiding real avatars in the arena (`AvatarModifierArea` `AMT_HIDE_AVATARS`, excluding self) and drawing an `AvatarShape` stand-in per remote player, placed 0.6 s ahead along the ring. Rejected for now: the engine walks `AvatarShape`s to their target with a walk cycle and turns them to face travel, so a player standing still on the floor would appear to walk sideways; stand-ins also lose emotes. **Owner decision (2026-11-26): accepted** — treat the lag as cosmetic (damage, pickups and panels are judged by each player's own client, so it isn't unfair), and keep hit/marker areas tolerant.
+  - **Related risk found:** GDD §4.2 wants player-to-player collision. If remote avatars collide at all, they would collide at their *delayed* positions (~1 m off on the ring). Needs its own check.
 
 **4. Hazard collision — ✅**
 - Wall contact: Explorer console logged `Fire wall test hit: 50 damage (100 -> 50/100 HP)` with zero errors; still fires after colliders were removed.
@@ -122,7 +126,13 @@ Run each as a small isolated experiment and record outcome, limitations, and fol
 
 **5. Multiplayer sync — ⏸ blocked** (see §2). Serverless `syncEntity` uses last-write-wins CRDTs, so simultaneous pickup/panel claims have no atomic arbitration; this is why the server path was chosen.
 
-**6. Lobby deployment/return — ⏳ not started.**
+**6. Lobby deployment/return — ✅ (2026-11-26, two clients, peer-to-peer sync)**
+- **Build:** `lobbyPrototype.ts` adds a greybox Executive Lounge 12 m up on the north side (solid sides, transparent glass strip x 18–30, glass observation window, walls) and a clickable participation terminal with a billboard status label. The arena camera and paper throwing switch on only when the player is on the arena floor (y < 6); the lounge keeps the normal camera.
+- **Sync design (no server):** each player owns one synced `LobbyParticipant` record (address, joined) and only ever writes their own — so joins can't overwrite each other, and a disconnected player's record disappears automatically. One shared `LobbyState` (sync ID 1) holds two timestamps, `countdownEndsAt` and `encounterEndsAt`; every client derives the phase (idle / countdown / active) from its own clock, so no one has to broadcast transitions. The participant list locks at the countdown→active moment; each client teleports only itself (`movePlayerTo`).
+- **Deployment:** participants go to radius 10 in the gaps between the three fire-wall paths (60° + 120°·i, offset by the current wall angle); more than 3 are spread evenly. Return: participants are moved back to the lounge and their join flag cleared when the encounter ends. Stand-in encounter length 20 s, countdown 10 s.
+- **Results:** (1) A joined, B stayed: both clients entered countdown in the same second with the same list; at lock both logged `[0x4f5e]`; A deployed into a gap and was carried by the floor; B logged "spectating" and stayed in the lounge with the normal camera; A returned to the lounge on time. (2) Both joined (B started, A joined mid-countdown): both clients locked `[0x4f5e,0x9805]`; deployed to different gaps (1/2, 2/2); B's camera switched to the arena camera; both returned together. (3) A joined then withdrew: countdown cancelled on both clients in the same second; nobody deployed.
+- **Not yet tested:** late joiner arriving mid-countdown or mid-encounter; a participant disconnecting during the countdown (code cancels after 1.5 s with zero participants); two players clicking at the exact same instant (last-write-wins on `LobbyState`; both writes are near-identical timestamps, so harmless); clock skew between different PCs (phase boundaries would differ by the skew); the GDD's central pop-up and participant-only HUD (Phase 4).
+- **Note for Phase 4:** this all works peer-to-peer. The Multiplayer Server would make the lock and the timeline authoritative and remove the clock-skew issue. Fire walls currently rotate from the start; in the real game they begin in Stage 2, so spawning into a gap is only guaranteed safe at deploy time.
 
 ### Phase 2 — Playable single-client combat slice
 

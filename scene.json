@@ -32,25 +32,25 @@
   },
   "spawnPoints": [
     {
-      "name": "SpawnArea1",
+      "name": "LoungeSpawn",
       "default": true,
       "position": {
         "x": [
-          21,
-          27
+          20,
+          28
         ],
         "y": [
-          0,
-          0
+          12.300000190734863,
+          12.300000190734863
         ],
         "z": [
-          21,
-          27
+          44.5,
+          46.5
         ]
       },
       "cameraTarget": {
         "x": 24,
-        "y": 1,
+        "y": 0,
         "z": 24
       }
     }

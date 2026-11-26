@@ -25,6 +25,7 @@ const ARENA_MIN = 0.5
 const ARENA_MAX = 47.5
 const ARENA_CENTER = Vector3.create(24, 0.1, 24)
 const PROJECTILE_SPEED = 9
+const ARENA_MAX_PLAYER_Y = 6
 
 function makeMarker(color: Color4, scale: number): Entity {
   const entity = engine.addEntity()
@@ -84,6 +85,8 @@ export function setupAimPrototype(): void {
       if (command.state !== PointerEventType.PET_DOWN || command.button !== InputAction.IA_POINTER) continue
 
       const player = Transform.getOrNull(engine.PlayerEntity)
+      // Only throw from the arena floor, not from the lounge above it.
+      if (player && player.position.y > ARENA_MAX_PLAYER_Y) continue
       const start = player
         ? Vector3.create(player.position.x, player.position.y + 1, player.position.z)
         : Vector3.create(24, 1, 24)

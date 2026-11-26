@@ -8,6 +8,7 @@ import {
   MeshCollider,
   MeshRenderer,
   Physics,
+  PlayerIdentityData,
   TriggerArea,
   Transform
 } from '@dcl/sdk/ecs'
@@ -47,19 +48,43 @@ const SELF_MOVE_SPEED = 1.0
 const MAX_HOLD_CORRECTION_SPEED = 0.5
 const VELOCITY_SMOOTHING = 0.35
 const DEBUG_CARRY_LOG = false // set true to log carry accuracy once a second
+const DEBUG_SYNC_LOG = false // two-player floor-position comparison, see setupSyncDiagnostic
 const DEBUG_LOG_SECONDS = 1
 
 type FireWall = { entity: Entity; trigger: Entity; baseAngle: number }
 
 /** Floor angle from wall-clock time, so every client shows the same phase
  *  regardless of when it loaded the scene. */
-function currentFloorAngle(): number {
+export function currentFloorAngle(): number {
   return ((Date.now() / 1000) % ROTATION_PERIOD_SECONDS) * RING_ANGULAR_SPEED
 }
 
 function yawFromAngle(angle: number): Quaternion {
   // Positive angle = anticlockwise as seen from above (x right, z up the screen).
   return Quaternion.fromEulerDegrees(0, (-angle * 180) / Math.PI, 0)
+}
+
+/** Two-player check: once a second, log every player's position relative to
+ *  the turning floor (radius, floor angle). Run in two clients and compare what
+ *  each client reports for the same address. */
+function setupSyncDiagnostic(): void {
+  let elapsed = 0
+  engine.addSystem((dt: number) => {
+    elapsed += dt
+    if (elapsed < 1) return
+    elapsed = 0
+    const floorAngle = currentFloorAngle()
+    const parts: string[] = []
+    for (const [entity, identity, transform] of engine.getEntitiesWith(PlayerIdentityData, Transform)) {
+      const dx = transform.position.x - CENTER_X
+      const dz = transform.position.z - CENTER_Z
+      let phi = Math.atan2(dz, dx) - floorAngle
+      phi = Math.atan2(Math.sin(phi), Math.cos(phi))
+      const who = entity === engine.PlayerEntity ? 'self' : 'remote'
+      parts.push(`${who}:${identity.address.slice(0, 6)} r=${Math.hypot(dx, dz).toFixed(2)} phi=${phi.toFixed(4)}`)
+    }
+    console.log(`SyncDiag t=${Date.now()} ${parts.join(' | ')}`)
+  })
 }
 
 export function setupRotationPrototype(): void {
@@ -153,6 +178,8 @@ export function setupRotationPrototype(): void {
 
     fireWalls.push({ entity: wall, trigger, baseAngle: angle })
   }
+
+  if (DEBUG_SYNC_LOG) setupSyncDiagnostic()
 
   const carryForceSource = engine.addEntity()
   let previousPosition: Vector3 | undefined

@@ -609,6 +609,10 @@
             "email": "",
             "tags": [],
             "layout": {
+              "base": {
+                "x": 0,
+                "y": 0
+              },
               "parcels": [
                 {
                   "x": 0,
@@ -646,44 +650,40 @@
                   "x": 2,
                   "y": 2
                 }
-              ],
-              "base": {
-                "x": 0,
-                "y": 0
-              }
+              ]
             },
             "silenceVoiceChat": false,
             "disablePortableExperiences": false,
             "spawnPoints": [
               {
-                "name": "SpawnArea1",
+                "name": "LoungeSpawn",
                 "default": true,
                 "position": {
                   "x": {
                     "$case": "range",
                     "value": [
-                      21,
-                      27
+                      20,
+                      28
                     ]
                   },
                   "y": {
                     "$case": "range",
                     "value": [
-                      0,
-                      0
+                      12.300000190734863,
+                      12.300000190734863
                     ]
                   },
                   "z": {
                     "$case": "range",
                     "value": [
-                      21,
-                      27
+                      44.5,
+                      46.5
                     ]
                   }
                 },
                 "cameraTarget": {
                   "x": 24,
-                  "y": 1,
+                  "y": 0,
                   "z": 24
                 }
               }

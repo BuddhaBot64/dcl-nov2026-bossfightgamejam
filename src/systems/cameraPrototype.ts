@@ -33,8 +33,17 @@ export function setupCameraPrototype(): void {
     emissiveIntensity: 0.35
   })
 
+  let arenaCameraActive = true
   engine.addSystem(() => {
     const player = Transform.getOrNull(engine.PlayerEntity)
+    // Use the angled arena camera only on the arena floor; the lounge above
+    // keeps the normal player camera.
+    const inArena = !player || player.position.y < 6
+    if (inArena !== arenaCameraActive) {
+      arenaCameraActive = inArena
+      MainCamera.createOrReplace(engine.CameraEntity, inArena ? { virtualCameraEntity: camera } : {})
+    }
+    if (!inArena) return
     const dx = player ? player.position.x - ARENA_CENTER.x : 0
     const dz = player ? player.position.z - ARENA_CENTER.z : 0
     const separation = Math.sqrt(dx * dx + dz * dz)
