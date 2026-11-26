@@ -23,6 +23,7 @@ const REFERENCE_CARRY_FORCE = 20.25
 const CARRY_FORCE_TRIM = -0.2
 const CARRY_FORCE = REFERENCE_CARRY_FORCE * (RING_ANGULAR_SPEED / REFERENCE_RING_SPEED) + CARRY_FORCE_TRIM
 const TWO_PI = Math.PI * 2
+const FIRE_WALL_COUNT = 3
 const FIRE_WALL_DAMAGE = 50
 const TEST_HEALTH_MAX = 100
 
@@ -77,8 +78,8 @@ export function setupRotationPrototype(onPlayerDamage?: (amount: number) => void
   let elapsed = 0
   let testHealth = TEST_HEALTH_MAX
   const fireWalls: FireWall[] = []
-  for (let i = 0; i < 3; i++) {
-    const angle = (i * TWO_PI) / 3
+  for (let i = 0; i < FIRE_WALL_COUNT; i++) {
+    const angle = (i * TWO_PI) / FIRE_WALL_COUNT
     const radius = 12
     const position = Vector3.create(
       CENTER_X + Math.cos(angle) * radius,
@@ -119,7 +120,7 @@ export function setupRotationPrototype(onPlayerDamage?: (amount: number) => void
 
     fireWalls.push({ entity: wall, trigger, baseAngle: angle })
   }
-  console.log(`Fire wall damage test ready: ${TEST_HEALTH_MAX} HP; ${FIRE_WALL_DAMAGE} damage per contact.`)
+  console.log(`Fire wall test ready: ${FIRE_WALL_COUNT} rotating walls; ${TEST_HEALTH_MAX} HP; ${FIRE_WALL_DAMAGE} damage per contact.`)
 
   // Keep the collision surface stationary. Rotating a collider carries the
   // avatar inconsistently, so simulate the rotating floor as a conveyor force.

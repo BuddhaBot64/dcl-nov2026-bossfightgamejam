@@ -128,6 +128,7 @@ Run each as a small isolated scene/code experiment and record outcome, limitatio
 - Owner chose to defer Multiplayer Server enablement and continue with the local combat slice. Keep its state model isolated from networking so it can later be moved behind the selected server architecture.
 - Extended the local controller with a three-second countdown, shared timer, stage thresholds, jam carry, health, ammo, throw cooldown, damage/invulnerability/respawn state, ammo bundle collection, and reset state. Kept the five-minute timer, 0.4-second cooldown, and 10% jam per hit configurable; the latter two remain provisional.
 - Connected the aim prototype to this model: the first click starts the countdown, throws spend ammo, an impact near the red printer proxy adds jam, and clicks during activation advance the stage. Added a green local ammo bundle and routed rotating-wall contact damage into encounter health.
+- Owner requested a four-wall comparison, then asked to restore three walls. The prototype is back to three evenly spaced bars; the four-wall variant was not recorded as a playtest result or design decision.
 - This is an in-progress combat slice, not the Phase 2 exit: it has no HUD, printer attack scheduler/telegraphs, panel activation, or owner-played end-to-end/reset pass yet. Multiplayer Server setup and synchronization remain deferred by the owner.
 
 ### Phase 3 â€” Encounter hazards and activation
