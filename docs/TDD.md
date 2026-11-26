@@ -51,12 +51,18 @@ Use authored scene entities for static office geometry, printer, supplies, cover
 
 Keep gameplay rules independent of presentation. The encounter model owns phase, stage, timer, jam progress, active attack, panel progress, and reset state. Separate modules handle input/aiming, combat, hazards, player state, HUD, lobby flow, and presentation. Keep tuning values in one configuration module so provisional GDD values can be adjusted easily.
 
-### Multiplayer approach (owner choice: Multiplayer Server — currently deferred)
+### Multiplayer approach: Multiplayer Server — ENABLED (2026-11-26)
 
-- **Chosen direction:** the owner selected Decentraland's Multiplayer Server (authoritative server) over serverless peer-to-peer sync.
-- **Blocker:** the supported way to enable it is Creator Hub's *Scene → Settings → Advanced → Enable Multiplayer Server*, which switches the SDK branch and sets `authoritativeMultiplayer` in `scene.json` together. This Creator Hub build (0.58.0) does not show that control. The CLI fallback requires editing `scene.json`, which is editor-owned, so it has not been used. A limitation report was queued (`creator-hub-multiplayer-server-toggle-missing`). Publishing or sharing the scene is **not** a prerequisite.
-- **Status:** the project remains on stable SDK 7.34.0. When the toggle becomes available, pin both SDK packages to the same exact auth-branch build (no `latest`, `next`, or ranges).
-- **Consequence of deferring:** keep encounter state isolated from networking (as `src/game/encounter.ts` is) so it can move behind the server later with minimal rework.
+- **Owner choice:** Decentraland's Multiplayer Server (authoritative server) over serverless peer-to-peer sync.
+- **How it was enabled without the missing Creator Hub checkbox:** Creator Hub 0.58.0 has no *Enable Multiplayer Server* control, but its code already honours `authoritativeMultiplayer` in `scene.json` (starts/restarts the server, handles server storage on publish). The server SDK was installed with the working system npm (`C:Program Files
+odejs
+pm.cmd`; Creator Hub's bundled npm is broken on this machine): `npm install --save-exact @dcl/sdk@auth-server @dcl/js-runtime@auth-server`. Its build step then added `"authoritativeMultiplayer": true` to `scene.json` itself (nobody hand-edited the file) plus a `server-logs` script. After closing and reopening the scene, Creator Hub reports `multiplayerServer: true`, and the flag survived Creator Hub rewriting `scene.json`.
+- **Pins:** `@dcl/sdk` and `@dcl/js-runtime` = `7.34.1-45870774320.commit-456d0c1` (exact). The `upgrade-sdk` scripts were removed because they install `@latest`, which has no server APIs. To update later, reinstall from the `auth-server` tag with `--save-exact`.
+- **Verified:** on Play, Creator Hub starts `@dcl-regenesislabs/bevy-headless-server` against the local preview. `src/shared/serverHeartbeat.ts`: the server writes a synced timestamp every 2 s (server-only writes enforced with `validateBeforeChange`); the client logged heartbeats arriving ~75 ms after the server sent them.
+- **Code rule:** `main()` now runs on the server too. `src/index.ts` branches on `isServer()`: the server runs only server code; clients run the prototypes. Keep client-only work (camera, input, UI, player physics) out of the server path.
+- **Install note:** npm 11 skips package install scripts unless approved; the skipped `@dcl/sdk-commands` postinstall only downloads AI context files, so this is harmless.
+- **To undo:** check out `main` (pre-server), or reinstall `7.34.0` and set the flag back to `false` (via the Creator Hub checkbox once it exists).
+- **Official checkbox:** five daily cloud checks (27 Nov–1 Dec) watch for a Creator Hub release that adds it; when it ships, prefer it for future changes.
 
 ## 3. Ordered development plan
 
@@ -79,7 +85,7 @@ Run each as a small isolated experiment and record outcome, limitations, and fol
 | 2 | Camera | ✅ Owner-confirmed |
 | 3 | Rotating assembly | ✅ Verified in Explorer (carry, walking, riding furniture); two-client lag measured and accepted (see below) |
 | 4 | Hazard collision | ✅ Confirmed in Explorer console |
-| 5 | Multiplayer sync | ⏸ Not started — blocked by Multiplayer Server toggle (§2) |
+| 5 | Multiplayer sync | ⏳ Server enabled and verified (heartbeat); two-client encounter sync test next |
 | 6 | Lobby deployment/return | ✅ Two-client test passed in Explorer (peer-to-peer) |
 
 1. **Input, aiming, projectile:** move/aim with the angled camera, map the pointer to a floor target, throw a visible arc, confirm predictable landing and cooldown.
@@ -124,7 +130,7 @@ Run each as a small isolated experiment and record outcome, limitations, and fol
 - Wall contact: Explorer console logged `Fire wall test hit: 50 damage (100 -> 50/100 HP)` with zero errors; still fires after colliders were removed.
 - Cover: the `Cover Test Desk` GLB has a `Desk_Collider` mesh on `CL_PHYSICS`. Console logged `Paper spray BLOCKED by the desk`, `Staples passed through the desk`, `Toner passed through the desk`. These are visual probes only — no damage, fan or wave patterns.
 
-**5. Multiplayer sync — ⏸ blocked** (see §2). Serverless `syncEntity` uses last-write-wins CRDTs, so simultaneous pickup/panel claims have no atomic arbitration; this is why the server path was chosen.
+**5. Multiplayer sync — ⏳ unblocked** (see §2): server running, heartbeat verified. Serverless `syncEntity` uses last-write-wins CRDTs, so simultaneous pickup/panel claims have no atomic arbitration; this is why the server path was chosen.
 
 **6. Lobby deployment/return — ✅ (2026-11-26, two clients, peer-to-peer sync)**
 - **Build:** `lobbyPrototype.ts` adds a greybox Executive Lounge 12 m up on the north side (solid sides, transparent glass strip x 18–30, glass observation window, walls) and a clickable participation terminal with a billboard status label. The arena camera and paper throwing switch on only when the player is on the arena floor (y < 6); the lounge keeps the normal camera.
@@ -209,7 +215,7 @@ Prefer small modules with clear inputs over a monolithic `index.ts`. Avoid per-f
 
 Do not silently resolve these. Keep them configurable or ask for a design decision when one blocks a build step.
 
-- Enabling the Multiplayer Server (blocked by the missing Creator Hub toggle) and its sync constraints.
+- Multiplayer Server sync constraints (to be found in the Phase 1 item 5 test).
 - Multi-client rotation mismatch tolerance (§3, Phase 1 item 3).
 - Furniture rotation is proven with a code-spawned desk on a floor pivot; parenting *authored* Creator Hub entities to the pivot at runtime is still to be confirmed.
 - Maximum players and difficulty scaling.
