@@ -78,7 +78,7 @@ export function setupHazardCollisionPrototype(): void {
   }
 
   if (coverEntity === undefined) {
-    console.warn('Cover test: Wooden Office Desk was not found; add it in Creator Hub first.')
+    console.log('Cover test: Wooden Office Desk was not found; add it in Creator Hub first.')
     return
   }
 
@@ -140,7 +140,7 @@ export function setupHazardCollisionPrototype(): void {
           shot.blockedByCover = true
           console.log('Cover test: Paper spray BLOCKED by the desk.')
         } else {
-          console.warn('Cover test: Paper spray had no desk collision; it will continue.')
+          console.log('Cover test: Paper spray had no desk collision; it will continue.')
         }
 
         engine.removeEntity(shot.rayEntity)

@@ -26,11 +26,6 @@ const ARENA_MAX = 47.5
 const ARENA_CENTER = Vector3.create(24, 0.1, 24)
 const PROJECTILE_SPEED = 9
 
-export interface AimPrototypeCallbacks {
-  onFire?: () => boolean
-  onImpact?: (target: Vector3) => void
-}
-
 function makeMarker(color: Color4, scale: number): Entity {
   const entity = engine.addEntity()
   Transform.create(entity, { position: ARENA_CENTER, scale: Vector3.create(scale, scale, scale) })
@@ -43,13 +38,10 @@ function clampToArena(value: number): number {
   return Math.max(ARENA_MIN, Math.min(ARENA_MAX, value))
 }
 
-export function setupAimPrototype(callbacks: AimPrototypeCallbacks = {}): void {
+export function setupAimPrototype(): void {
   const reticle = makeMarker(Color4.create(1, 0.85, 0.1, 1), 0.24)
-  const printerProxy = makeMarker(Color4.create(0.95, 0.12, 0.04, 1), 1.25)
-  Transform.getMutable(printerProxy).position = Vector3.create(ARENA_CENTER.x, 1.3, ARENA_CENTER.z)
   let aimTarget = ARENA_CENTER
   let lastRootTimestampSeen = 0
-  let diagnosticElapsed = 0
 
   engine.addSystem((dt: number) => {
     // Read this component during the system tick so we see the latest input
@@ -90,7 +82,6 @@ export function setupAimPrototype(callbacks: AimPrototypeCallbacks = {}): void {
       if (command.timestamp <= lastRootTimestampSeen) continue
       newestTimestamp = Math.max(newestTimestamp, command.timestamp)
       if (command.state !== PointerEventType.PET_DOWN || command.button !== InputAction.IA_POINTER) continue
-      if (callbacks.onFire && !callbacks.onFire()) continue
 
       const player = Transform.getOrNull(engine.PlayerEntity)
       const start = player
@@ -102,21 +93,9 @@ export function setupAimPrototype(callbacks: AimPrototypeCallbacks = {}): void {
       const projectile = makeMarker(Color4.create(1, 1, 1, 1), 0.18)
       Transform.getMutable(projectile).position = start
       shots.push({ entity: projectile, start, target: aimTarget, elapsed: 0, duration })
-      console.log('Aim prototype: ground click detected; shot target:', aimTarget)
+      console.log(`Aim prototype: ground click detected; shot target: ${JSON.stringify(aimTarget)}`)
     }
     lastRootTimestampSeen = newestTimestamp
-
-    diagnosticElapsed += dt
-    if (diagnosticElapsed >= 2) {
-      diagnosticElapsed = 0
-      console.log('Aim prototype ray:', {
-        cameraAvailable: !!camera,
-        cameraY: camera?.position.y,
-        rayX: ray?.x,
-        rayY: ray?.y,
-        rayZ: ray?.z
-      })
-    }
 
     for (let i = shots.length - 1; i >= 0; i--) {
       const shot = shots[i]
@@ -130,7 +109,6 @@ export function setupAimPrototype(callbacks: AimPrototypeCallbacks = {}): void {
       )
 
       if (t >= 1) {
-        callbacks.onImpact?.(shot.target)
         engine.removeEntity(shot.entity)
         shots.splice(i, 1)
       }

@@ -8,203 +8,205 @@ Build the GDD's cooperative office-printer encounter as an SDK7 scene. Work in s
 
 ### Phase 0 inventory (2026-11-25)
 
-- Creator Hub reports scene **Boss Fight**, one parcel (`0,0`), base `0,0`, default spawn `SpawnArea1` (range `x/z: 0â€“3`, `y: 0`), camera target `(8,1,8)`, SDK runtime 7, and `@dcl/sdk` / `@dcl/js-runtime` set to `latest`.
-- The live Creator Hub scene currently has **zero authored entities**. There are no existing scene entity names, parent groups, or asset conventions to preserve yet.
-- `src/index.ts` is the SDK template: it exports `main()`, imports `engine`, and has no gameplay systems. Its `setupUi()` call is commented out. `src/ui/index.tsx` is the generated React-ECS UI entry point and currently renders an empty root.
-- No additional gameplay modules exist under `src/`. Keep the existing UI entry point generated/editor-managed; put future UI components in their own files under `src/ui/` and render them from that entry point as appropriate.
-- Phase 0 is complete as an inventory only. No scene graph, metadata, or source code was changed.
-- **Layout update:** The owner later requested nine times the area. Creator Hub settings now define a 3Ã—3 layout: nine adjacent parcels from `(0,0)` through `(2,2)`, giving a 48Ã—48 m local scene area. Base remains `(0,0)`; the preview spawn is now centered in the arena around `(24,24)` for the rotating-floor prototype, with camera target `(24,1,24)`. The live scene graph still has no authored entities; the code's cyan printer proxy is centered at `(24,24)`.
+- Creator Hub reported scene **Boss Fight**, one parcel (`0,0`), base `0,0`, default spawn `SpawnArea1`, camera target `(8,1,8)`, SDK runtime 7. The live scene had **zero authored entities**.
+- `src/index.ts` was the SDK template (exports `main()`, no systems). `src/ui/index.tsx` is the generated React-ECS UI entry point and renders an empty root.
+- Phase 0 was an inventory only; no scene graph, metadata, or code was changed.
+
+### Current project state (updated 2026-11-26)
+
+- **Layout:** 3×3 parcels, `(0,0)` to `(2,2)`, giving a 48×48 m scene. Base `(0,0)`. Arena centre `(24,24)`. Preview spawn is centred in a `21–27 m` range on both horizontal axes; camera target `(24,1,24)`.
+- **SDK:** stable `@dcl/sdk` / `@dcl/js-runtime` **7.34.0** (exact pins). The Multiplayer Server (auth-branch) SDK is **not** installed; see §2.
+- **Authored entities:** one Creator Hub Smart Item, `Cover Test Desk` (Wooden Office Desk), at `(24,0,30)`. All other prototype geometry is created in code.
+- **Build:** `npm run build` fails on this machine because Creator Hub's bundled `npm`/`npx` wrapper points to a missing installation. Run `node_modules/.bin/sdk-commands.cmd build` directly; it succeeds. This is an environment issue, not a code issue.
+- **Explorer MCP (cause found 2026-11-26):** Creator Hub launches Explorer with `mcp-port=<random>` as the last deep-link value, Windows appends `/` (`mcp-port=60875/`), parsing fails, and Explorer silently listens on its default `8123` while Creator Hub polls the random port — hence every "fetch failed". **Workaround:** run a local TCP relay from the requested port to `8123` before calling `launch_preview` (a watcher reads the port from the new `Decentraland.exe` command line and starts the relay). With it, `launch_preview`, `get_scene_state` and `get_scene_logs` work. Close any existing Explorer first. Real fix belongs in Creator Hub (put a harmless parameter last in the deep link).
 
 ### Proposed authored entity naming convention
 
-Since the scene is empty, use stable, descriptive PascalCase names for authored entities, with a common prefix for repeated gameplay groups. Suggested examples: `Arena_Floor`, `Arena_Boss_Printer`, `Arena_Spawn_01`, `Arena_Pickup_01`, `Arena_Panel_01`, `Arena_Bin_01`, `Arena_FireWall_01`, `Lobby_ParticipationTerminal`. For repeated objects, use zero-padded numbers. Treat these as a proposal for upcoming scene authoring, not existing names or a GDD design decision. Code should resolve exact stable authored identifiers once and cache entity references.
+Use stable, descriptive PascalCase names for authored entities, with a common prefix for repeated gameplay groups, e.g. `Arena_Floor`, `Arena_Boss_Printer`, `Arena_Spawn_01`, `Arena_Pickup_01`, `Arena_Panel_01`, `Arena_Bin_01`, `Arena_FireWall_01`, `Lobby_ParticipationTerminal`. Use zero-padded numbers for repeats. This is a proposal, not a GDD decision. Code should resolve stable authored identifiers once and cache entity references.
 
-### Proposed source layout
+### Source layout
 
-Retain `src/index.ts` and `src/ui/index.tsx`. Add modules only when the corresponding phase starts: `src/config/` for tuning, `src/game/` for encounter state/transitions, `src/systems/` for runtime behavior, and separate component files under `src/ui/`. Avoid creating empty directories or scaffolding ahead of implementation.
+Keep `src/index.ts` and `src/ui/index.tsx`. Add modules only when the corresponding phase starts: `src/config/` for tuning, `src/game/` for encounter state/transitions, `src/systems/` for runtime behaviour, and separate component files under `src/ui/`. Current files:
+
+| File | Purpose |
+| --- | --- |
+| `src/index.ts` | `main()`; starts the Phase 1 prototypes (no gameplay logic) |
+| `src/systems/aimPrototype.ts` | Cursor marker and paper-ball arc |
+| `src/systems/cameraPrototype.ts` | Angled follow `VirtualCamera` and cyan printer proxy |
+| `src/systems/rotationPrototype.ts` | Floor pivot (checkerboard, cyan markers, riding desk), fire walls, floor-carry controller |
+| `src/systems/hazardCollisionPrototype.ts` | Paper/staple/toner cover test against the authored desk |
 
 ### Source of truth
 
 - The GDD records player-facing intent and design decisions. A value labelled provisional or TBD must stay configurable and must not be presented as settled.
 - This TDD records implementation sequencing and technical boundaries. Update it when a prototype changes the feasible approach.
 - Creator Hub owns the scene graph and metadata. Never edit `assets/scene/main.composite`, `main.crdt`, or `scene.json` on disk. Use Creator Hub scene tools for static entities and metadata.
-- Code lives under `src/`; `src/index.ts` must continue exporting `main()` and register systems from within `main()`.
+- Code lives under `src/`; `src/index.ts` must keep exporting `main()` and register systems inside `main()`.
 - `bin/` is generated output. Do not edit it.
 
 ## 2. Technical direction
 
-Use authored scene entities for static office geometry, printer, supplies, cover, panels, and lobby props. Runtime code should find and operate on those authored entities by stable names/tags, rather than recreating static scenery. Spawn transient gameplay objects (paper projectiles, hit effects, emergency drops) from code only when needed.
+Use authored scene entities for static office geometry, printer, supplies, cover, panels, and lobby props. Runtime code should find and operate on those entities by stable names, rather than recreating static scenery. Spawn transient gameplay objects (paper projectiles, hit effects, emergency drops) from code only when needed.
 
-Keep gameplay rules independent of presentation. The encounter model should own phase, stage, timer, jam progress, active attack, panel progress, and reset state. Separate modules should handle input/aiming, combat, hazards, player state, HUD, lobby flow, and presentation. Keep tuning values in one configuration module so provisional GDD values can be adjusted without hunting through systems.
+Keep gameplay rules independent of presentation. The encounter model owns phase, stage, timer, jam progress, active attack, panel progress, and reset state. Separate modules handle input/aiming, combat, hazards, player state, HUD, lobby flow, and presentation. Keep tuning values in one configuration module so provisional GDD values can be adjusted easily.
 
-### Multiplayer Server and SDK branch
+### Multiplayer approach (owner choice: Multiplayer Server — currently deferred)
 
-**Confirmed technical direction:** Use the Decentraland auth branch for multiplayer. Pin both SDK packages to the same auth-branch build so routine dependency updates cannot move the project back to a non-multiplayer branch. Do not use `latest`, `next`, or a version range for these packages.
-
-```json
-{
-  "@dcl/js-runtime": "7.32.1-41691874543.commit-3063788",
-  "@dcl/sdk": "7.32.1-41691874543.commit-3063788"
-}
-```
-
-The project manifest must keep these exact pins. Prototype the Multiplayer Server integration with two clients before building the full encounter, including shared encounter transitions, timer and jam progress, single-claim pickups, panel activation, attack timing, disconnects, and spectators. Record any branch-specific constraints discovered during the prototype here.
+- **Chosen direction:** the owner selected Decentraland's Multiplayer Server (authoritative server) over serverless peer-to-peer sync.
+- **Blocker:** the supported way to enable it is Creator Hub's *Scene → Settings → Advanced → Enable Multiplayer Server*, which switches the SDK branch and sets `authoritativeMultiplayer` in `scene.json` together. This Creator Hub build (0.58.0) does not show that control. The CLI fallback requires editing `scene.json`, which is editor-owned, so it has not been used. A limitation report was queued (`creator-hub-multiplayer-server-toggle-missing`). Publishing or sharing the scene is **not** a prerequisite.
+- **Status:** the project remains on stable SDK 7.34.0. When the toggle becomes available, pin both SDK packages to the same exact auth-branch build (no `latest`, `next`, or ranges).
+- **Consequence of deferring:** keep encounter state isolated from networking (as `src/game/encounter.ts` is) so it can move behind the server later with minimal rework.
 
 ## 3. Ordered development plan
 
-### Phase 0 â€” Project and scene inventory
+### Phase 0 — Project and scene inventory ✅
 
-1. Inspect the current Creator Hub scene, project dependencies, `src/index.ts`, and UI entry point. Record existing authored entities and naming conventions before modifying anything.
-2. Agree on stable names/tags for arena, boss, lobby, spawn points, panels, pickups, bins, and rotating assemblies. Keep the scene graph edits in Creator Hub.
-3. Establish a small module layout under `src/` (suggested: `game/`, `systems/`, `ui/`, `config/`) without moving existing code unnecessarily.
-4. Record SDK and platform constraints discovered during prototypes here; do not assume an API works in the Explorer merely because it type-checks.
+1. Inspect the Creator Hub scene, dependencies, `src/index.ts`, and the UI entry point.
+2. Agree on stable names for arena, boss, lobby, spawn points, panels, pickups, bins, and rotating assemblies.
+3. Establish a small module layout under `src/`.
+4. Record SDK and platform constraints discovered during prototypes; do not assume an API works in Explorer merely because it type-checks.
 
-**Exit:** Contributors can identify authored gameplay entities and know where their behavior belongs.
+**Exit:** Contributors can identify authored gameplay entities and know where their behaviour belongs.
 
-### Phase 1 â€” Risk prototypes (do these before full encounter implementation)
+### Phase 1 — Risk prototypes
 
-Run each as a small isolated scene/code experiment and record outcome, limitations, and chosen follow-up.
+Run each as a small isolated experiment and record outcome, limitations, and follow-up.
 
-1. **Input, aiming, projectile:** Move/aim with the intended angled camera, map pointer position to a floor target, throw a visible arc, and confirm predictable landing and cooldown. Check cursor behavior and camera limitations in the target Explorer.
-2. **Camera:** Prototype player-follow framing that keeps the player readable and printer partly visible. Confirm whether SDK camera controls can meet the GDD framing; otherwise record the closest shippable camera behavior.
-3. **Rotating assembly:** Rotate a test floor and separate fire-wall assembly. Verify what happens to the live player avatar, movement direction, furniture collision, and position when the floor turns. Test rotation in both directions and at both stage speeds.
-4. **Hazard collision:** Confirm dependable collision/damage against rotating walls and cover. Verify obstacle blocking for paper spray and that staples/toner can ignore cover as designed.
-5. **Multiplayer Server sync:** Using the pinned auth-branch packages, test encounter start, one shared timer and jam meter, single-claim pickup behavior, panel activation, attack telegraphs, disconnect, and late spectator with two clients. Record synchronization behavior and any race conditions.
-6. **Lobby deployment/return:** Test participant enrollment, coordinated start, arena deployment, spectator separation, and return to the lounge. Confirm what can be done consistently across clients.
+| # | Prototype | Status |
+| --- | --- | --- |
+| 1 | Input, aiming, projectile | ✅ Owner-confirmed |
+| 2 | Camera | ✅ Owner-confirmed |
+| 3 | Rotating assembly | ✅ Single-client verified in Explorer (carry, walking, riding furniture); ⚠️ multi-client mismatch open (see below) |
+| 4 | Hazard collision | ✅ Confirmed in Explorer console |
+| 5 | Multiplayer sync | ⏸ Not started — blocked by Multiplayer Server toggle (§2) |
+| 6 | Lobby deployment/return | ⏳ Not started |
 
-**Gate:** Do not implement the full rotating combat or lobby flow until their prototypes establish a workable approach. For any prototype that exposes a missing or broken SDK behavior requiring a workaround, use the project's SDK issue reporting guidance before adopting that workaround.
+1. **Input, aiming, projectile:** move/aim with the angled camera, map the pointer to a floor target, throw a visible arc, confirm predictable landing and cooldown.
+2. **Camera:** player-follow framing that keeps the player readable and the printer partly visible.
+3. **Rotating assembly:** rotating floor and separate fire-wall assembly; avatar carry, movement, furniture interaction, both directions and stage speeds.
+4. **Hazard collision:** dependable damage from rotating walls; paper spray blocked by cover, staples/toner ignore cover.
+5. **Multiplayer sync:** encounter start, one shared timer and jam meter, single-claim pickups, panel activation, attack telegraphs, disconnect, late spectator — with two clients.
+6. **Lobby deployment/return:** enrolment, coordinated start, arena deployment, spectator separation, return to the lounge.
 
-#### Phase 1 progress log (2026-11-25)
+**Gate:** Do not implement full rotating combat or lobby flow until the relevant prototype establishes a workable approach. If a prototype exposes a missing or broken SDK behaviour that needs a workaround, follow the project's SDK issue-reporting guidance first.
 
-- **Project baseline:** SDK command bundling and TypeScript checking succeeded (`sdk-commands build`, SDK Commands 7.33.0). The standard `npm run build` entry could not run because this machine's Creator Hub `npm` wrapper points to a missing bundled npm installation; calling `node_modules/.bin/sdk-commands.cmd build` directly succeeded. This is an environment issue, not a scene-code failure.
-- **Explorer availability:** `launch_preview` returned that its MCP server did not answer (`fetch failed`); `preview_status` then reported no preview running. Therefore no in-world controls, movement, collision, camera, or two-client behavior has been observed yet. Do not treat the remaining prototypes as passed.
-- **Input/aim implementation lead:** SDK guidance exposes `PrimaryPointerInfo.worldRayDirection` for the cursor ray and a raycast path for locating the floor. Pointer screen coordinates alone are not world aim. Desktop clicks also need a pointer-lock/UI gate. These are implementation leads only; actual aim accuracy and arc readability still require Explorer testing.
-- **Camera implementation lead:** SDK guidance supports `VirtualCamera` and a camera target entity. A player-follow camera is technically plausible, but keeping both avatar and printer framed at the intended angle remains unverified.
-- **Rotating-floor risk:** SDK guidance states the local avatar's `Transform` is engine-controlled and writes to it do nothing. Physics APIs provide forces/knockback, not a documented direct avatar-rotation/carry operation. Consequently, rotating the floor and assuming it carries avatars is not established; this is the highest-risk prototype and needs an in-world test before choosing a workaround.
-- **Multiplayer risk:** `syncEntity` can replicate persistent shared state, but it uses CRDT last-write-wins behavior; simultaneous pickup or panel claims have no atomic arbitration guarantee in the documented serverless approach. A two-client test is needed to decide whether peer-to-peer sync can meet encounter needs. No Multiplayer Server was added or selected.
-- **Current phase status:** Phase 1's single-client risk prototypes have been owner-reviewed sufficiently to begin Phase 2. Mouse aim/projectile behavior and camera framing have been observed by the owner; floor carry and checkerboard visibility are owner-approved. Basic rotating-wall blocking, local contact detection with a 50-point prototype health decrement, and desk cover/projectile collision have been observed in Explorer. Multiplayer sync and lobby deployment/return remain deferred; player-health integration, repeated wall hits, and death/respawn are not implemented by these tests.
-- **Mouse-aim prototype result:** `src/systems/aimPrototype.ts` displays a yellow cursor marker and throws a white sphere along a visible arc. The owner confirmed that the marker follows the cursor and the projectile travels to the marker's position when thrown. This validates the basic input/arc feel only; it does not test perspective accuracy, cover collision, boss hits, or ammunition rules.
-- **First owner observation and correction:** Owner reported that the marker stayed still and clicks produced no visible shot. Code review found both marker updates and click handling depended on a valid downward camera ray, and the click path used global input polling even though the blank scene has no floor entity to receive a pointer event. The prototype now reads root-level pointer events so empty-ground clicks are detected, fires toward the last valid target (or the center fallback), and logs camera/ray values every two seconds. Build/type check passes after this change; re-test in Explorer is pending.
-- **Second owner observation and correction:** Owner confirmed the projectile arc is visible but the marker remains stationary. The prototype now maps desktop cursor screen coordinates onto the 16 m test area as an approximate fallback, then uses the camera world ray when it yields a valid ground intersection. This should make the marker respond while we isolate the ray issue. Build/type check passes; visual retest is pending. The screen mapping is a temporary responsiveness check, not a final perspective-accurate aim solution.
-- **Third owner observation and correction:** Owner again confirmed the marker is stationary. Source inspection found `PrimaryPointerInfo` was being read from an object cached once at startup. It is now fetched inside the per-frame system, matching the SDK's input-reading pattern so the latest cursor coordinates and ray are used. Build/type check passes; visual retest is pending.
-- **Camera prototype result:** `src/systems/cameraPrototype.ts` activates an angled `VirtualCamera`, follows a focus point midway between the player and arena center, and adds a temporary cyan printer proxy at the center. The owner confirmed the framing works and requested a little more zoom out; the camera distance and bounds were adjusted, with that latest zoom awaiting review.
-- **Nine-parcel adjustment:** On the owner's request, the live layout was expanded from one parcel to a contiguous 3Ã—3 layout. Aim bounds now cover `0.5â€“47.5 m`, aim fallback and camera target/proxy center are `(24,24)`, and camera zoom grows with player-to-center distance. For the rotating-floor test, the preview spawn is now centered in a `21â€“27 m` range on both horizontal axes. Live scene metrics show zero authored entities and no out-of-bounds entities; SDK build/type check passes.
-- **Rotating-assembly prototype prepared:** `src/systems/rotationPrototype.ts` creates a temporary collidable disk centered at `(24,24)`, four cyan floor markers moving counter-clockwise, and three collidable red bars rotating clockwise. The floor turns slowly while fire bars turn independently. SDK build/type check passes; runtime collision and avatar carrying remain unverified. Test by walking near a cyan marker, releasing movement for several seconds, and observing whether the marker stays beside the avatar or moves away; also watch the fire bars to confirm their opposite rotation. The bars currently block movement only; no damage behavior is included.
-- **Owner rotation observation and correction:** Owner reported the floor markers turn counter-clockwise, the bars clockwise, but the avatar turns clockwise and stutters on the floor. Inspection found the floor collider's Euler yaw used the opposite sign from the marker's X/Z orbit. Corrected the collider yaw to match the counter-clockwise marker direction. This is a scene-code sign error, not yet evidence of an SDK defect; avatar carrying and the stutter need another in-world check after reload.
-- **Follow-up rotation observation:** Owner confirmed the yaw correction fixed direction, but the avatar still stutters and moves slower than the cyan markers. A generic report for rotating-collider avatar carry stutter was queued with the owner's consent. The prototype now keeps the collider stationary and applies a continuous tangential force to the local player while over the arena; this is an experimental workaround and still needs an in-world speed/stability check.
-- **Carry-force tuning:** Owner reports the stationary-floor approach stopped stuttering, but avatar speed remains below the cyan markers. Doubled the tangential force magnitude from 4.5 to 9 while leaving the marker speed unchanged; the next Explorer check should compare pace and confirm this stronger force remains controllable.
-- **Carry-force retest:** Owner reports the avatar remained too slow at force 9. Raised it to 18, which was closer; the owner requested 20 to close the remaining speed gap. Marker speed remains unchanged; confirm pace and control in Explorer.
-- **Isolated carry test:** At the owner's request, removed the three rotating red walls from the temporary prototype while leaving the floor, cyan markers, and force-based carry in place.
-- **Carry-force adjustment:** Owner requested a one-point increase; set the tangential force magnitude from 20 to 21.
-- **Carry-force refinement:** Owner requested reducing the force by 0.5; set it from 21 to 20.5.
-- **Radial-drift observation:** Owner reports that while standing at the cyan marker, the avatar slowly slides outward. Added a damped radial correction toward the marker ring (radius 18 m) alongside the tangential carry. This control tuning needs another in-world check for ring-keeping and oscillation.
-- **Carry-force refinement:** Owner confirms the avatar now stays on the ring and requested a 0.25 reduction; changed tangential force from 20.5 to 20.25, leaving radial correction unchanged.
-- **Ring-speed feedback:** Owner says the ring's current spin is too fast. The markers currently rotate at 0.18 rad/s on an 18 m radius, while tangential carry force is 20.25. Recommend tuning the marker rate now, before restoring hazards, so the isolated movement test can establish a comfortable speed and matching carry.
-- **Ring-speed adjustment:** Owner requested reducing ring turn speed by one third. Set angular speed to 0.12 rad/s (from 0.18); left carry force at 20.25 pending a retest against the slower markers.
-- **Fire-wall test restored:** Owner requested restoring the walls, matching the ring's 0.12 rad/s angular speed in the opposite direction. Re-added three collidable red bars at radius 12; verify collision and clockwise motion in Explorer.
-- **Fire-wall collision result:** Owner confirms the rotating walls successfully stop the player. This validates player blocking for the current prototype; projectile interactions with cover remain untested.
-- **Cover collision prototype:** Added a Creator Hub Wooden Office Desk at `(24,0,30)` between the printer proxy and a test destination at `(24,0.55,38)`. Confirmed its GLB has a `Desk_Collider` mesh and the existing `GltfContainer` mask includes `CL_PHYSICS`. In the runtime Local Tools console, observed `Paper spray BLOCKED by the desk`, `Staples passed through the desk`, and `Toner passed through the desk`. These visual behavior probes do not apply damage or implement the full fan/wave patterns. Creator Hub's preview MCP endpoint still reports `fetch failed`; runtime verification was completed by reading the Explorer console directly.
-- **Carry matched to ring-speed change:** Owner says 0.12 rad/s feels good and asked to retune carry to it. Scaled the empirically tuned 20.25 force from the old 0.18 rad/s reference by the speed ratio (0.12 / 0.18), giving 13.5. This is a proportional trial value, not a universal force-to-speed conversion; verify the avatar's pace in Explorer.
-- **Carry-force trim:** Owner requested reducing the scaled carry force by 0.2; added a -0.2 trim, setting the current force to 13.3 while preserving the speed-ratio formula.
-- **Radius-scaled carry:** Owner observed that the avatar was being carried too far relative to the cyan markers when closer to the center. Scaled tangential force by `playerRadius / MARKER_RADIUS`, keeping the tuned 13.3 force at the marker radius (18 m) and proportionally reducing it inward. This makes linear carry speed follow the rotating surface's radius; recheck in Explorer before moving on to the cover-collision test.
-- **Radial test correction:** Owner reports the radius-scaled change did not appear to work and the avatar is pulled toward 18 m when outside that radius. Removed the spring-to-18 m term; retain radial velocity damping only. Added cyan marker sets at 6, 12, 18, and 21 m to compare carry at multiple radii, and removed the rotating walls from the temporary prototype. Retest the carry at each marker set before resuming the cover-collision test.
-- **Marker-radius hold (superseded):** Owner then observed the avatar slowly drifting outward while unattended. A first correction targeted the nearest cyan marker radius (6, 12, 18, or 21 m), but this could attract the avatar toward another band based on proximity. Replaced below with a player-steered radius anchor.
-- **Test-floor visibility:** Owner requested a black-and-white checkerboard so ring positions are easier to see. Added a 16Ã—16 checker image as an albedo/emissive texture on a render-only floor layer, rotating at the cyan markers' angular speed while the collision surface stays fixed; confirm appearance in Explorer.
-- **Owner camera feedback:** Owner confirmed the player/center-target view works and requested a little more zoom out. Updated the camera distance/height offsets and corrected its horizontal clamp to the full 3Ã—3 area (`0.5â€“47.5 m`); the prior clamp still used the 1-parcel maximum. Allow the preview to hot-reload and confirm the framing remains comfortable.
+#### Phase 1 results
 
-### Phase 2 â€” Playable single-client combat slice
+**1. Aim and projectile — ✅**
+- `aimPrototype.ts` shows a yellow cursor marker and throws a white sphere along a visible arc. Owner confirmed the marker follows the cursor and the ball lands where the marker was when thrown.
+- Lessons: clicks on empty ground need root-entity pointer events (there is no floor entity to receive them). `PrimaryPointerInfo` must be read inside the per-frame system — caching it at startup froze the marker. A screen-coordinate fallback remains for when the camera ray yields no ground hit.
+- Not yet tested: perspective accuracy at screen edges.
 
-1. Implement an encounter state model and a single update loop with explicit states: lobby/ready, countdown, stage, activation, victory, failure, reset. Make transitions idempotent so duplicate events cannot start a stage twice.
-2. Implement player health, respawn delay/invulnerability, ammunition capacity, pickup collection (three rounds per bundle, cap five), throw cooldown, projectile travel, boss hit detection, and jam progress.
-3. Implement the shared timer and stage thresholds. Jam progress carries through all stages. Disable boss damage during activation phases.
-4. Add the printer telegraph/recovery scheduler, initially with Paper Spray and Staple Burst; then Toner Blast in Stage 2. Attacks must not overlap in the initial build.
-5. Add readable HUD: jam meter, countdown, health, ammunition, and stage/activation feedback. Keep attack warnings on the printer itself as specified.
-6. Implement victory, failure, and a complete reset. Verify every mutable value returns to its initial condition.
+**2. Camera — ✅**
+- `cameraPrototype.ts` activates an angled `VirtualCamera` that follows a point midway between the player and the arena centre, with a cyan printer proxy at `(24,24)`. Zoom grows with player-to-centre distance; horizontal clamp `0.5–47.5 m`. Owner confirmed framing after one zoom-out request.
 
-**Exit:** One player can finish or fail one complete encounter loop locally, with all progression and reset paths working.
+**3. Rotating assembly — ✅ single-client, ⚠️ multi-client open**
+- **Rotating the floor collider does not work:** the avatar stutters and lags behind the surface. A generic report was queued (`rotating-mesh-collider-avatar-carry-stutter`).
+- **Adopted approach:** the collision floor stays stationary. Everything that rides the floor (checkerboard, cyan markers at 6/12/18/21 m, furniture) is parented to one **floor pivot** entity rotated anticlockwise at **0.12 rad/s** (owner-approved; 0.18 felt too fast) — one Transform write per frame regardless of prop count. The local player is carried by `Physics.applyForceToPlayer`.
+- **Carry controller (2026-11-26, replaces hand-tuned force):** the earlier version used a fixed force (hand-tuned 4.5 → … → 13.3) that had to be retuned for every ring speed. Now:
+  - *Player walking* (WASD held, **or** moving > 1 m/s relative to the floor — so gamepad/mobile joystick also count): remember their spot on the floor, and add only the floor's motion at their radius (`force = 6.15 × ω × r`, the 6.15 "drag" constant derived from the old tuning).
+  - *Player standing still:* their remembered spot turns with the floor; a position + velocity feedback controller holds them on it at the floor's speed. Pull-back is capped at 0.5 m/s so it never looks like walking.
+  - *Displaced > 1.5 m* (teleport, respawn, knockback, a shove): adopt the new position as the spot instead of dragging them back. Found in testing — without this, a teleport dragged the avatar 15 m back to its old spot, which would also undo Toner Blast knockback.
+  - Nothing needs retuning when ring speed changes (Stage 3 speed-up just changes `RING_ANGULAR_SPEED`). Debug logging: set `DEBUG_CARRY_LOG = true`.
+- **Carry controller test results (Explorer, via MCP):** standing still, error from the held floor spot was 1–3 cm at 2.2 m, 4–7 cm at 18 m, 2–8 cm at 21 m, 4 cm at 8.9 m over 40 s; measured speed matched floor speed (e.g. 2.16 vs 2.17 m/s at 18 m). Walking inward 18 → 16.2 m was detected by speed alone and the new radius was held with no pull-back. Owner feel-test still to do.
+- **Radius hold history:** spring-to-18 m and nearest-marker versions were rejected by the owner; the player-chosen radius hold was approved and is preserved (now a full floor-spot hold).
+- **Fire walls:** three red bars, 120° apart, centred at radius 12, rotating clockwise at 0.12 rad/s (relative speed against the floor is 0.24 rad/s, so they look faster). Per owner request they have **no physical collider**; each has a separate `CL_MAIN_PLAYER` trigger for damage. A four-wall variant was tried and reverted; not a design decision.
+- **Rotating furniture — ✅ approach found:** the earlier trial wrote the *authored* desk's world Transform every frame; after ~12 s all motion stopped and the avatar slid off (likely a runtime error stopping the system). New test: a **code-spawned** desk (same GLB, `CL_PHYSICS` collider) parented to the floor pivot at 9 m. Results: it rides the floor smoothly; the player standing nearby keeps a constant gap (both carried identically); walking into the moving desk is blocked cleanly at its edge with no stutter; no errors over several minutes. The authored `Cover Test Desk` is left static for the cover test (`setupHazardCollisionPrototype` runs first so it finds the authored desk, not the riding copy). **For the real arena:** parent authored furniture, pickups, bins and panels to a floor pivot (set `Transform.parent` at startup) rather than writing world transforms per entity.
+- **⚠️ Open — multi-client mismatch (next to fix after Phase 1):** in a two-client test each player sees themself on a cyan marker, but the other player appears off it. Causes: (a) each client started the ring phase at its own load time; (b) remote avatars are displayed with network latency/interpolation — the ring moves ~2.2 m/s at 18 m, so ~0.3 s delay ≈ 0.6 m offset; (c) client clock skew.
+  - **(a) fixed and tested:** ring phase is now `(Date.now() / 1000 mod period) × ω`. Verified: the floor angle carried on continuously across a scene reload (no reset to 0), and desk positions predicted from the wall clock alone matched the running scene. A true two-client check still needs two signed-in accounts.
+  - **(b)** cannot be removed by scene code; plan tolerant hit/marker areas. **(c)** PC clocks can differ by up to ~1 s (≈ 2.5 m at the rim); under the Multiplayer Server the phase should come from server time.
+
+**4. Hazard collision — ✅**
+- Wall contact: Explorer console logged `Fire wall test hit: 50 damage (100 -> 50/100 HP)` with zero errors; still fires after colliders were removed.
+- Cover: the `Cover Test Desk` GLB has a `Desk_Collider` mesh on `CL_PHYSICS`. Console logged `Paper spray BLOCKED by the desk`, `Staples passed through the desk`, `Toner passed through the desk`. These are visual probes only — no damage, fan or wave patterns.
+
+**5. Multiplayer sync — ⏸ blocked** (see §2). Serverless `syncEntity` uses last-write-wins CRDTs, so simultaneous pickup/panel claims have no atomic arbitration; this is why the server path was chosen.
+
+**6. Lobby deployment/return — ⏳ not started.**
+
+### Phase 2 — Playable single-client combat slice
+
+1. Encounter state model with explicit states: lobby/ready, countdown, stage, activation, victory, failure, reset. Transitions must be idempotent.
+2. Player health, respawn delay/invulnerability, ammunition (three per bundle, cap five), pickups, throw cooldown, projectile travel, boss hit detection, jam progress.
+3. Shared timer and stage thresholds. Jam progress carries through all stages. No boss damage during activation.
+4. Printer telegraph/recovery scheduler: Paper Spray and Staple Burst first, then Toner Blast in Stage 2. No overlapping attacks.
+5. HUD: jam meter, countdown, health, ammunition, stage/activation feedback. Attack warnings stay on the printer.
+6. Victory, failure, and complete reset; verify every mutable value returns to its initial value.
+
+**Exit:** One player can finish or fail a complete encounter locally, with all progression and reset paths working.
 
 #### Phase 2 progress log
 
-- Owner chose to defer Multiplayer Server enablement and continue with the local combat slice. Keep its state model isolated from networking so it can later be moved behind the selected server architecture.
-- Extended the local controller with a three-second countdown, shared timer, stage thresholds, jam carry, health, ammo, throw cooldown, damage/invulnerability/respawn state, ammo bundle collection, and reset state. Kept the five-minute timer, 0.4-second cooldown, and 10% jam per hit configurable; the latter two remain provisional.
-- Connected the aim prototype to this model: the first click starts the countdown, throws spend ammo, an impact near the red printer proxy adds jam, and clicks during activation advance the stage. Added a green local ammo bundle and routed rotating-wall contact damage into encounter health.
-- Owner requested a four-wall comparison, then asked to restore three walls. The prototype is back to three evenly spaced bars; the four-wall variant was not recorded as a playtest result or design decision.
-- This is an in-progress combat slice, not the Phase 2 exit: it has no HUD, printer attack scheduler/telegraphs, panel activation, or owner-played end-to-end/reset pass yet. Multiplayer Server setup and synchronization remain deferred by the owner.
+- **Reset 2026-11-26 (owner decision):** an early Phase 2 start (encounter controller, ammo bundle, wiring into the aim and wall prototypes) was removed so Phase 2 can restart cleanly once Phase 1 is complete. Deleted `src/game/encounter.ts` and `src/systems/ammoPickup.ts`; the aim and rotation prototypes are back to standalone Phase 1 behaviour. The deleted code is in git history (commit `9457ba0`) if any of it is worth reusing; its values were 3 s countdown, 0.4 s cooldown and 10% jam per hit (all provisional).
+- When restarting, build Phase 2 as its own modules (`src/game/`, `src/config/`) that *use* proven prototype pieces, rather than wiring game rules into the prototype files.
 
-### Phase 3 â€” Encounter hazards and activation
+### Phase 3 — Encounter hazards and activation
 
-1. Add three panels at distinct bottlenecks, activated by entering their trigger areas. Track required count from the starting participant count (1 / 2 / 3 for 1 / 2 / 3+ players); never require simultaneous players.
-2. Add Stage 2 floor and fire-wall assemblies using the behavior validated in Phase 1. Stop both during activation phases.
-3. Add bin ignition when a wall passes and contact damage only; bins remain lit, fire does not spread, and there is no floor damage.
-4. Add Stage 2 paper-ream obstacles only after their effects on navigation and collision are checked. Keep their placement and behavior data-driven.
-5. Increase the existing rotation and attack pressure in Stage 3; avoid introducing a new mechanic until this escalation is readable and fair.
+1. Three panels at distinct bottlenecks, activated by entering their trigger areas. Required count from starting participants (1 / 2 / 3 for 1 / 2 / 3+ players); never require simultaneous players.
+2. Stage 2 floor and fire-wall assemblies using the Phase 1 approach. Stop both during activation phases.
+3. Bin ignition when a wall passes; contact damage only. Bins stay lit, fire does not spread, no floor damage.
+4. Stage 2 paper-ream obstacles, only after their navigation/collision effects are checked. Data-driven placement.
+5. Stage 3: increase existing rotation and attack pressure; avoid new mechanics until escalation is readable and fair.
 
-**Exit:** The three stages, two transitions, rotation, hazards, and activation can be played end to end.
+**Exit:** Three stages, two transitions, rotation, hazards, and activation can be played end to end.
 
-### Phase 4 â€” Multiplayer, lobby, and spectators
+### Phase 4 — Multiplayer, lobby, and spectators
 
-1. Implement opt-in/withdrawal at the participation terminal and the pre-start countdown. Cancel the countdown if no participants remain; lock the participant list at start.
-2. Use the Multiplayer Server integration on the pinned auth branch to synchronize a single encounter timeline, attack choices, jam progress, pickups, panel progress, and results. Ensure a pickup or panel cannot be credited twice.
-3. Deploy participants evenly to safe positions; keep spectators in the lounge and hide combat HUD/controls from them.
-4. Handle disconnects according to the GDD: do not pause, do not permit rejoin, and preserve starting-count scaling. Reconnecting players return as spectators.
-5. Return all participants together after victory/failure and reset the encounter for the next opt-in.
+1. Opt-in/withdrawal at the participation terminal and pre-start countdown. Cancel if no participants remain; lock the list at start.
+2. Use the Multiplayer Server to synchronise one encounter timeline, attacks, jam, pickups, panels, and results. A pickup or panel must never be credited twice.
+3. Deploy participants evenly to safe positions; spectators stay in the lounge without combat HUD/controls.
+4. Disconnects per GDD: no pause, no rejoin, starting-count scaling preserved; reconnecting players become spectators.
+5. Return all participants together after victory/failure and reset for the next opt-in.
 
-**Exit:** Two or more clients observe consistent phase/timer/results, and spectator and disconnect behavior is coherent.
+**Exit:** Two or more clients see consistent phase/timer/results; spectator and disconnect behaviour is coherent.
 
-### Phase 5 â€” Content, feedback, and polish
+### Phase 5 — Content, feedback, and polish
 
-1. Complete readable office dressing and the Executive Lounge layout, keeping arena routes and cover clear. Preserve the central glass viewing strip and solid conference-room sides from the GDD.
-2. Add printer face/error states, mechanical feedback, attack telegraphs, hit feedback, and stage escalation.
-3. Add sound and music layers, emergency paper drops with visible safe landing markers, awards, and humorous lobby signage.
-4. Tune the countdown, hit contribution, burning bonus, cooldown, damage, drop cadence, and activation timeout through play. Keep unresolved choices labelled provisional until decided.
-5. Check scene budgets and performance on desktop and mobile; simplify geometry/effects where needed without sacrificing attack readability.
+1. Office dressing and Executive Lounge layout, keeping arena routes and cover clear. Preserve the central glass viewing strip and solid conference-room sides.
+2. Printer face/error states, mechanical feedback, attack telegraphs, hit feedback, stage escalation.
+3. Sound and music, emergency paper drops with visible landing markers, awards, lobby signage.
+4. Tune countdown, hit contribution, burning bonus, cooldown, damage, drop cadence, activation timeout through play. Keep unresolved values provisional.
+5. Check scene budgets and performance on desktop and mobile.
 
-**Exit:** MVP priorities are complete, remaining secondary features are explicitly listed, and performance/readability issues have owners.
+**Exit:** MVP complete, remaining secondary features listed, performance/readability issues owned.
 
-## 4. Suggested code ownership boundaries
-
-These are logical responsibilities, not a requirement to create every file up front.
+## 4. Code ownership boundaries
 
 | Area | Responsibility |
 | --- | --- |
-| `src/index.ts` | Export `main()`, initialize modules, register systems inside `main()` |
+| `src/index.ts` | Export `main()`, initialise modules, register systems inside `main()` |
 | `src/config/` | Tunable values, stage definitions, attack patterns |
 | `src/game/` | Encounter state, transitions, reset, shared rules |
 | `src/systems/` | Input, combat, pickups, attacks, hazards, lobby/deployment |
 | `src/ui/` | HUD, participation and result screens |
 | Creator Hub scene | Static models, layout, colliders, trigger areas, authored identifiers |
 
-Prefer small modules with clear inputs over a monolithic `index.ts`. Avoid per-frame scans of all entities; cache entity references and use timers/state transitions for infrequent work.
+Prefer small modules with clear inputs over a monolithic `index.ts`. Avoid per-frame scans of all entities; cache entity references.
 
-## 5. Acceptance checklist for the MVP
+## 5. MVP acceptance checklist
 
 - A participant can opt in; spectators can remain in the lounge.
 - Countdown starts with at least one participant and is cancelled when all withdraw.
-- Players collect paper up to five, throw one per click, and shots affect jam progress only on boss hit.
+- Players collect paper up to five, throw one per click, and shots add jam only on a boss hit.
 - Timer and jam progress persist across all stages and activation phases.
 - Stage 1 attacks, Stage 2 toner/rotation, Stage 3 escalation, and both panel transitions work.
-- Player health, knockout, respawn, and short invulnerability work; the fire wall applies the GDD's confirmed 50 HP hit.
-- Win/loss outcomes stop attacks, show the correct result, return participants, and reset all encounter state.
-- Multiplayer clients agree on phase, timer, jam meter, pickups, panels, and outcome; spectators receive no combat HUD.
-- Scene remains within Decentraland limits and retains a usable route through cover on desktop and mobile.
+- Health, knockout, respawn, and short invulnerability work; the fire wall applies the confirmed 50 HP hit.
+- Win/loss stops attacks, shows the correct result, returns participants, and resets all state.
+- Multiplayer clients agree on phase, timer, jam, pickups, panels, and outcome; spectators get no combat HUD.
+- Scene stays within Decentraland limits with a usable route through cover on desktop and mobile.
 
-## 6. Open decisions to preserve
+## 6. Open decisions
 
-Do not silently resolve these while implementing. Keep them configurable or seek a design decision when it blocks a concrete build step.
+Do not silently resolve these. Keep them configurable or ask for a design decision when one blocks a build step.
 
-- Exact Multiplayer Server synchronization behavior and any branch-specific constraints, to be resolved by the two-client prototype; the auth-branch package choice is confirmed above.
-- Maximum players and exact difficulty scaling.
-- Countdown target (five minutes is an initial target), attack damages, jam per hit/burning bonus, throw cooldown, and burning-bin damage.
-- Activation timeout, emergency supply cadence, paper-ream placement/behavior, and precise Stage 3 attack pattern.
-- Camera framing quality and exact rotating-floor interaction, subject to prototype results.
+- Enabling the Multiplayer Server (blocked by the missing Creator Hub toggle) and its sync constraints.
+- Multi-client rotation mismatch tolerance (§3, Phase 1 item 3).
+- Furniture rotation is proven with a code-spawned desk on a floor pivot; parenting *authored* Creator Hub entities to the pivot at runtime is still to be confirmed.
+- Maximum players and difficulty scaling.
+- Countdown length, attack damage, jam per hit / burning bonus, throw cooldown, burning-bin damage.
+- Activation timeout, emergency supply cadence, paper-ream placement/behaviour, Stage 3 pattern.
 - Awards/near-dodge tracking if it threatens MVP reliability.
 
 ## 7. Contributor handoff
 
-Before taking a task, read this TDD and the relevant GDD sections. Check current source and live Creator Hub state first. Keep each change within its phase, update this plan with prototype findings, and report what was implemented plus what remains unverified. Never alter editor-owned scene files directly.
-- **Fire-wall contact damage prototype:** Restored three clockwise-rotating red bars at radius 12, opposite the counter-clockwise floor markers. Explorer Local Tools console recorded `Fire wall test hit: 50 damage (100 -> 50/100 HP)` after contact, with `ERRORS (0)`. The bars now have no physical collider, while separate local-player triggers preserve damage contact. The 100 HP value is a local test variable only: it is not connected to a real player-health system or HUD, and repeated hits/death/respawn behavior remain untested. The earlier desk-cover probe also confirmed paper spray is blocked while staples and toner pass through.
-- **Radius hold correction:** Owner clarified that the player should stay at the radius they deliberately choose and must not be attracted to a marker band by proximity. The prototype tracks the current radius while a movement input is held, then damps radial drift around that chosen radius after input is released. Owner reports this now seems to work. This is a radius hold (the conveyor still carries the player tangentially), not a fixed world-space point.
-- **Multiplayer Server choice and setup blocker:** Owner selected the Multiplayer Server path for the next two-client prototype. This Creator Hub build's Scene Settings panel exposes restrictions, terrain, and skybox but no Advanced/Enable Multiplayer Server control. The project remains on stable SDK dependencies; neither dependencies nor editor-owned scene metadata were changed. The missing-control limitation was queued to the SDK team (creator-hub-multiplayer-server-toggle-missing). Resume after the Hub control is available, or switch to serverless peer-to-peer if the owner prefers.
-
-
-
+Before taking a task, read this TDD and the relevant GDD sections. Check current source and live Creator Hub state first. Keep each change within its phase, update this plan with findings, and report what was implemented and what remains unverified. Never edit editor-owned scene files directly.
