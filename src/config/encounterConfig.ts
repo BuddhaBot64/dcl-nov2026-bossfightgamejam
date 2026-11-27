@@ -84,8 +84,6 @@ export const BUNDLE_CLAIM_RADIUS = 3.5
 export const PRINTER_HITBOX = { minX: -2.7, maxX: 1.3, minY: 0, maxY: 3.8, minZ: -1.2, maxZ: 1.3 }
 export const PRINTER_ENTITY_NAME = 'Arena_Boss_Printer'
 export const PRINTER_HEAD_ENTITY_NAME = 'Arena_Boss_PrinterHead'
-/** Placeholder start button until the lobby starts the encounter (Phase 4). */
-export const START_BUTTON = { x: 24, z: 10 }
 
 export const ARENA_CENTER = { x: 24, z: 24 }
 /** Placeholder activation panel until Phase 3 adds the three bottleneck panels. */

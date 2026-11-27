@@ -2,11 +2,8 @@ import {
   ColliderLayer,
   Entity,
   engine,
-  InputAction,
   Material,
-  MeshCollider,
   MeshRenderer,
-  pointerEventsSystem,
   Transform,
   TriggerArea,
   triggerAreaEventsSystem
@@ -17,8 +14,7 @@ import {
   BUNDLE_POSITIONS,
   PLACEHOLDER_PANEL,
   PRINTER_ENTITY_NAME,
-  PRINTER_HEAD_ENTITY_NAME,
-  START_BUTTON
+  PRINTER_HEAD_ENTITY_NAME
 } from '../config/encounterConfig'
 import { encounterRoom, EncounterState, PaperBundle } from '../shared/encounterSchemas'
 
@@ -71,13 +67,16 @@ export function setupEncounterClient(): void {
 
   let lastRequest = 0
   let lastPanelLook = ''
-  let lastStartLook = ''
   let head: Entity | null = null
   let printer: Entity | null = null
+  let lastVictoryAt = 0
+  let wasVictory = false
 
   engine.addSystem(() => {
     const e = currentEncounter()
     const now = Date.now()
+    if (e?.phase === 'victory' && !wasVictory) lastVictoryAt = now
+    wasVictory = e?.phase === 'victory'
     const synced = isStateSyncronized()
 
     // Bundles: hide taken ones; request ones we stand on (every 0.6 s).
@@ -104,16 +103,11 @@ export function setupEncounterClient(): void {
       }
     }
 
-    // Panel lit while it is needed; start button only while ready.
+    // Panel lit while it is needed.
     const panelLook = awaitingPanel ? 'lit' : 'dim'
     if (panelLook !== lastPanelLook) {
       lastPanelLook = panelLook
       setGlow(panel, awaitingPanel ? Color4.create(1, 0.85, 0.1, 1) : Color4.create(0.35, 0.32, 0.2, 1), awaitingPanel ? 1.2 : 0.1)
-    }
-    const startLook = e?.phase === 'ready' ? 'on' : 'off'
-    if (startLook !== lastStartLook) {
-      lastStartLook = startLook
-      Transform.getMutable(start).scale = startLook === 'on' ? Vector3.create(1.2, 1.2, 1.2) : Vector3.create(0, 0, 0)
     }
 
     // The printer's head swivels to face the camera (model notes).
@@ -124,7 +118,10 @@ export function setupEncounterClient(): void {
     if (head && cam && body) {
       const worldYaw = (Math.atan2(cam.position.x - body.position.x, cam.position.z - body.position.z) * 180) / Math.PI
       const bodyYaw = (2 * Math.atan2(body.rotation.y, body.rotation.w) * 180) / Math.PI
-      Transform.getMutable(head).rotation = Quaternion.fromEulerDegrees(0, worldYaw - bodyYaw, 0)
+      // Final malfunction: the head shudders for a moment when the printer jams (GDD §12.2).
+      const jammedFor = e?.phase === 'victory' ? now - lastVictoryAt : Infinity
+      const shake = jammedFor < 2500 ? Math.sin(jammedFor / 25) * 12 * (1 - jammedFor / 2500) : 0
+      Transform.getMutable(head).rotation = Quaternion.fromEulerDegrees(shake * 0.6, worldYaw - bodyYaw + shake, shake * 0.4)
     }
   })
 }

@@ -17,6 +17,7 @@ import { sprayFanAngles, stapleLineAngles } from '../shared/attackPatterns'
 import { AttackState } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
 import { healthView, pinPlayer, reportDamage } from './health'
+import { currentEncounter } from './encounterClient'
 
 // Client side of the printer's attacks (GDD §7). The server picks the attack,
 // its timing and a seed; this file draws the identical pattern on every client
@@ -25,12 +26,16 @@ import { healthView, pinPlayer, reportDamage } from './health'
 const SCREEN_TEXT: Record<string, string> = {
   paperSpray: 'PAPER FEED\nERROR',
   stapleBurst: 'STAPLE\nOVERLOAD',
-  toner: 'TONER LEVELS\nCRITICAL'
+  toner: 'TONER LEVELS\nCRITICAL',
+  victory: 'PAPER JAM\nSYSTEM FAILURE',
+  failure: 'DOOMSDAY\nCOMPLETE'
 }
 const SCREEN_COLOR: Record<string, Color4> = {
   paperSpray: Color4.create(1, 1, 1, 1),
   stapleBurst: Color4.create(1, 0.75, 0.1, 1),
-  toner: Color4.create(0.6, 0.2, 1, 1)
+  toner: Color4.create(0.6, 0.2, 1, 1),
+  victory: Color4.create(1, 0.2, 0.15, 1),
+  failure: Color4.create(0.2, 1, 0.4, 1)
 }
 const PRINTER_FRONT_R = 2.8 // projectiles start just outside the printer body
 const TONER_SEGMENTS = 32
@@ -152,7 +157,11 @@ export function setupAttacks(): void {
     if (active && (!state || state.kind === '' || now > active.endsAt + 300)) clear()
 
     // Screen: warning text during telegraph and attack.
-    const showing = active && now >= active.telegraphAt && now <= active.endsAt ? active.kind : ''
+    // The result takes over the screen; otherwise show the current attack's warning.
+    const phase = currentEncounter()?.phase
+    const showing = phase === 'victory' || phase === 'failure'
+      ? phase
+      : active && now >= active.telegraphAt && now <= active.endsAt ? active.kind : ''
     if (screen && screenText && showing !== lastScreen) {
       lastScreen = showing
       Transform.getMutable(screen).scale = showing ? Vector3.create(1.5, 0.75, 0.02) : Vector3.create(0, 0, 0)

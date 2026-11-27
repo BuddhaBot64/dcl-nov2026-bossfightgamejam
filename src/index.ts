@@ -3,7 +3,7 @@ import { isServer } from '@dcl/sdk/network'
 import './shared/encounterSchemas'
 import { setupCameraPrototype } from './systems/cameraPrototype'
 import { setupRotationPrototype } from './systems/rotationPrototype'
-import { setupLobbyPrototype } from './systems/lobbyPrototype'
+import { setupLounge } from './systems/lounge'
 import { setupHeartbeatWatcher, setupServerHeartbeat } from './shared/serverHeartbeat'
 import { setupEncounterServer } from './server/encounterServer'
 import { setupCombatServer } from './server/combatServer'
@@ -40,5 +40,5 @@ export function main() {
     // Phase 1 prototypes still used for camera, rotating floor/walls and lobby.
     setupCameraPrototype()
     setupRotationPrototype(() => reportDamage('fireWall'))
-    setupLobbyPrototype()
+    setupLounge()
 }
