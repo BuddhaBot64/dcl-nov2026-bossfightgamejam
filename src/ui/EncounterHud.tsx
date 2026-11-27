@@ -98,7 +98,7 @@ export function EncounterHud(props: {}) {
       base: {
         uiTransform: {
           positionType: 'absolute',
-          position: { bottom: 190, left: 40 },
+          position: { bottom: 40, right: 40 },
           width: 320,
           height: 56,
           flexDirection: 'column',
@@ -114,7 +114,7 @@ export function EncounterHud(props: {}) {
       base: {
         uiTransform: {
           positionType: 'absolute',
-          position: { bottom: 40, right: 40 },
+          position: { bottom: 110, right: 40 },
           width: 200,
           height: 64,
           borderRadius: 10,
@@ -157,7 +157,7 @@ export function EncounterHud(props: {}) {
         <UiEntity uiTransform={{ width: 300, height: 22, borderRadius: 6 }} uiBackground={{ color: { r: 0.1, g: 0.1, b: 0.12, a: 0.8 } }}>
           <UiEntity uiTransform={{ width: state.healthFill, height: 22, borderRadius: 6 }} uiBackground={{ color: { r: 0.3, g: 0.9, b: 0.35, a: 1 } }} />
         </UiEntity>
-        <Label value={state.healthLabel} fontSize={18} textAlign="middle-left" color={{ r: 1, g: 1, b: 1, a: 1 }} uiTransform={{ width: 300, height: 28 }} />
+        <Label value={state.healthLabel} fontSize={18} textAlign="middle-right" color={{ r: 1, g: 1, b: 1, a: 1 }} uiTransform={{ width: 300, height: 28 }} />
       </UiEntity>
       <UiEntity {...ammoPanel}>
         <Label value={state.ammoLabel} fontSize={30} textAlign="middle-center" color={{ r: 1, g: 1, b: 1, a: 1 }} uiTransform={{ width: 180, height: 50 }} />
