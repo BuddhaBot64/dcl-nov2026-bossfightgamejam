@@ -66,7 +66,7 @@ export const ATTACK_CONFIG = {
   /** Staple lines radiate from the printer; floor markers show during the telegraph (GDD §7.2). */
   stapleBurst: { lines: [4, 5, 6] as number[], ringLines: 12, halfWidth: 0.75, minR: 3, maxR: 22, pinMs: 2_000, activeMs: 600 },
   /** Single expanding ring (GDD §7.3). */
-  toner: { startR: 2.5, endR: 24, durationMs: 2_600, thickness: 0.9, knockback: 9 }
+  toner: { startR: 2.5, endR: 24, durationMs: 2_600, thickness: 0.9, knockback: 25 } // knockback: owner asked for stronger (was 9)
 }
 
 /** Predefined paper-bundle spots (GDD §5.3). Static until Phase 3 puts them on the rotating floor. */
