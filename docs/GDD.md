@@ -157,6 +157,8 @@ Players can move and throw simultaneously.
 
 Movement speed is constant. There is no sprint, stamina system or speed button.
 
+Players cannot jump. Jumping is disabled for everyone in the scene, so dodging relies on movement and cover only. Attacks, cover and obstacles are designed around ground-level movement and must never require or reward a jump.
+
 ## 4.2 Movement
 
 Movement is world-relative, even while the arena floor rotates.
