@@ -36,7 +36,7 @@ const PRINTER_FRONT_R = 2.8 // projectiles start just outside the printer body
 const TONER_SEGMENTS = 32
 const DEBUG_ATTACKS = false // log attack geometry for testing
 
-type SprayProjectile = { entity: Entity; ray: Entity; angle: number; launchAt: number; maxDist: number | null; done: boolean }
+type SprayProjectile = { entity: Entity; ray: Entity; angle: number; launchAt: number; maxDist: number | null; rayCast: boolean; done: boolean }
 
 type ActiveAttack = {
   seq: number
@@ -105,24 +105,20 @@ export function setupAttacks(): void {
     if (a.kind === 'paperSpray') {
       const p = ATTACK_CONFIG.paperSpray
       const fans = sprayFanAngles(a.seed)
+      const perFan = ATTACK_CONFIG.testRing ? p.ringPerFan : p.perFan
       fans.forEach((centre, fanIndex) => {
-        for (let i = 0; i < p.perFan; i++) {
-          const spread = ((p.spreadDeg * Math.PI) / 180) * (i / (p.perFan - 1) - 0.5)
+        for (let i = 0; i < perFan; i++) {
+          const spread = ATTACK_CONFIG.testRing
+            ? (i / perFan) * Math.PI * 2
+            : ((p.spreadDeg * Math.PI) / 180) * (i / (perFan - 1) - 0.5)
           const angle = centre + spread
           const start = Vector3.create(ARENA_CENTER.x + Math.cos(angle) * PRINTER_FRONT_R, p.projectileY, ARENA_CENTER.z + Math.sin(angle) * PRINTER_FRONT_R)
           const sheet = makeBox(start, Vector3.create(0, 0, 0), yawToward(angle), Color4.create(1, 1, 1, 1), 0.5)
-          // Furniture blocks paper spray completely (GDD §5.2): find the first
-          // solid thing along this sheet's path.
+          // The ray that finds blocking furniture is cast when the sheet
+          // launches (furniture on the rotating floor moves meanwhile).
           const ray = engine.addEntity()
           Transform.create(ray, { position: start })
-          Raycast.create(ray, {
-            direction: { $case: 'globalDirection', globalDirection: Vector3.create(Math.cos(angle), 0, Math.sin(angle)) },
-            maxDistance: p.range - PRINTER_FRONT_R,
-            queryType: RaycastQueryType.RQT_HIT_FIRST,
-            collisionMask: ColliderLayer.CL_PHYSICS,
-            continuous: false
-          })
-          attack.spray.push({ entity: sheet, ray, angle, launchAt: a.executeAt + fanIndex * p.gapMs, maxDist: null, done: false })
+          attack.spray.push({ entity: sheet, ray, angle, launchAt: a.executeAt + fanIndex * p.gapMs, maxDist: null, rayCast: false, done: false })
         }
       })
     }
@@ -177,11 +173,24 @@ export function setupAttacks(): void {
     if (active.kind === 'paperSpray') {
       const p = ATTACK_CONFIG.paperSpray
       for (const sheet of active.spray) {
-        if (sheet.maxDist === null) {
+        if (!sheet.rayCast && now >= sheet.launchAt) {
+          // Furniture blocks paper spray completely (GDD §5.2): find the first
+          // solid thing along this sheet's path, right as it launches.
+          sheet.rayCast = true
+          Raycast.create(sheet.ray, {
+            direction: { $case: 'globalDirection', globalDirection: Vector3.create(Math.cos(sheet.angle), 0, Math.sin(sheet.angle)) },
+            maxDistance: p.range - PRINTER_FRONT_R,
+            queryType: RaycastQueryType.RQT_HIT_FIRST,
+            collisionMask: ColliderLayer.CL_PHYSICS,
+            continuous: false
+          })
+        }
+        if (sheet.rayCast && sheet.maxDist === null) {
           const result = RaycastResult.getOrNull(sheet.ray)
           if (result) {
             const hit = result.hits[0]
             sheet.maxDist = hit ? Math.max(0, hit.length) : p.range - PRINTER_FRONT_R
+            if (hit && DEBUG_ATTACKS) console.log(`[CLIENT] sheet at ${((sheet.angle * 180) / Math.PI).toFixed(0)} deg blocked after ${hit.length.toFixed(1)} m by entity ${hit.entityId} (${hit.meshName ?? '?'})`)
           }
         }
         if (sheet.done || now < sheet.launchAt) continue

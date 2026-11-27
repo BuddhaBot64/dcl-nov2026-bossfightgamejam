@@ -42,7 +42,9 @@ export function sprayFanAngles(seed: number): number[] {
 /** Staple Burst: directions (radians) of the staple lines. */
 export function stapleLineAngles(seed: number, stage: number): number[] {
   const rand = seededRandom(seed)
-  const count = ATTACK_CONFIG.stapleBurst.lines[Math.max(0, Math.min(2, stage - 1))]
+  const count = ATTACK_CONFIG.testRing
+    ? ATTACK_CONFIG.stapleBurst.ringLines
+    : ATTACK_CONFIG.stapleBurst.lines[Math.max(0, Math.min(2, stage - 1))]
   const start = rand() * Math.PI * 2
   return Array.from({ length: count }, (_, i) => start + (i * Math.PI * 2) / count + (rand() - 0.5) * 0.3)
 }
