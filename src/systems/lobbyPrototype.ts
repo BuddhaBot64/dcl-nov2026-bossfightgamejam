@@ -25,7 +25,7 @@ import { currentFloorAngle } from './rotationPrototype'
 export const LOUNGE_FLOOR_Y = 12
 const LOUNGE_MIN_X = 6
 const LOUNGE_MAX_X = 42
-const LOUNGE_MIN_Z = 41
+export const LOUNGE_MIN_Z = 41
 const LOUNGE_MAX_Z = 47.5
 const GLASS_MIN_X = 18
 const GLASS_MAX_X = 30
@@ -62,7 +62,8 @@ function box(position: Vector3, scale: Vector3, color: Color4, collider = true):
   return entity
 }
 
-function buildLounge(): Entity {
+/** Greybox Executive Lounge (glass strip, window, walls) and the participation terminal. */
+export function buildLounge(): Entity {
   const y = LOUNGE_FLOOR_Y - 0.15
   const depth = LOUNGE_MAX_Z - LOUNGE_MIN_Z
   const midZ = (LOUNGE_MIN_Z + LOUNGE_MAX_Z) / 2

@@ -52,18 +52,6 @@ function playerZone(x: number, z: number, inside: (on: boolean) => void): void {
 }
 
 export function setupEncounterClient(): void {
-  // Placeholder start button.
-  const start = box(Vector3.create(START_BUTTON.x, 0.6, START_BUTTON.z), Vector3.create(1.2, 1.2, 1.2))
-  MeshCollider.setBox(start)
-  setGlow(start, Color4.create(0.2, 0.9, 0.4, 1), 0.8)
-  let nonce = 0
-  pointerEventsSystem.onPointerDown(
-    { entity: start, opts: { button: InputAction.IA_POINTER, hoverText: 'Start encounter (placeholder)', maxDistance: 12 } },
-    () => {
-      if (isStateSyncronized() && currentEncounter()?.phase === 'ready') encounterRoom.send('requestStart', { nonce: ++nonce })
-    }
-  )
-
   // Paper bundles: shown while available; standing on one keeps asking the
   // server (whose copy of our position lags) until it is ours or gone.
   const bundleBoxes = BUNDLE_POSITIONS.map((p) => {
