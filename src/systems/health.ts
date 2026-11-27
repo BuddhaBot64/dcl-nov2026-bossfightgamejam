@@ -33,6 +33,17 @@ export function healthView(): HealthView | null {
   }
 }
 
+let pinnedUntilLocal = 0
+
+/** Staple Burst: hold the player in place (they can still aim and throw, GDD §7.2). */
+export function pinPlayer(ms: number): void {
+  pinnedUntilLocal = Math.max(pinnedUntilLocal, Date.now() + ms)
+}
+
+export function isPinned(): boolean {
+  return Date.now() < pinnedUntilLocal
+}
+
 export function isLocallyKnockedOut(): boolean {
   return (healthView()?.knockedOutMs ?? 0) > 0
 }
@@ -80,11 +91,11 @@ export function setupHealth(): void {
       lastHp = h.hp
     }
 
-    // Freeze while knocked out (gravity and the floor still carry the avatar).
-    const knockedOut = Number(h.knockedOutUntil) > serverNow()
-    if (knockedOut !== frozen) {
-      frozen = knockedOut
-      if (knockedOut) InputModifier.createOrReplace(engine.PlayerEntity, { mode: InputModifier.Mode.Standard({ disableAll: true }) })
+    // Freeze while knocked out or pinned (gravity and the floor still carry the avatar).
+    const shouldFreeze = Number(h.knockedOutUntil) > serverNow() || isPinned()
+    if (shouldFreeze !== frozen) {
+      frozen = shouldFreeze
+      if (shouldFreeze) InputModifier.createOrReplace(engine.PlayerEntity, { mode: InputModifier.Mode.Standard({ disableAll: true }) })
       else InputModifier.deleteFrom(engine.PlayerEntity)
     }
 

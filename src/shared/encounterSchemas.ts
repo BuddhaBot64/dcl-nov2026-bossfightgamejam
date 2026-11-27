@@ -42,6 +42,19 @@ export const PlayerHealth = engine.defineComponent('pjp:playerHealth', {
   respawnCount: Schemas.Int // increments on each respawn; the client teleports on change
 })
 
+/** The printer's current attack. Written only by the server; clients derive
+ *  the exact pattern from `seed` so everyone sees the same thing. */
+export const AttackState = engine.defineComponent('pjp:attackState', {
+  seq: Schemas.Int,
+  kind: Schemas.String, // '' | paperSpray | stapleBurst | toner
+  stage: Schemas.Int,
+  seed: Schemas.Int,
+  telegraphAt: Schemas.Int64, // server clock: warning starts
+  executeAt: Schemas.Int64, // attack fires (telegraphAt + 1.5 s)
+  endsAt: Schemas.Int64 // attack over; recovery follows
+})
+export const ATTACK_SYNC_ID = 320
+
 export const encounterRoom = registerMessages({
   // Client -> server (intent only)
   requestStart: Schemas.Map({ nonce: Schemas.Int }),

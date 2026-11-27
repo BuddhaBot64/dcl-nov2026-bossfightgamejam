@@ -50,6 +50,22 @@ export const HEALTH_CONFIG = {
   respawnRadius: 10
 } as const
 
+export const ATTACK_CONFIG = {
+  /** GDD §7: every attack is telegraphed on the printer's screen for 1.5 s. */
+  telegraphMs: 1_500,
+  /** Pause after an attack before the next telegraph, per stage. PROVISIONAL (Stage 3 = more frequent, GDD §9.6). */
+  recoveryMs: [3_500, 2_800, 1_800] as number[],
+  /** First attack this long after a stage starts. */
+  firstAttackDelayMs: 3_000,
+  /** Attacks available per stage (Toner Blast from Stage 2, GDD §7.3). */
+  pool: [['paperSpray', 'stapleBurst'], ['paperSpray', 'stapleBurst', 'toner'], ['paperSpray', 'stapleBurst', 'toner']] as string[][],
+  paperSpray: { fans: 3, perFan: 9, spreadDeg: 50, speed: 11, gapMs: 700, range: 23, hitRadius: 0.7, projectileY: 1.1 },
+  /** Staple lines radiate from the printer; floor markers show during the telegraph (GDD §7.2). */
+  stapleBurst: { lines: [4, 5, 6] as number[], halfWidth: 0.75, minR: 3, maxR: 22, pinMs: 2_000, activeMs: 600 },
+  /** Single expanding ring (GDD §7.3). */
+  toner: { startR: 2.5, endR: 24, durationMs: 2_600, thickness: 0.9, knockback: 9 }
+}
+
 /** Predefined paper-bundle spots (GDD §5.3). Static until Phase 3 puts them on the rotating floor. */
 export const BUNDLE_POSITIONS = [
   { x: 33, z: 24 },

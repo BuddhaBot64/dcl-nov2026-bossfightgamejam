@@ -8,9 +8,11 @@ import { setupHeartbeatWatcher, setupServerHeartbeat } from './shared/serverHear
 import { setupEncounterServer } from './server/encounterServer'
 import { setupCombatServer } from './server/combatServer'
 import { setupHealthServer } from './server/healthServer'
+import { setupAttackServer } from './server/attackServer'
 import { setupEncounterClient } from './systems/encounterClient'
 import { setupThrowing } from './systems/throwing'
 import { reportDamage, setupHealth } from './systems/health'
+import { setupAttacks } from './systems/attacks'
 import { setupHudDriver } from './hud-driver'
 import { setupUi } from './ui'
 
@@ -22,6 +24,7 @@ export function main() {
         setupHealthServer()
         const combat = setupCombatServer()
         setupEncounterServer({ consumeThrowForHit: combat.consumeThrowForHit })
+        setupAttackServer()
         return
     }
 
@@ -30,6 +33,7 @@ export function main() {
     setupEncounterClient()
     setupThrowing()
     setupHealth()
+    setupAttacks()
     setupHudDriver()
     setupUi()
 
