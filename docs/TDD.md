@@ -85,7 +85,7 @@ Run each as a small isolated experiment and record outcome, limitations, and fol
 | 2 | Camera | ✅ Owner-confirmed |
 | 3 | Rotating assembly | ✅ Verified in Explorer (carry, walking, riding furniture); two-client lag measured and accepted (see below) |
 | 4 | Hazard collision | ✅ Confirmed in Explorer console |
-| 5 | Multiplayer sync | ⏳ Server enabled and verified (heartbeat); two-client encounter sync test next |
+| 5 | Multiplayer sync | ✅ Server-authoritative two-client test passed (see results) |
 | 6 | Lobby deployment/return | ✅ Two-client test passed in Explorer (peer-to-peer) |
 
 1. **Input, aiming, projectile:** move/aim with the angled camera, map the pointer to a floor target, throw a visible arc, confirm predictable landing and cooldown.
@@ -130,7 +130,13 @@ Run each as a small isolated experiment and record outcome, limitations, and fol
 - Wall contact: Explorer console logged `Fire wall test hit: 50 damage (100 -> 50/100 HP)` with zero errors; still fires after colliders were removed.
 - Cover: the `Cover Test Desk` GLB has a `Desk_Collider` mesh on `CL_PHYSICS`. Console logged `Paper spray BLOCKED by the desk`, `Staples passed through the desk`, `Toner passed through the desk`. These are visual probes only — no damage, fan or wave patterns.
 
-**5. Multiplayer sync — ⏳ unblocked** (see §2): server running, heartbeat verified. Serverless `syncEntity` uses last-write-wins CRDTs, so simultaneous pickup/panel claims have no atomic arbitration; this is why the server path was chosen.
+**5. Multiplayer sync — ✅ (2026-11-27, Multiplayer Server, two clients)**
+- **Build:** `src/shared/syncTestSchemas.ts` (synced components + `registerMessages`, static import), `src/server/syncTestServer.ts` (server-only writer, `validateBeforeChange` = server only, every handler/system wrapped in try/catch), `src/systems/syncTestClient.ts` (clickable red block on the printer proxy, three green pickups, one yellow panel, status label). Clients send intent only (`startEncounter`, `hitPrinter`, `claimPickup`, `activatePanel`); the server validates phase, per-player hit cooldown (0.4 s) and proximity using its own view of player positions, then writes state. Server log: Creator Hub `%APPDATA%creator-hublogsmain.log`, lines with `[Server]`.
+- **Results:** start/hits: both players' hits accepted in order (5…30 %), both clients showed identical jam and end time. Attack telegraphs: seen by clients ~1.42 s before firing (1.5 s lead, ~80 ms transit). Events reach clients ~105–115 ms after the server sends them. Single-claim: both players reached the same pickup in the same second; the server granted exactly one (B) and both clients agreed on the owner. Panel: activated once, retried request succeeded. Timer expiry → `failure` on both clients; reset after 5 s returned jam, pickups and panel to initial state on both. Late join: a client reloading mid-encounter immediately received the current phase, jam, end time and owners.
+- **Finding — server position lag:** the server's copy of a player's position trails the client by a few hundred ms, so a request sent the instant a player arrives can be rejected as "too far" (seen: 9.5 m, 13.1 m, 6.1 m after teleports; 2.6 m after the floor carried the player). Fix adopted: clients re-send every 0.6 s while standing on the item (max 8 tries) and the server allows 3.5 m. In the race this lag, not arrival order, decided the winner; for fairness in the real game consider a slightly larger radius or a short grace window.
+- **Good news vs. the documented risk:** the server *did* receive player Transforms (the skill warns some builds don't).
+- **Not tested:** a real disconnect (closing a window; a reload rejoined within 1 s so the roster never changed), the hit-cooldown rejection path, server cold start (local server starts instantly; production cold start is ~15 s), clock skew across machines.
+- **Implications:** the lobby prototype still uses client-side `syncEntity` (peer-to-peer); in a server scene that pattern is discouraged — move the lobby onto the server in Phase 4. The server restarts with fresh state whenever code is rebuilt.
 
 **6. Lobby deployment/return — ✅ (2026-11-26, two clients, peer-to-peer sync)**
 - **Build:** `lobbyPrototype.ts` adds a greybox Executive Lounge 12 m up on the north side (solid sides, transparent glass strip x 18–30, glass observation window, walls) and a clickable participation terminal with a billboard status label. The arena camera and paper throwing switch on only when the player is on the arena floor (y < 6); the lounge keeps the normal camera.
