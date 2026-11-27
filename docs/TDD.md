@@ -51,6 +51,23 @@ Use authored scene entities for static office geometry, printer, supplies, cover
 
 Keep gameplay rules independent of presentation. The encounter model owns phase, stage, timer, jam progress, active attack, panel progress, and reset state. Separate modules handle input/aiming, combat, hazards, player state, HUD, lobby flow, and presentation. Keep tuning values in one configuration module so provisional GDD values can be adjusted easily.
 
+### Player input restrictions
+
+The GDD forbids jumping (section 4.1). Enforce it with the SDK7 `InputModifier` component on `engine.PlayerEntity`, set once from `main()` (or the module it initializes):
+
+```ts
+import { engine, InputModifier } from '@dcl/sdk/ecs'
+
+InputModifier.createOrReplace(engine.PlayerEntity, {
+  mode: InputModifier.Mode.Standard({ disableJump: true })
+})
+```
+
+- Disable only jump. Leave walk, jog and run enabled until the constant-speed rule (no sprint) is implemented and tested, then decide whether `disableRun` is needed.
+- `InputModifier` only affects the local player, and only while they are inside the scene's parcels. Every client applies it to itself; it is not a synchronized or server-enforced rule.
+- Support depends on the Explorer. Verify in the target desktop and mobile Explorers that Space no longer jumps before relying on it; do not treat a passing type check as proof. If an Explorer ignores it, record that here, and make sure no route or cover layout can be exploited by jumping.
+- Do not clear the modifier on reset or between stages. If a future cutscene or respawn flow replaces it, the replacement must keep `disableJump: true`.
+
 ### Multiplayer approach: Multiplayer Server — ENABLED (2026-11-26)
 
 - **Owner choice:** Decentraland's Multiplayer Server (authoritative server) over serverless peer-to-peer sync.
@@ -227,10 +244,11 @@ Prefer small modules with clear inputs over a monolithic `index.ts`. Avoid per-f
 - Players collect paper up to five, throw one per click, and shots add jam only on a boss hit.
 - Timer and jam progress persist across all stages and activation phases.
 - Stage 1 attacks, Stage 2 toner/rotation, Stage 3 escalation, and both panel transitions work.
-- Health, knockout, respawn, and short invulnerability work; the fire wall applies the confirmed 50 HP hit.
-- Win/loss stops attacks, shows the correct result, returns participants, and resets all state.
-- Multiplayer clients agree on phase, timer, jam, pickups, panels, and outcome; spectators get no combat HUD.
-- Scene stays within Decentraland limits with a usable route through cover on desktop and mobile.
+- Players cannot jump anywhere in the scene, verified in the target Explorers.
+- Player health, knockout, respawn, and short invulnerability work; the fire wall applies the GDD's confirmed 50 HP hit.
+- Win/loss outcomes stop attacks, show the correct result, return participants, and reset all encounter state.
+- Multiplayer clients agree on phase, timer, jam meter, pickups, panels, and outcome; spectators receive no combat HUD.
+- Scene remains within Decentraland limits and retains a usable route through cover on desktop and mobile.
 
 ## 6. Open decisions
 
