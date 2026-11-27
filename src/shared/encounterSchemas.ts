@@ -20,10 +20,25 @@ export const EncounterState = engine.defineComponent('pjp:encounterState', {
 
 export const ENCOUNTER_SYNC_ID = 300
 
+/** One per player, created by the server (auto sync id); match on `address`. */
+export const PlayerAmmo = engine.defineComponent('pjp:playerAmmo', {
+  address: Schemas.String,
+  ammo: Schemas.Int
+})
+
+/** One per paper bundle. */
+export const PaperBundle = engine.defineComponent('pjp:paperBundle', {
+  bundleId: Schemas.Int,
+  available: Schemas.Boolean
+})
+export const BUNDLE_SYNC_BASE = 310 // 310..315
+
 export const encounterRoom = registerMessages({
   // Client -> server (intent only)
   requestStart: Schemas.Map({ nonce: Schemas.Int }),
-  reportHit: Schemas.Map({ nonce: Schemas.Int }),
+  throwPaper: Schemas.Map({ throwId: Schemas.Int }),
+  reportHit: Schemas.Map({ throwId: Schemas.Int }),
+  claimBundle: Schemas.Map({ bundleId: Schemas.Int }),
   activatePanel: Schemas.Map({ panelId: Schemas.Int }),
   // Server -> clients
   encounterEvent: Schemas.Map({ kind: Schemas.String, detail: Schemas.String })

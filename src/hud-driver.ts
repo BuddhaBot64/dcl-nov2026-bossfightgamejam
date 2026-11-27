@@ -1,5 +1,6 @@
 import { engine } from '@dcl/sdk/ecs'
-import { ENCOUNTER_CONFIG } from './config/encounterConfig'
+import { AMMO_CONFIG, ENCOUNTER_CONFIG } from './config/encounterConfig'
+import { displayedAmmo } from './systems/throwing'
 import { serverNow } from './shared/serverHeartbeat'
 import { currentEncounter } from './systems/encounterClient'
 import { state as hud } from './ui/EncounterHud'
@@ -28,8 +29,12 @@ export function setupHudDriver(): void {
     if (!e || e.phase === 'ready') {
       hud.hudHidden = true
       hud.bannerHidden = true
+      hud.ammoHidden = true
       return
     }
+    const ammo = displayedAmmo()
+    hud.ammoHidden = ammo === null || e.phase === 'countdown'
+    if (ammo !== null) hud.ammoLabel = ammo > 0 ? `${ammo} / ${AMMO_CONFIG.maxAmmo}` : `0 / ${AMMO_CONFIG.maxAmmo}  NO PAPER`
     const now = serverNow()
     hud.hudHidden = false
     hud.jamFill1 = fill(e.jam, 0, T1)

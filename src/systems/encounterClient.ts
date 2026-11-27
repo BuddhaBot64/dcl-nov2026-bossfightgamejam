@@ -1,5 +1,6 @@
 import {
   ColliderLayer,
+  Entity,
   engine,
   InputAction,
   Material,
@@ -11,85 +12,131 @@ import {
   triggerAreaEventsSystem
 } from '@dcl/sdk/ecs'
 import { isStateSyncronized } from '@dcl/sdk/network'
-import { Color4, Vector3 } from '@dcl/sdk/math'
-import { ARENA_CENTER, PLACEHOLDER_PANEL } from '../config/encounterConfig'
-import { encounterRoom, EncounterState } from '../shared/encounterSchemas'
+import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import {
+  BUNDLE_POSITIONS,
+  PLACEHOLDER_PANEL,
+  PRINTER_ENTITY_NAME,
+  PRINTER_HEAD_ENTITY_NAME,
+  START_BUTTON
+} from '../config/encounterConfig'
+import { encounterRoom, EncounterState, PaperBundle } from '../shared/encounterSchemas'
 
-// Client side of the encounter for slice 2A:
-// - a clickable printer target: starts the encounter when ready, and stands in
-//   for paper-ball hits until slice 2B adds real throwing
-// - the placeholder activation panel (Phase 3 adds the real three)
-// Everything here only sends intent; the server decides.
+// Client side of the encounter. Everything here only sends intent; the server
+// decides. Placeholders: the start button (until the lobby starts encounters in
+// Phase 4) and one static activation panel (until Phase 3's three panels).
 
 export function currentEncounter() {
   for (const [, state] of engine.getEntitiesWith(EncounterState)) return state
   return undefined
 }
 
+function box(position: Vector3, scale: Vector3): Entity {
+  const e = engine.addEntity()
+  Transform.create(e, { position, scale })
+  MeshRenderer.setBox(e)
+  return e
+}
+
+function setGlow(e: Entity, color: Color4, intensity: number): void {
+  Material.setPbrMaterial(e, { albedoColor: color, emissiveColor: color, emissiveIntensity: intensity })
+}
+
+/** Calls `inside(true/false)` as the local player enters/leaves a 2 m box. */
+function playerZone(x: number, z: number, inside: (on: boolean) => void): void {
+  const trigger = engine.addEntity()
+  Transform.create(trigger, { position: Vector3.create(x, 1, z), scale: Vector3.create(2, 2, 2) })
+  TriggerArea.setBox(trigger, ColliderLayer.CL_MAIN_PLAYER)
+  triggerAreaEventsSystem.onTriggerEnter(trigger, (e) => e.trigger?.entity === engine.PlayerEntity && inside(true))
+  triggerAreaEventsSystem.onTriggerExit(trigger, (e) => e.trigger?.entity === engine.PlayerEntity && inside(false))
+}
+
 export function setupEncounterClient(): void {
-  const printer = engine.addEntity()
-  Transform.create(printer, {
-    position: Vector3.create(ARENA_CENTER.x, 2.2, ARENA_CENTER.z),
-    scale: Vector3.create(1.2, 0.8, 1.2)
-  })
-  MeshRenderer.setBox(printer)
-  MeshCollider.setBox(printer)
-  Material.setPbrMaterial(printer, {
-    albedoColor: Color4.create(0.9, 0.15, 0.1, 1),
-    emissiveColor: Color4.create(0.6, 0.05, 0.02, 1),
-    emissiveIntensity: 0.5
-  })
+  // Placeholder start button.
+  const start = box(Vector3.create(START_BUTTON.x, 0.6, START_BUTTON.z), Vector3.create(1.2, 1.2, 1.2))
+  MeshCollider.setBox(start)
+  setGlow(start, Color4.create(0.2, 0.9, 0.4, 1), 0.8)
   let nonce = 0
   pointerEventsSystem.onPointerDown(
-    { entity: printer, opts: { button: InputAction.IA_POINTER, hoverText: 'Printer: start / hit (placeholder)', maxDistance: 60 } },
+    { entity: start, opts: { button: InputAction.IA_POINTER, hoverText: 'Start encounter (placeholder)', maxDistance: 12 } },
     () => {
-      if (!isStateSyncronized()) return
-      const phase = currentEncounter()?.phase
-      if (phase === 'ready') encounterRoom.send('requestStart', { nonce: ++nonce })
-      else if (phase === 'stage') encounterRoom.send('reportHit', { nonce: ++nonce })
+      if (isStateSyncronized() && currentEncounter()?.phase === 'ready') encounterRoom.send('requestStart', { nonce: ++nonce })
     }
   )
 
-  // Placeholder activation panel. While the player stands on it during an
-  // Activation Phase, keep asking: the server's copy of our position lags.
-  const panel = engine.addEntity()
-  Transform.create(panel, {
-    position: Vector3.create(PLACEHOLDER_PANEL.x, 0.25, PLACEHOLDER_PANEL.z),
-    scale: Vector3.create(2, 0.1, 2)
+  // Paper bundles: shown while available; standing on one keeps asking the
+  // server (whose copy of our position lags) until it is ours or gone.
+  const bundleBoxes = BUNDLE_POSITIONS.map((p) => {
+    const b = box(Vector3.create(p.x, 0.45, p.z), Vector3.create(0.7, 0.35, 0.5))
+    setGlow(b, Color4.create(0.95, 0.95, 0.9, 1), 0.3)
+    return b
   })
-  MeshRenderer.setBox(panel)
-  const panelTrigger = engine.addEntity()
-  Transform.create(panelTrigger, {
-    position: Vector3.create(PLACEHOLDER_PANEL.x, 1, PLACEHOLDER_PANEL.z),
-    scale: Vector3.create(2, 2, 2)
-  })
-  TriggerArea.setBox(panelTrigger, ColliderLayer.CL_MAIN_PLAYER)
-  let onPanel = false
-  triggerAreaEventsSystem.onTriggerEnter(panelTrigger, (e) => {
-    if (e.trigger?.entity === engine.PlayerEntity) onPanel = true
-  })
-  triggerAreaEventsSystem.onTriggerExit(panelTrigger, (e) => {
-    if (e.trigger?.entity === engine.PlayerEntity) onPanel = false
-  })
+  const onBundle = new Set<number>()
+  BUNDLE_POSITIONS.forEach((p, i) => playerZone(p.x, p.z, (on) => (on ? onBundle.add(i) : onBundle.delete(i))))
 
-  let lastPanelRequest = 0
-  let lastPanelLook = ''
+  // Placeholder activation panel.
+  const panel = box(Vector3.create(PLACEHOLDER_PANEL.x, 0.25, PLACEHOLDER_PANEL.z), Vector3.create(2, 0.1, 2))
+  let onPanel = false
+  playerZone(PLACEHOLDER_PANEL.x, PLACEHOLDER_PANEL.z, (on) => (onPanel = on))
+
   encounterRoom.onMessage('encounterEvent', (data) => console.log(`[CLIENT] encounter ${data.kind}: ${data.detail}`))
 
+  let lastRequest = 0
+  let lastPanelLook = ''
+  let lastStartLook = ''
+  let head: Entity | null = null
+  let printer: Entity | null = null
+
   engine.addSystem(() => {
-    const encounter = currentEncounter()
-    const awaiting = encounter?.phase === 'activation' && encounter.panelsActivated < encounter.panelsRequired
+    const e = currentEncounter()
     const now = Date.now()
-    if (awaiting && onPanel && isStateSyncronized() && now - lastPanelRequest > 600) {
-      lastPanelRequest = now
-      encounterRoom.send('activatePanel', { panelId: 0 })
+    const synced = isStateSyncronized()
+
+    // Bundles: hide taken ones; request ones we stand on (every 0.6 s).
+    const bundles = new Map<number, boolean>()
+    for (const [, b] of engine.getEntitiesWith(PaperBundle)) bundles.set(b.bundleId, b.available)
+    bundleBoxes.forEach((b, i) => {
+      const show = bundles.get(i) === true
+      const t = Transform.getMutable(b)
+      const want = show ? 0.7 : 0
+      if (t.scale.x !== want) t.scale = Vector3.create(want, show ? 0.35 : 0, show ? 0.5 : 0)
+    })
+    const combat = e?.phase === 'stage' || e?.phase === 'activation'
+    const awaitingPanel = e?.phase === 'activation' && e.panelsActivated < e.panelsRequired
+    if (synced && now - lastRequest > 600) {
+      for (const i of onBundle) {
+        if (combat && bundles.get(i)) {
+          encounterRoom.send('claimBundle', { bundleId: i })
+          lastRequest = now
+        }
+      }
+      if (awaitingPanel && onPanel) {
+        encounterRoom.send('activatePanel', { panelId: 0 })
+        lastRequest = now
+      }
     }
-    // Lit while waiting to be activated, dim otherwise.
-    const look = awaiting ? 'lit' : 'dim'
-    if (look !== lastPanelLook) {
-      lastPanelLook = look
-      const color = awaiting ? Color4.create(1, 0.85, 0.1, 1) : Color4.create(0.35, 0.32, 0.2, 1)
-      Material.setPbrMaterial(panel, { albedoColor: color, emissiveColor: color, emissiveIntensity: awaiting ? 1.2 : 0.1 })
+
+    // Panel lit while it is needed; start button only while ready.
+    const panelLook = awaitingPanel ? 'lit' : 'dim'
+    if (panelLook !== lastPanelLook) {
+      lastPanelLook = panelLook
+      setGlow(panel, awaitingPanel ? Color4.create(1, 0.85, 0.1, 1) : Color4.create(0.35, 0.32, 0.2, 1), awaitingPanel ? 1.2 : 0.1)
+    }
+    const startLook = e?.phase === 'ready' ? 'on' : 'off'
+    if (startLook !== lastStartLook) {
+      lastStartLook = startLook
+      Transform.getMutable(start).scale = startLook === 'on' ? Vector3.create(1.2, 1.2, 1.2) : Vector3.create(0, 0, 0)
+    }
+
+    // The printer's head swivels to face the camera (model notes).
+    if (!head) head = engine.getEntityOrNullByName(PRINTER_HEAD_ENTITY_NAME)
+    if (!printer) printer = engine.getEntityOrNullByName(PRINTER_ENTITY_NAME)
+    const cam = Transform.getOrNull(engine.CameraEntity)
+    const body = printer ? Transform.getOrNull(printer) : null
+    if (head && cam && body) {
+      const worldYaw = (Math.atan2(cam.position.x - body.position.x, cam.position.z - body.position.z) * 180) / Math.PI
+      const bodyYaw = (2 * Math.atan2(body.rotation.y, body.rotation.w) * 180) / Math.PI
+      Transform.getMutable(head).rotation = Quaternion.fromEulerDegrees(0, worldYaw - bodyYaw, 0)
     }
   })
 }

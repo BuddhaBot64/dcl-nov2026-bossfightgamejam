@@ -78,6 +78,48 @@
             },
             "parent": 0
           }
+        },
+        "513": {
+          "json": {
+            "position": {
+              "x": 23.309999465942383,
+              "y": 0.17000000178813934,
+              "z": 24
+            },
+            "rotation": {
+              "x": 0,
+              "y": 1,
+              "z": 0,
+              "w": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "parent": 0
+          }
+        },
+        "514": {
+          "json": {
+            "position": {
+              "x": 0,
+              "y": 2.680000066757202,
+              "z": 0
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "parent": 513
+          }
         }
       }
     },
@@ -94,6 +136,20 @@
           "json": {
             "src": "assets/asset-packs/wooden_office_desk/wooden_office_desk/wooden_office_desk.glb",
             "visibleMeshesCollisionMask": 0,
+            "invisibleMeshesCollisionMask": 3
+          }
+        },
+        "513": {
+          "json": {
+            "src": "assets/models/printer_boss/printer_boss_body.glb",
+            "visibleMeshesCollisionMask": 1,
+            "invisibleMeshesCollisionMask": 3
+          }
+        },
+        "514": {
+          "json": {
+            "src": "assets/models/printer_boss/printer_boss_head.glb",
+            "visibleMeshesCollisionMask": 1,
             "invisibleMeshesCollisionMask": 3
           }
         }
@@ -115,6 +171,16 @@
         "512": {
           "json": {
             "value": "Cover Test Desk"
+          }
+        },
+        "513": {
+          "json": {
+            "value": "Arena_Boss_Printer"
+          }
+        },
+        "514": {
+          "json": {
+            "value": "Arena_Boss_PrinterHead"
           }
         }
       }
@@ -194,7 +260,8 @@
                 "entity": 0,
                 "open": true,
                 "children": [
-                  512
+                  512,
+                  513
                 ]
               },
               {
@@ -207,6 +274,16 @@
               },
               {
                 "entity": 512,
+                "children": []
+              },
+              {
+                "entity": 513,
+                "children": [
+                  514
+                ]
+              },
+              {
+                "entity": 514,
                 "children": []
               }
             ]

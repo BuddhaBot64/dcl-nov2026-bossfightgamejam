@@ -1,5 +1,5 @@
-import { engine, MainCamera, Material, MeshRenderer, Transform, VirtualCamera } from '@dcl/sdk/ecs'
-import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { engine, MainCamera, Transform, VirtualCamera } from '@dcl/sdk/ecs'
+import { Quaternion, Vector3 } from '@dcl/sdk/math'
 
 const ARENA_CENTER = Vector3.create(24, 0.6, 24)
 
@@ -19,19 +19,6 @@ export function setupCameraPrototype(): void {
     fov: 55
   })
   MainCamera.createOrReplace(engine.CameraEntity, { virtualCameraEntity: camera })
-
-  // Temporary target proxy marks where the printer will stand in the camera test.
-  const bossProxy = engine.addEntity()
-  Transform.create(bossProxy, {
-    position: Vector3.create(24, 0.8, 24),
-    scale: Vector3.create(1.4, 1.6, 1.4)
-  })
-  MeshRenderer.setBox(bossProxy)
-  Material.setPbrMaterial(bossProxy, {
-    albedoColor: Color4.create(0.2, 0.65, 0.9, 1),
-    emissiveColor: Color4.create(0.05, 0.2, 0.35, 1),
-    emissiveIntensity: 0.35
-  })
 
   let arenaCameraActive = true
   engine.addSystem(() => {

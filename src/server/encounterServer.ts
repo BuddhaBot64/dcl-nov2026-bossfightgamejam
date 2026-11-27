@@ -37,14 +37,18 @@ function distanceTo(address: string, target: { x: number; z: number }): number |
   return null
 }
 
-export function setupEncounterServer(): void {
+export type EncounterServerOptions = {
+  /** True if this player has an unused, recent, approved throw with this id (and uses it up). */
+  consumeThrowForHit: (address: string, throwId: number) => boolean
+}
+
+export function setupEncounterServer(options: EncounterServerOptions): void {
   EncounterState.validateBeforeChange((change) => change.senderAddress === AUTH_SERVER_PEER_ID)
 
   const entity = engine.addEntity()
   EncounterState.create(entity, initialState())
   syncEntity(entity, [EncounterState.componentId], ENCOUNTER_SYNC_ID)
 
-  const lastHitAt = new Map<string, number>()
   const panelActivatedBy = new Set<string>()
 
   function event(kind: string, detail: string): void {
@@ -69,13 +73,13 @@ export function setupEncounterServer(): void {
     enter('countdown', `requested by ${short(context.from)}; ${players} player(s), ${s.panelsRequired} panel(s) per activation`)
   }))
 
-  encounterRoom.onMessage('reportHit', safe('reportHit', (_data, context) => {
+  encounterRoom.onMessage('reportHit', safe('reportHit', (data, context) => {
     if (!context) return
     const s = EncounterState.getMutable(entity)
     if (s.phase !== 'stage') return // no boss damage outside a stage (GDD §9.1)
     const now = Date.now()
-    if (now - (lastHitAt.get(context.from) ?? 0) < ENCOUNTER_CONFIG.hitCooldownMs) return
-    lastHitAt.set(context.from, now)
+    // Each hit must match one server-approved throw (combat server).
+    if (!options.consumeThrowForHit(context.from, data.throwId)) return
 
     s.jam = Math.min(100, s.jam + ENCOUNTER_CONFIG.jamPerHit)
     if (s.jam >= 100) {
@@ -123,7 +127,6 @@ export function setupEncounterServer(): void {
       enter('failure', `countdown expired at jam ${s.jam.toFixed(1)}%`)
     } else if ((s.phase === 'victory' || s.phase === 'failure') && now - Number(s.resultAt) >= ENCOUNTER_CONFIG.resultShowMs) {
       EncounterState.createOrReplace(entity, initialState())
-      lastHitAt.clear()
       panelActivatedBy.clear()
       event('ready', 'encounter reset')
     }
