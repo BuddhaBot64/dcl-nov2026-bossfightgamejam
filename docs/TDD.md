@@ -175,7 +175,7 @@ Run each as a small isolated experiment and record outcome, limitations, and fol
 - **2D bug found and fixed:** a fractional duration written to an `Int64` field (`endsAt`) crashed the Multiplayer Server ("cannot be converted to a BigInt"); the local server does not restart on its own. Rule: round every value written to an `Int64`.
 - **2D environment note:** the Creator Hub preview crashed once (`EBUSY` on `.agents/skills/...`) when something else modified the skills folder while the preview's file watcher was running; restart the preview if that happens.
 - **2D fix — paper spray flew over desks:** owner saw fans pass through the desk. Cause: sheets travelled at 1.1 m but the desk collider tops out at 0.89 m. Sheets now fly at 0.6 m, and each sheet's blocking ray is cast when it launches rather than at the telegraph (furniture on the rotating floor moves up to ~3 m meanwhile). Verified: sheets stopped by both the authored Cover Test Desk and the riding desk ("blocked after … by Desk_Collider"). Rule: projectile height must stay below the lowest cover's collider top.
-- **TEMPORARY TEST MODE (owner request):** `ATTACK_CONFIG.testRing = true` makes every attack a full ring around the printer (Paper Spray 36 sheets per fan over 360°, Staple Burst 12 lines; Toner is already a ring). **Set it back to false after owner testing** to restore the designed fans/lines.
+- **Test mode (owner request, used then switched off 2026-11-27):** `ATTACK_CONFIG.testRing` makes every attack a full ring around the printer (Paper Spray 36 sheets per fan over 360°, Staple Burst 12 lines; Toner is already a ring). **Set it back to false after owner testing** to restore the designed fans/lines.
 
 ### Phase 3 — Encounter hazards and activation
 

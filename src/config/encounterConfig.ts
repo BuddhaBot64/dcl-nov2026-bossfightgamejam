@@ -60,13 +60,13 @@ export const ATTACK_CONFIG = {
   /** Attacks available per stage (Toner Blast from Stage 2, GDD §7.3). */
   pool: [['paperSpray', 'stapleBurst'], ['paperSpray', 'stapleBurst', 'toner'], ['paperSpray', 'stapleBurst', 'toner']] as string[][],
   /** TEST MODE (owner request 2026-11-27): every attack comes out of the printer as a full ring. Set false to restore the designed patterns. */
-  testRing: true,
+  testRing: false,
   // projectileY must stay below desk height (desk collider top 0.89 m) or furniture can't block the spray.
   paperSpray: { fans: 3, perFan: 9, spreadDeg: 50, ringPerFan: 36, speed: 11, gapMs: 700, range: 23, hitRadius: 0.7, projectileY: 0.6 },
   /** Staple lines radiate from the printer; floor markers show during the telegraph (GDD §7.2). */
   stapleBurst: { lines: [4, 5, 6] as number[], ringLines: 12, halfWidth: 0.75, minR: 3, maxR: 22, pinMs: 2_000, activeMs: 600 },
   /** Single expanding ring (GDD §7.3). */
-  toner: { startR: 2.5, endR: 24, durationMs: 2_600, thickness: 0.9, knockback: 25 } // knockback: owner asked for stronger (was 9)
+  toner: { startR: 2.5, endR: 24, durationMs: 2_600, thickness: 0.9, knockback: 30 } // knockback: owner-tuned (was 9)
 }
 
 /** Predefined paper-bundle spots (GDD §5.3). Static until Phase 3 puts them on the rotating floor. */
