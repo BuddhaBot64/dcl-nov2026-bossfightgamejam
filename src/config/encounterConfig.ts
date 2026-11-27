@@ -74,7 +74,7 @@ export const BUNDLE_POSITIONS = [
   { x: 33, z: 24 },
   { x: 15, z: 24 },
   { x: 24, z: 33 },
-  { x: 24, z: 15.5 },
+  { x: 24, z: 14.6 }, // r 9.4: inside ring corridor 1, clear of the divider stubs (r 6.5-8.5)
   { x: 31, z: 31 },
   { x: 17, z: 17 }
 ]

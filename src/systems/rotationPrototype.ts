@@ -2,7 +2,6 @@ import {
   Entity,
   engine,
   ColliderLayer,
-  GltfContainer,
   InputAction,
   Material,
   MeshCollider,
@@ -14,18 +13,16 @@ import {
 } from '@dcl/sdk/ecs'
 import { inputSystem, triggerAreaEventsSystem } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { setupArenaEnvironment } from './arenaEnvironment'
 
 const CENTER_X = 24
 const CENTER_Z = 24
 const FLOOR_RADIUS = 23
-const MARKER_RADII = [6, 12, 18, 21]
 const RING_ANGULAR_SPEED = 0.12 // rad/s, owner-approved Stage 2 trial speed
 const TWO_PI = Math.PI * 2
 const ROTATION_PERIOD_SECONDS = TWO_PI / RING_ANGULAR_SPEED
 const FIRE_WALL_COUNT = 3
 const FIRE_WALL_RADIUS = 12
-const DESK_MODEL = 'assets/asset-packs/wooden_office_desk/wooden_office_desk/wooden_office_desk.glb'
-const DESK_RADIUS = 9
 
 // Floor-carry controller. The avatar's response to a continuous force is
 // roughly "speed = force / CARRY_DRAG"; CARRY_DRAG comes from the earlier hand
@@ -116,38 +113,8 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
     roughness: 1
   })
 
-  for (const radius of MARKER_RADII) {
-    for (let i = 0; i < 4; i++) {
-      const angle = (i * TWO_PI) / 4
-      const marker = engine.addEntity()
-      Transform.create(marker, {
-        parent: floorPivot,
-        position: Vector3.create(Math.cos(angle) * radius, 0.3, Math.sin(angle) * radius),
-        scale: Vector3.create(1.1, 0.22, 1.1)
-      })
-      MeshRenderer.setBox(marker)
-      Material.setPbrMaterial(marker, {
-        albedoColor: Color4.create(0.15, 0.9, 0.85, 1),
-        emissiveColor: Color4.create(0.05, 0.45, 0.4, 1),
-        emissiveIntensity: 0.65
-      })
-    }
-  }
-
-  // Furniture-rotation test: a code-spawned copy of the office desk riding the
-  // pivot, between the 6 m and 12 m marker rings. The authored Cover Test Desk
-  // is left alone so the cover test keeps working.
-  const ridingDesk = engine.addEntity()
-  const deskAngle = Math.PI / 4
-  Transform.create(ridingDesk, {
-    parent: floorPivot,
-    position: Vector3.create(Math.cos(deskAngle) * DESK_RADIUS, 0, Math.sin(deskAngle) * DESK_RADIUS),
-    rotation: yawFromAngle(deskAngle)
-  })
-  GltfContainer.create(ridingDesk, {
-    src: DESK_MODEL,
-    invisibleMeshesCollisionMask: ColliderLayer.CL_PHYSICS | ColliderLayer.CL_POINTER
-  })
+  // Office maze rides the pivot; perimeter wall and glass ceiling are static.
+  setupArenaEnvironment(floorPivot, Vector3.create(CENTER_X, 0, CENTER_Z))
 
   // Fire walls: separate assembly rotating clockwise. Damage triggers only, no
   // physical collider (owner request).

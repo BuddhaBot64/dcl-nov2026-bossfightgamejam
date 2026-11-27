@@ -58,27 +58,6 @@
         "serializationType": "transform"
       },
       "data": {
-        "512": {
-          "json": {
-            "position": {
-              "x": 24,
-              "y": 0,
-              "z": 30
-            },
-            "scale": {
-              "x": 1,
-              "y": 1,
-              "z": 1
-            },
-            "rotation": {
-              "x": 0,
-              "y": 0,
-              "z": 0,
-              "w": 1
-            },
-            "parent": 0
-          }
-        },
         "513": {
           "json": {
             "position": {
@@ -132,13 +111,6 @@
         "protocolBuffer": "PBGltfContainer"
       },
       "data": {
-        "512": {
-          "json": {
-            "src": "assets/asset-packs/wooden_office_desk/wooden_office_desk/wooden_office_desk.glb",
-            "visibleMeshesCollisionMask": 0,
-            "invisibleMeshesCollisionMask": 3
-          }
-        },
         "513": {
           "json": {
             "src": "assets/models/printer_boss/printer_boss_body.glb",
@@ -168,11 +140,6 @@
         "serializationType": "map"
       },
       "data": {
-        "512": {
-          "json": {
-            "value": "Cover Test Desk"
-          }
-        },
         "513": {
           "json": {
             "value": "Arena_Boss_Printer"
@@ -260,7 +227,6 @@
                 "entity": 0,
                 "open": true,
                 "children": [
-                  512,
                   513
                 ]
               },
@@ -270,10 +236,6 @@
               },
               {
                 "entity": 2,
-                "children": []
-              },
-              {
-                "entity": 512,
                 "children": []
               },
               {
@@ -288,28 +250,6 @@
               }
             ]
           }
-        }
-      }
-    },
-    {
-      "name": "inspector::TransformConfig",
-      "jsonSchema": {
-        "type": "object",
-        "properties": {
-          "porportionalScaling": {
-            "type": "boolean",
-            "serializationType": "optional",
-            "optionalJsonSchema": {
-              "type": "boolean",
-              "serializationType": "boolean"
-            }
-          }
-        },
-        "serializationType": "map"
-      },
-      "data": {
-        "512": {
-          "json": {}
         }
       }
     },
