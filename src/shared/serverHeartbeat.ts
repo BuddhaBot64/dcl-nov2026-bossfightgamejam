@@ -33,6 +33,14 @@ export function setupServerHeartbeat(): void {
   })
 }
 
+let serverClockOffsetMs = 0
+const offsetSamples: number[] = []
+
+/** Best estimate of the server's clock, for countdowns that end at a server time. */
+export function serverNow(): number {
+  return Date.now() + serverClockOffsetMs
+}
+
 export function setupHeartbeatWatcher(): void {
   let lastSeenCount = -1
   let lastChangeObservedAt = 0
@@ -45,6 +53,12 @@ export function setupHeartbeatWatcher(): void {
       lastSeenCount = beat.count
       lastChangeObservedAt = now
       reportedSilence = false
+      // server clock - local clock. Transit delay only ever makes a sample
+      // smaller, so the largest recent sample is the best estimate. Keep a
+      // short window so a real clock change is picked up.
+      offsetSamples.push(Number(beat.at) - now)
+      if (offsetSamples.length > 10) offsetSamples.shift()
+      serverClockOffsetMs = Math.max(...offsetSamples)
       // Log the first few, then every 15th, so the console stays readable.
       if (logged < 3 || beat.count % 15 === 0) {
         logged++
