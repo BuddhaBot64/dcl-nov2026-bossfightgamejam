@@ -2,6 +2,7 @@ import { Entity, engine, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { AMMO_CONFIG, BUNDLE_CLAIM_RADIUS, BUNDLE_POSITIONS } from '../config/encounterConfig'
+import { isKnockedOut } from './healthServer'
 import { BUNDLE_SYNC_BASE, encounterRoom, EncounterState, PaperBundle, PlayerAmmo } from '../shared/encounterSchemas'
 
 // Server-side ammunition and paper bundles (GDD §5.3, §6.2):
@@ -64,6 +65,8 @@ export function setupCombatServer(): { consumeThrowForHit: (address: string, thr
 
   // Approved throws not yet matched to a hit: address -> throwId -> approvedAt
   const approvedThrows = new Map<string, Map<number, number>>()
+  // Taken bundles and when they come back.
+  const bundleRespawnAt = new Map<number, number>()
   const lastThrowAt = new Map<string, number>()
 
   function resetForNewEncounter(): void {
@@ -72,6 +75,7 @@ export function setupCombatServer(): { consumeThrowForHit: (address: string, thr
       if (a) a.ammo = AMMO_CONFIG.startingAmmo
     }
     for (const b of bundles) PaperBundle.getMutable(b).available = true
+    bundleRespawnAt.clear()
     approvedThrows.clear()
     lastThrowAt.clear()
     console.log('[SERVER] combat reset: ammo and paper bundles restored.')
@@ -80,6 +84,7 @@ export function setupCombatServer(): { consumeThrowForHit: (address: string, thr
   encounterRoom.onMessage('throwPaper', safe('throwPaper', (data, context) => {
     if (!context) return
     if (currentPhase() !== 'stage') return
+    if (isKnockedOut(context.from)) return // knocked-out players can't throw
     const now = Date.now()
     const who = key(context.from)
     if (now - (lastThrowAt.get(who) ?? 0) < AMMO_CONFIG.throwCooldownMs) return
@@ -104,6 +109,7 @@ export function setupCombatServer(): { consumeThrowForHit: (address: string, thr
     const target = BUNDLE_POSITIONS[data.bundleId]
     if (pos && Math.hypot(pos.x - target.x, pos.z - target.z) > BUNDLE_CLAIM_RADIUS) return // client retries
     PaperBundle.getMutable(bundle).available = false
+    bundleRespawnAt.set(data.bundleId, Date.now() + AMMO_CONFIG.bundleRespawnMs)
     ammo.ammo = Math.min(AMMO_CONFIG.maxAmmo, ammo.ammo + AMMO_CONFIG.ammoPerBundle)
     console.log(`[SERVER] bundle ${data.bundleId} -> ${short(context.from)} (ammo ${ammo.ammo})`)
   }))
@@ -120,6 +126,11 @@ export function setupCombatServer(): { consumeThrowForHit: (address: string, thr
       for (const [, mine] of approvedThrows) for (const [id, at] of mine) if (now - at > AMMO_CONFIG.throwHitWindowMs) mine.delete(id)
     }
     const phase = currentPhase()
+    for (const [id, at] of bundleRespawnAt) {
+      if (now < at) continue
+      bundleRespawnAt.delete(id)
+      PaperBundle.getMutable(bundles[id]).available = true
+    }
     if (phase !== lastPhase) {
       if (phase === 'countdown') resetForNewEncounter()
       lastPhase = phase

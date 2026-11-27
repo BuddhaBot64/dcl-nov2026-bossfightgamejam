@@ -24,8 +24,6 @@ const TWO_PI = Math.PI * 2
 const ROTATION_PERIOD_SECONDS = TWO_PI / RING_ANGULAR_SPEED
 const FIRE_WALL_COUNT = 3
 const FIRE_WALL_RADIUS = 12
-const FIRE_WALL_DAMAGE = 50
-const TEST_HEALTH_MAX = 100
 const DESK_MODEL = 'assets/asset-packs/wooden_office_desk/wooden_office_desk/wooden_office_desk.glb'
 const DESK_RADIUS = 9
 
@@ -87,7 +85,7 @@ function setupSyncDiagnostic(): void {
   })
 }
 
-export function setupRotationPrototype(): void {
+export function setupRotationPrototype(onFireWallContact?: () => void): void {
   // Stationary physics floor: rotating a collider makes the avatar stutter.
   const floor = engine.addEntity()
   Transform.create(floor, {
@@ -153,7 +151,6 @@ export function setupRotationPrototype(): void {
 
   // Fire walls: separate assembly rotating clockwise. Damage triggers only, no
   // physical collider (owner request).
-  let testHealth = TEST_HEALTH_MAX
   const fireWalls: FireWall[] = []
   for (let i = 0; i < FIRE_WALL_COUNT; i++) {
     const angle = (i * TWO_PI) / FIRE_WALL_COUNT
@@ -169,11 +166,9 @@ export function setupRotationPrototype(): void {
     const trigger = engine.addEntity()
     Transform.create(trigger, { scale: Vector3.create(24, 3, 0.8) })
     TriggerArea.setBox(trigger, ColliderLayer.CL_MAIN_PLAYER)
+    // Damage itself is decided by the server (health module, 50 HP per GDD).
     triggerAreaEventsSystem.onTriggerEnter(trigger, (result) => {
-      if (result.trigger?.entity !== engine.PlayerEntity || testHealth <= 0) return
-      const previousHealth = testHealth
-      testHealth = Math.max(0, testHealth - FIRE_WALL_DAMAGE)
-      console.log(`Fire wall test hit: ${FIRE_WALL_DAMAGE} damage (${previousHealth} -> ${testHealth}/${TEST_HEALTH_MAX} HP).`)
+      if (result.trigger?.entity === engine.PlayerEntity) onFireWallContact?.()
     })
 
     fireWalls.push({ entity: wall, trigger, baseAngle: angle })

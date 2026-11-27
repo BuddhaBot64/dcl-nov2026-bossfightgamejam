@@ -33,12 +33,22 @@ export const PaperBundle = engine.defineComponent('pjp:paperBundle', {
 })
 export const BUNDLE_SYNC_BASE = 310 // 310..315
 
+/** One per player, created by the server (auto sync id); match on `address`. */
+export const PlayerHealth = engine.defineComponent('pjp:playerHealth', {
+  address: Schemas.String,
+  hp: Schemas.Int,
+  knockedOutUntil: Schemas.Int64, // server clock; 0 when not knocked out
+  invulnerableUntil: Schemas.Int64, // server clock
+  respawnCount: Schemas.Int // increments on each respawn; the client teleports on change
+})
+
 export const encounterRoom = registerMessages({
   // Client -> server (intent only)
   requestStart: Schemas.Map({ nonce: Schemas.Int }),
   throwPaper: Schemas.Map({ throwId: Schemas.Int }),
   reportHit: Schemas.Map({ throwId: Schemas.Int }),
   claimBundle: Schemas.Map({ bundleId: Schemas.Int }),
+  reportDamage: Schemas.Map({ source: Schemas.String }),
   activatePanel: Schemas.Map({ panelId: Schemas.Int }),
   // Server -> clients
   encounterEvent: Schemas.Map({ kind: Schemas.String, detail: Schemas.String })

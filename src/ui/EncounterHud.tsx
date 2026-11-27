@@ -98,7 +98,7 @@ export function EncounterHud(props: {}) {
       base: {
         uiTransform: {
           positionType: 'absolute',
-          position: { bottom: 40, left: 40 },
+          position: { bottom: 190, left: 40 },
           width: 320,
           height: 56,
           flexDirection: 'column',

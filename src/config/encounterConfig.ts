@@ -29,9 +29,25 @@ export const AMMO_CONFIG = {
   throwCooldownMs: 400,
   /** A reported hit must match a server-approved throw this recent. */
   throwHitWindowMs: 6_000,
+  /** A taken bundle reappears after this long. Owner decision 2026-11-27 (GDD said no respawn). */
+  bundleRespawnMs: 10_000,
   /** Paper-ball flight speed (m/s along the ground) and arc height (m). */
   projectileSpeed: 9,
   arcHeight: 2.2
+} as const
+
+export const HEALTH_CONFIG = {
+  /** GDD §11.1 */
+  maxHealth: 100,
+  /** GDD §11.3: wait three seconds, then respawn with two seconds of invulnerability. */
+  knockoutMs: 3_000,
+  invulnerableMs: 2_000,
+  /** The same damage source can't hit the same player again within this window. */
+  sameSourceCooldownMs: 1_000,
+  /** GDD §11.2. Fire wall is confirmed; the rest are PROVISIONAL. */
+  damage: { fireWall: 50, paperSpray: 10, stapleBurst: 3, toner: 0, burningBin: 10 } as Record<string, number>,
+  /** Respawn spots sit in the gaps between the three fire-wall paths, this far from the centre. */
+  respawnRadius: 10
 } as const
 
 /** Predefined paper-bundle spots (GDD §5.3). Static until Phase 3 puts them on the rotating floor. */

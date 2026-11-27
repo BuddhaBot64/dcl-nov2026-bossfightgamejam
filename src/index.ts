@@ -7,8 +7,10 @@ import { setupLobbyPrototype } from './systems/lobbyPrototype'
 import { setupHeartbeatWatcher, setupServerHeartbeat } from './shared/serverHeartbeat'
 import { setupEncounterServer } from './server/encounterServer'
 import { setupCombatServer } from './server/combatServer'
+import { setupHealthServer } from './server/healthServer'
 import { setupEncounterClient } from './systems/encounterClient'
 import { setupThrowing } from './systems/throwing'
+import { reportDamage, setupHealth } from './systems/health'
 import { setupHudDriver } from './hud-driver'
 import { setupUi } from './ui'
 
@@ -17,6 +19,7 @@ export function main() {
     // server. It has no player or rendering, so it only runs server code.
     if (isServer()) {
         setupServerHeartbeat()
+        setupHealthServer()
         const combat = setupCombatServer()
         setupEncounterServer({ consumeThrowForHit: combat.consumeThrowForHit })
         return
@@ -26,11 +29,12 @@ export function main() {
     setupHeartbeatWatcher()
     setupEncounterClient()
     setupThrowing()
+    setupHealth()
     setupHudDriver()
     setupUi()
 
     // Phase 1 prototypes still used for camera, rotating floor/walls and lobby.
     setupCameraPrototype()
-    setupRotationPrototype()
+    setupRotationPrototype(() => reportDamage('fireWall'))
     setupLobbyPrototype()
 }

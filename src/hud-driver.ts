@@ -1,5 +1,6 @@
 import { engine } from '@dcl/sdk/ecs'
-import { AMMO_CONFIG, ENCOUNTER_CONFIG } from './config/encounterConfig'
+import { AMMO_CONFIG, ENCOUNTER_CONFIG, HEALTH_CONFIG } from './config/encounterConfig'
+import { healthView } from './systems/health'
 import { displayedAmmo } from './systems/throwing'
 import { serverNow } from './shared/serverHeartbeat'
 import { currentEncounter } from './systems/encounterClient'
@@ -30,7 +31,16 @@ export function setupHudDriver(): void {
       hud.hudHidden = true
       hud.bannerHidden = true
       hud.ammoHidden = true
+      hud.healthHidden = true
       return
+    }
+    const health = healthView()
+    hud.healthHidden = health === null || e.phase === 'countdown'
+    if (health) {
+      hud.healthFill = Math.round((health.hp / HEALTH_CONFIG.maxHealth) * 300)
+      hud.healthLabel = health.knockedOutMs > 0
+        ? 'KNOCKED OUT'
+        : `${health.hp} / ${HEALTH_CONFIG.maxHealth}${health.invulnerable ? '  PROTECTED' : ''}`
     }
     const ammo = displayedAmmo()
     hud.ammoHidden = ammo === null || e.phase === 'countdown'
@@ -51,7 +61,10 @@ export function setupHudDriver(): void {
     const urgent = e.phase !== 'countdown' && remaining < 30_000
     hud.timerColor = urgent ? { r: 1, g: 0.25, b: 0.2, a: 1 } : { r: 1, g: 1, b: 1, a: 1 }
 
-    if (e.phase === 'countdown') {
+    if (health && health.knockedOutMs > 0 && (e.phase === 'stage' || e.phase === 'activation')) {
+      hud.bannerHidden = false
+      hud.bannerText = `KNOCKED OUT - BACK IN ${Math.ceil(health.knockedOutMs / 1000)}`
+    } else if (e.phase === 'countdown') {
       hud.bannerHidden = false
       hud.bannerText = `GET READY  ${Math.max(1, Math.ceil((Number(e.countdownEndsAt) - now) / 1000))}`
     } else if (e.phase === 'activation') {

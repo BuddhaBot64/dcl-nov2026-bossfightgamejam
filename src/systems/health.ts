@@ -1,0 +1,99 @@
+import { engine, InputModifier, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
+import { isStateSyncronized } from '@dcl/sdk/network'
+import { Vector3 } from '@dcl/sdk/math'
+import { movePlayerTo } from '~system/RestrictedActions'
+import { ARENA_CENTER, HEALTH_CONFIG } from '../config/encounterConfig'
+import { encounterRoom, PlayerHealth } from '../shared/encounterSchemas'
+import { serverNow } from '../shared/serverHeartbeat'
+import { currentFloorAngle } from './rotationPrototype'
+import { currentEncounter } from './encounterClient'
+
+// Client side of player health. The server owns the numbers; this file
+// reports hits, freezes the player while knocked out, and moves them to a safe
+// spot (a gap between the fire-wall paths) when the server respawns them.
+
+export type HealthView = { hp: number; knockedOutMs: number; invulnerable: boolean }
+
+function myHealth() {
+  const me = PlayerIdentityData.getOrNull(engine.PlayerEntity)?.address.toLowerCase()
+  if (!me) return undefined
+  for (const [, h] of engine.getEntitiesWith(PlayerHealth)) if (h.address === me) return h
+  return undefined
+}
+
+/** What the HUD should show, or null before the server has a record for us. */
+export function healthView(): HealthView | null {
+  const h = myHealth()
+  if (!h) return null
+  const now = serverNow()
+  return {
+    hp: h.hp,
+    knockedOutMs: Math.max(0, Number(h.knockedOutUntil) - now),
+    invulnerable: Number(h.invulnerableUntil) > now
+  }
+}
+
+export function isLocallyKnockedOut(): boolean {
+  return (healthView()?.knockedOutMs ?? 0) > 0
+}
+
+/** Report that a damage source touched the local player. The server decides. */
+export function reportDamage(source: string): void {
+  if (!isStateSyncronized() || currentEncounter()?.phase !== 'stage') return
+  const view = healthView()
+  if (!view || view.knockedOutMs > 0 || view.invulnerable) return
+  encounterRoom.send('reportDamage', { source })
+}
+
+/** Gap between the fire-wall paths nearest the player (walls at 0/120/240 deg). */
+function respawnSpot(): Vector3 {
+  const floorAngle = currentFloorAngle()
+  const p = Transform.getOrNull(engine.PlayerEntity)?.position
+  const playerAngle = p ? Math.atan2(p.z - ARENA_CENTER.z, p.x - ARENA_CENTER.x) : 0
+  let best = 0
+  let bestDiff = Infinity
+  for (let k = 0; k < 3; k++) {
+    const a = Math.PI / 3 + (k * 2 * Math.PI) / 3 - floorAngle
+    const diff = Math.abs(Math.atan2(Math.sin(a - playerAngle), Math.cos(a - playerAngle)))
+    if (diff < bestDiff) {
+      bestDiff = diff
+      best = a
+    }
+  }
+  return Vector3.create(
+    ARENA_CENTER.x + Math.cos(best) * HEALTH_CONFIG.respawnRadius,
+    0.4,
+    ARENA_CENTER.z + Math.sin(best) * HEALTH_CONFIG.respawnRadius
+  )
+}
+
+export function setupHealth(): void {
+  let frozen = false
+  let lastRespawnCount = -1
+  let lastHp = -1
+  engine.addSystem(() => {
+    const h = myHealth()
+    if (!h) return
+
+    if (h.hp !== lastHp) {
+      if (lastHp >= 0) console.log(`[CLIENT] health ${lastHp} -> ${h.hp}`)
+      lastHp = h.hp
+    }
+
+    // Freeze while knocked out (gravity and the floor still carry the avatar).
+    const knockedOut = Number(h.knockedOutUntil) > serverNow()
+    if (knockedOut !== frozen) {
+      frozen = knockedOut
+      if (knockedOut) InputModifier.createOrReplace(engine.PlayerEntity, { mode: InputModifier.Mode.Standard({ disableAll: true }) })
+      else InputModifier.deleteFrom(engine.PlayerEntity)
+    }
+
+    // Respawn: the server bumped respawnCount -> move to a safe spot.
+    if (lastRespawnCount >= 0 && h.respawnCount !== lastRespawnCount) {
+      const spot = respawnSpot()
+      console.log(`[CLIENT] respawning at (${spot.x.toFixed(1)}, ${spot.z.toFixed(1)})`)
+      void movePlayerTo({ newRelativePosition: spot, cameraTarget: Vector3.create(ARENA_CENTER.x, 1, ARENA_CENTER.z) })
+    }
+    lastRespawnCount = h.respawnCount
+  })
+}
