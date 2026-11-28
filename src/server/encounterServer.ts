@@ -1,4 +1,4 @@
-import { engine } from '@dcl/sdk/ecs'
+import { engine, PlayerIdentityData } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
@@ -9,7 +9,8 @@ import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from
 import { playerPositions, positionRoster } from './playerPositions'
 
 // Server-authoritative encounter state machine:
-//   ready -> countdown -> stage(1) -> activation -> stage(2) -> activation -> stage(3) -> victory
+//   ready -> joining -> countdown -> stage(1) -> activation -> stage(2) -> activation -> stage(3) -> victory
+//   joining -> ready if everyone withdraws or disconnects
 //   any stage/activation -> failure when the Doomsday Countdown expires
 //   victory/failure -> ready after resultShowMs (full reset)
 // Activation: the floor slows to a stop, then one random panel per starting
@@ -211,14 +212,52 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     enter('stage', `electricity reached the printer; stage ${m.stage} begins`)
   }
 
-  encounterRoom.onMessage('requestStart', safe('requestStart', (_data, context) => {
+  // Participants the server has listed as connected since they joined; only
+  // these can be dropped for disconnecting (the list can lag behind a join).
+  const seenConnected = new Set<string>()
+
+  function removeParticipant(address: string, why: string): void {
+    const m = EncounterState.getMutable(entity)
+    m.participants = m.participants.filter((a) => a !== address)
+    seenConnected.delete(address)
+    event('withdrew', `${short(address)} ${why}; ${m.participants.length} joined`)
+    if (m.participants.length === 0) resetEncounter('ready', 'join countdown cancelled: nobody left')
+  }
+
+  // The first player to join opens the join window; the list locks when it ends.
+  encounterRoom.onMessage('setParticipation', safe('setParticipation', (data, context) => {
     if (!context) return
-    const s = EncounterState.getMutable(entity)
-    if (s.phase !== 'ready') return
-    // Participants are counted when Stage 1 starts (after the deploy teleport).
-    s.countdownEndsAt = Date.now() + ENCOUNTER_CONFIG.startCountdownMs
-    enter('countdown', `requested by ${short(context.from)}`)
+    const address = context.from.toLowerCase()
+    const { phase, participants } = EncounterState.get(entity)
+    const joined = participants.includes(address)
+    if (data.join && phase === 'ready') {
+      const m = EncounterState.getMutable(entity)
+      seenConnected.clear()
+      m.participants = [address]
+      m.countdownEndsAt = Date.now() + ENCOUNTER_CONFIG.joinCountdownMs
+      enter('joining', `opened by ${short(address)}`)
+    } else if (phase === 'joining' && data.join && !joined) {
+      EncounterState.getMutable(entity).participants = [...participants, address]
+      event('joined', `${short(address)}; ${participants.length + 1} joined`)
+    } else if (phase === 'joining' && !data.join && joined) {
+      removeParticipant(address, 'withdrew')
+    }
   }))
+
+  function updateJoining(now: number): void {
+    const connected = new Set<string>()
+    for (const [, identity] of engine.getEntitiesWith(PlayerIdentityData)) connected.add(identity.address.toLowerCase())
+    for (const address of [...EncounterState.get(entity).participants]) {
+      if (connected.has(address)) seenConnected.add(address)
+      else if (seenConnected.has(address)) removeParticipant(address, 'disconnected')
+    }
+    const s = EncounterState.get(entity)
+    if (s.phase !== 'joining' || now < Number(s.countdownEndsAt)) return
+    // List locked: clients deploy themselves from it. Players are counted for
+    // the panels when Stage 1 starts (after the deploy teleport).
+    EncounterState.getMutable(entity).countdownEndsAt = now + ENCOUNTER_CONFIG.startCountdownMs
+    enter('countdown', `deploying ${s.participants.length}: ${s.participants.map(short).join(', ')}`)
+  }
 
   encounterRoom.onMessage('reportHit', safe('reportHit', (data, context) => {
     if (!context) return
@@ -244,6 +283,10 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
   engine.addSystem(safe('encounterSystem', () => {
     const s = EncounterState.get(entity)
     const now = Date.now()
+    if (s.phase === 'joining') {
+      updateJoining(now)
+      return
+    }
     const inBattle = s.phase === 'stage' || s.phase === 'activation'
     if (!inBattle) emptySince = 0
     else if (now - lastEmptyCheck >= 500) {
@@ -336,6 +379,7 @@ function floorFields(m: FloorMotion) {
 function initialState() {
   return {
     phase: 'ready',
+    participants: [] as string[],
     floorReverseAt: 0,
     stage: 1,
     jam: 0,

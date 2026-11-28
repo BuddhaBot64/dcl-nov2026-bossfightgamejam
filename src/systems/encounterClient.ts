@@ -1,4 +1,4 @@
-import { Entity, engine, Material, Transform } from '@dcl/sdk/ecs'
+import { Entity, engine, Material, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
 import { isStateSyncronized } from '@dcl/sdk/network'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { PRINTER_ENTITY_NAME, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
@@ -34,6 +34,17 @@ const PANEL_PULSE_MIN = 0
 const PANEL_PULSE_MAX = 0.9
 /** Activated: steady softer green, not pulsing. */
 const PANEL_DONE = Color4.create(0.15, 0.45, 0.2, 1)
+
+/** This player's address, lower case, once known. */
+function myAddress(): string | undefined {
+  return PlayerIdentityData.getOrNull(engine.PlayerEntity)?.address.toLowerCase()
+}
+
+/** This player's place in the participant list, or -1 if not taking part. */
+export function myParticipantIndex(): number {
+  const me = myAddress()
+  return me ? (currentEncounter()?.participants.indexOf(me) ?? -1) : -1
+}
 
 export function setupEncounterClient(): void {
   // Paper bundles: shown while available; standing on one keeps asking the

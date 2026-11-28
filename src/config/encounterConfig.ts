@@ -2,7 +2,9 @@
 // through playtesting; do not treat them as settled design.
 
 export const ENCOUNTER_CONFIG = {
-  /** Short "get ready" countdown before Stage 1 (not the Doomsday Countdown). PROVISIONAL */
+  /** Join window in the lounge: starts when the first player joins at the terminal. Owner-approved 2026-11-28. */
+  joinCountdownMs: 10_000,
+  /** Short "get ready" countdown in the arena, after the deploy and before Stage 1 (not the Doomsday Countdown). PROVISIONAL */
   startCountdownMs: 3_000,
   /** Doomsday Countdown for the whole encounter. GDD initial target: 5 minutes. PROVISIONAL */
   doomsdayMs: 5 * 60_000,

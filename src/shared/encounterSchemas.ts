@@ -4,13 +4,14 @@ import { registerMessages } from '@dcl/sdk/network'
 // Encounter state shared by server and clients. Defined at module load (static
 // import from index.ts). Only the server writes it.
 
-export type EncounterPhase = 'ready' | 'countdown' | 'stage' | 'activation' | 'victory' | 'failure'
+export type EncounterPhase = 'ready' | 'joining' | 'countdown' | 'stage' | 'activation' | 'victory' | 'failure'
 
 export const EncounterState = engine.defineComponent('pjp:encounterState', {
   phase: Schemas.String,
   stage: Schemas.Int, // 1..3
   jam: Schemas.Number, // 0..100
-  countdownEndsAt: Schemas.Int64, // server clock ms; 0 when unused
+  participants: Schemas.Array(Schemas.String), // lower-case addresses; open while 'joining', locked from 'countdown' on
+  countdownEndsAt: Schemas.Int64, // end of the join window ('joining') or of the get-ready ('countdown'), server clock ms; 0 when unused
   doomsdayEndsAt: Schemas.Int64, // server clock ms; 0 before the encounter starts
   panelsRequired: Schemas.Int,
   panelsActivated: Schemas.Int,
@@ -73,7 +74,7 @@ export const ATTACK_SYNC_ID = 320
 
 export const encounterRoom = registerMessages({
   // Client -> server (intent only)
-  requestStart: Schemas.Map({ nonce: Schemas.Int }),
+  setParticipation: Schemas.Map({ join: Schemas.Boolean }),
   throwPaper: Schemas.Map({ throwId: Schemas.Int }),
   reportHit: Schemas.Map({ throwId: Schemas.Int }),
   claimBundle: Schemas.Map({ bundleId: Schemas.Int }),
