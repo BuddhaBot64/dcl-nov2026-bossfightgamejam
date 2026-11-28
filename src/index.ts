@@ -9,6 +9,7 @@ import { setupEncounterServer } from './server/encounterServer'
 import { setupCombatServer } from './server/combatServer'
 import { setupHealthServer } from './server/healthServer'
 import { setupAttackServer } from './server/attackServer'
+import { setupPlayerPositions } from './server/playerPositions'
 import { setupEncounterClient } from './systems/encounterClient'
 import { setupThrowing } from './systems/throwing'
 import { reportDamage, setupHealth } from './systems/health'
@@ -22,6 +23,7 @@ export function main() {
     // server. It has no player or rendering, so it only runs server code.
     if (isServer()) {
         setupServerHeartbeat()
+        setupPlayerPositions()
         setupHealthServer()
         const combat = setupCombatServer()
         setupEncounterServer({ consumeThrowForHit: combat.consumeThrowForHit })

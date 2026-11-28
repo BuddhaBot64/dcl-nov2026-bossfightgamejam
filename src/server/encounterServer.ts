@@ -1,10 +1,11 @@
-import { engine, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
+import { engine } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
 import { ARENA_PANELS } from '../config/arenaLayout'
 import { ARENA_CENTER_X, ARENA_CENTER_Z, distanceToFloorSpot, FloorMotion, floorSettlesAt, reanchorFloor, floorSpeedForStage, FLOOR_ACCELERATION } from '../shared/arenaFloor'
 import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from '../shared/encounterSchemas'
+import { playerPositions, positionRoster } from './playerPositions'
 
 // Server-authoritative encounter state machine:
 //   ready -> countdown -> stage(1) -> activation -> stage(2) -> activation -> stage(3) -> victory
@@ -41,14 +42,9 @@ const ARENA_MAX_Y = 6
  * peer the server still lists after its client went away.
  */
 function playersInArena(): { address: string; position: { x: number; y: number; z: number } }[] {
-  const inside: { address: string; position: { x: number; y: number; z: number } }[] = []
-  for (const [entity, identity] of engine.getEntitiesWith(PlayerIdentityData)) {
-    const p = Transform.getOrNull(entity)?.position
-    if (p && p.y < ARENA_MAX_Y && Math.hypot(p.x - ARENA_CENTER_X, p.z - ARENA_CENTER_Z) < ARENA_RADIUS) {
-      inside.push({ address: identity.address, position: { x: p.x, y: p.y, z: p.z } })
-    }
-  }
-  return inside
+  return playerPositions().filter(
+    ({ position: p }) => p.y < ARENA_MAX_Y && Math.hypot(p.x - ARENA_CENTER_X, p.z - ARENA_CENTER_Z) < ARENA_RADIUS
+  )
 }
 
 export type EncounterServerOptions = {
@@ -241,7 +237,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
       if (playersInArena().length > 0) emptySince = 0
       else if (emptySince === 0) emptySince = now
       else if (now - emptySince >= ENCOUNTER_CONFIG.emptyArenaGraceMs) {
-        resetEncounter('abandoned', `no players left in the arena at jam ${s.jam.toFixed(1)}%; battle stopped`)
+        resetEncounter('abandoned', `no players left in the arena at jam ${s.jam.toFixed(1)}%; battle stopped; server sees: ${positionRoster()}`)
         return
       }
     }
@@ -258,7 +254,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
       const participants = playersInArena()
       m.startingPlayers = Math.max(1, participants.length)
       m.panelsRequired = Math.min(ENCOUNTER_CONFIG.panelsRequired(m.startingPlayers), PANELS_AVAILABLE)
-      enter('stage', `stage 1 begins; Doomsday Countdown running; ${participants.length} in the arena (${participants.map((p) => short(p.address)).join(', ')}), ${m.panelsRequired} panel(s) per activation`)
+      enter('stage', `stage 1 begins; Doomsday Countdown running; ${participants.length} in the arena (${participants.map((p) => short(p.address)).join(', ')}), ${m.panelsRequired} panel(s) per activation; server sees: ${positionRoster()}`)
     } else if ((s.phase === 'stage' || s.phase === 'activation') && now >= Number(s.doomsdayEndsAt)) {
       // The countdown never pauses, including during activation (GDD §12.1).
       clearPanels()

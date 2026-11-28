@@ -40,6 +40,20 @@ export function setupEncounterClient(): void {
   // server (whose copy of our position lags) until it is ours or gone.
   encounterRoom.onMessage('encounterEvent', (data) => console.log(`[CLIENT] encounter ${data.kind}: ${data.detail}`))
 
+  // Fallback position reports for the server (server/playerPositions.ts),
+  // only while a battle is starting or running.
+  let lastPositionReport = 0
+  engine.addSystem(() => {
+    const phase = currentEncounter()?.phase
+    if (phase !== 'countdown' && phase !== 'stage' && phase !== 'activation') return
+    const now = Date.now()
+    if (now - lastPositionReport < 300 || !isStateSyncronized()) return
+    const p = Transform.getOrNull(engine.PlayerEntity)?.position
+    if (!p) return
+    lastPositionReport = now
+    encounterRoom.send('reportPosition', { x: p.x, y: p.y, z: p.z })
+  })
+
   let lastRequest = 0
   const panelLooks: string[] = []
   let head: Entity | null = null

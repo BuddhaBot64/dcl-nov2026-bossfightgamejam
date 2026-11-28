@@ -1,4 +1,4 @@
-import { engine, InputModifier, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
+import { engine, InputAction, InputModifier, PlayerIdentityData, PointerEventType, Transform, inputSystem } from '@dcl/sdk/ecs'
 import { isStateSyncronized } from '@dcl/sdk/network'
 import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
@@ -83,6 +83,21 @@ const ARENA_RADIUS = 23.5
 const ARENA_MAX_Y = 6
 
 export function setupHealth(): void {
+  // TEMP DEBUG (collider check): key 4 fakes a knockout's client side - 3 s freeze, then the respawn teleport.
+  let debugRespawnAt = 0
+  engine.addSystem(() => {
+    if (inputSystem.isTriggered(InputAction.IA_ACTION_6, PointerEventType.PET_DOWN)) {
+      pinPlayer(3000)
+      debugRespawnAt = Date.now() + 3000
+      console.log('[DEBUG] fake knockout')
+    }
+    if (debugRespawnAt && Date.now() >= debugRespawnAt) {
+      debugRespawnAt = 0
+      const spot = respawnSpot()
+      console.log('[DEBUG] fake respawn at ' + spot.x.toFixed(1) + ', ' + spot.z.toFixed(1))
+      void movePlayerTo({ newRelativePosition: spot, cameraTarget: Vector3.create(ARENA_CENTER.x, 1, ARENA_CENTER.z) })
+    }
+  })
   let frozen = false
   let lastRespawnCount = -1
   let lastHp = -1

@@ -8,11 +8,12 @@ import {
   MeshRenderer,
   Physics,
   PlayerIdentityData,
+  TextureWrapMode,
   TriggerArea,
   Transform
 } from '@dcl/sdk/ecs'
 import { inputSystem, triggerAreaEventsSystem } from '@dcl/sdk/ecs'
-import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
 import { setupArenaEnvironment } from './arenaEnvironment'
 import { currentFloorAngle, currentFloorSpeed, currentStage, FIRE_WALLS_FROM_STAGE } from '../shared/arenaFloor'
 
@@ -101,10 +102,15 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
   })
   MeshRenderer.setCylinder(checkerSurface, 1, 1)
   Material.setPbrMaterial(checkerSurface, {
-    texture: Material.Texture.Common({ src: 'assets/images/floor-checkerboard.png' }),
-    emissiveTexture: Material.Texture.Common({ src: 'assets/images/floor-checkerboard.png' }),
+    // Office carpet tiles (1 m each, 2x2 per texture repeat). Emissive textures
+    // ignore tiling, so the slight glow is a flat colour instead.
+    texture: Material.Texture.Common({
+      src: 'assets/images/floor-carpet.png',
+      wrapMode: TextureWrapMode.TWM_REPEAT,
+      tiling: Vector2.create(FLOOR_RADIUS, FLOOR_RADIUS)
+    }),
     albedoColor: Color4.create(1, 1, 1, 1),
-    emissiveColor: Color3.create(0.7, 0.7, 0.7),
+    emissiveColor: Color3.create(0.28, 0.28, 0.28),
     emissiveIntensity: 0.35,
     metallic: 0,
     roughness: 1

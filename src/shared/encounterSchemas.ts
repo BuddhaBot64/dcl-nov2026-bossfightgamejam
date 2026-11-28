@@ -77,6 +77,7 @@ export const encounterRoom = registerMessages({
   claimBundle: Schemas.Map({ bundleId: Schemas.Int }),
   reportDamage: Schemas.Map({ source: Schemas.String }),
   activatePanel: Schemas.Map({ panelId: Schemas.Int }), // unused since 2026-11-28: the server detects players on panels
+  reportPosition: Schemas.Map({ x: Schemas.Number, y: Schemas.Number, z: Schemas.Number }), // fallback when the server has no fresh player Transform (server/playerPositions.ts)
   // Server -> clients
   encounterEvent: Schemas.Map({ kind: Schemas.String, detail: Schemas.String })
 })

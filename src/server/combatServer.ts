@@ -1,10 +1,11 @@
-import { Entity, engine, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
+import { Entity, engine, PlayerIdentityData } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { AMMO_CONFIG, BUNDLE_CLAIM_RADIUS } from '../config/encounterConfig'
 import { ARENA_AMMO_DUMPS } from '../config/arenaLayout'
 import { distanceToFloorSpot } from '../shared/arenaFloor'
 import { isKnockedOut } from './healthServer'
+import { playerPosition } from './playerPositions'
 import { BUNDLE_SYNC_BASE, encounterRoom, EncounterState, PaperBundle, PlayerAmmo } from '../shared/encounterSchemas'
 
 // Server-side ammunition and paper bundles (GDD §5.3, §6.2):
@@ -28,12 +29,7 @@ function safe<T extends unknown[]>(name: string, fn: (...args: T) => void): (...
 }
 
 function serverPosition(address: string): { x: number; z: number } | null {
-  for (const [entity, identity] of engine.getEntitiesWith(PlayerIdentityData)) {
-    if (key(identity.address) !== key(address)) continue
-    const t = Transform.getOrNull(entity)
-    return t ? { x: t.position.x, z: t.position.z } : null
-  }
-  return null
+  return playerPosition(address)
 }
 
 function currentPhase(): string {

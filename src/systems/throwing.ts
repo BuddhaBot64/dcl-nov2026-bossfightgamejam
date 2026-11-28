@@ -29,7 +29,7 @@ const ARENA_MIN = 0.5
 const ARENA_MAX = 47.5
 const ARENA_MAX_PLAYER_Y = 6
 const DEBUG_THROWS = false // log misses and aim origin
-const DEBUG_AIM_AT_PRINTER = false // test only: preview tools cannot move the cursor
+const DEBUG_AIM_AT_PRINTER = true // test only: preview tools cannot move the cursor
 
 type Shot = { id: number; entity: Entity; start: Vector3; target: Vector3; elapsed: number; duration: number }
 

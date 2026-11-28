@@ -17,6 +17,7 @@
     "game"
   ],
   "scene": {
+    "base": "0,0",
     "parcels": [
       "0,0",
       "1,0",
@@ -27,8 +28,7 @@
       "0,2",
       "1,2",
       "2,2"
-    ],
-    "base": "0,0"
+    ]
   },
   "spawnPoints": [
     {
@@ -65,5 +65,8 @@
     "transitionMode": 0
   },
   "landscapeTerrain": false,
-  "authoritativeMultiplayer": true
+  "authoritativeMultiplayer": true,
+  "worldConfiguration": {
+    "name": "rgl35.dcl.eth"
+  }
 }

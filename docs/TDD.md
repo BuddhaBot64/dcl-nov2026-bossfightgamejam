@@ -33,7 +33,7 @@ Keep `src/index.ts` and `src/ui/index.tsx`. Add modules only when the correspond
 | `src/index.ts` | `main()`; starts the Phase 1 prototypes (no gameplay logic) |
 | `src/systems/aimPrototype.ts` | Cursor marker and paper-ball arc |
 | `src/systems/cameraPrototype.ts` | Angled follow `VirtualCamera` and cyan printer proxy |
-| `src/systems/rotationPrototype.ts` | Floor pivot (checkerboard, cyan markers, riding desk), fire walls, floor-carry controller |
+| `src/systems/rotationPrototype.ts` | Floor pivot (carpet tiles, cyan markers, riding desk), fire walls, floor-carry controller |
 | `src/systems/hazardCollisionPrototype.ts` | Paper/staple/toner cover test against the authored desk |
 | `src/systems/lobbyPrototype.ts` | Greybox lounge, participation terminal, synced countdown, deploy/return |
 
