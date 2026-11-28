@@ -57,6 +57,9 @@ for name in (SCENE_NAME, "Facing", "Measure"):
             bpy.data.collections.remove(c)
         if len(bpy.data.scenes) > 1:
             bpy.data.scenes.remove(sc)
+for c in list(bpy.data.curves):
+    if c.name.startswith("Cable_Spline_") and c.users == 0:
+        bpy.data.curves.remove(c)
 for _ in range(3):
     for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.images, bpy.data.cameras, bpy.data.lights):
         for d in list(coll):
@@ -1557,10 +1560,116 @@ def tube(bm, pts3, radius, mat_index):
         f.material_index = mat_index
 
 
+# --- cable splines ---
+# One editable Bezier curve per cable ("Cable_Spline_NN", NN = panel number) along the cable's centre
+# line, from the panel plug to the collar. Origin at the plug. Guides only: not exported; the GLB
+# uses the Arena_Cables tubes. Rebuilt on every run, so hand edits to the splines are lost on rerun.
+SPLINE_TOL = 0.02         # max distance between a spline and its cable centre line
+SPLINE_CORNER = 60.0      # centre-line turns sharper than this become corner (free-handle) points
+
+
+def _bez(c, t):
+    u = 1 - t
+    return c[0] * (u * u * u) + c[1] * (3 * u * u * t) + c[2] * (3 * u * t * t) + c[3] * (t * t * t)
+
+
+def fit_bezier(p, t0, t1, tol):
+    """Least-squares cubic Bezier fit (Schneider) with end tangents t0 / t1, split until within tol."""
+    a, b = p[0], p[-1]
+    if len(p) == 2:
+        d = (b - a).length / 3
+        return [(a, a + t0 * d, b + t1 * d, b)]
+    u = [0.0]
+    for q, r in zip(p, p[1:]):
+        u.append(u[-1] + (r - q).length)
+    arc = u[-1]
+    u = [v / u[-1] for v in u]
+    chord = (b - a).length
+    worst = None
+    for _ in range(6):
+        c00 = c01 = c11 = x0 = x1 = 0.0
+        for q, t in zip(p, u):
+            s = 1 - t
+            a0, a1 = t0 * (3 * s * s * t), t1 * (3 * s * t * t)
+            rest = q - a * (s * s * s + 3 * s * s * t) - b * (t * t * t + 3 * s * t * t)
+            c00 += a0.dot(a0)
+            c01 += a0.dot(a1)
+            c11 += a1.dot(a1)
+            x0 += a0.dot(rest)
+            x1 += a1.dot(rest)
+        det = c00 * c11 - c01 * c01
+        l0 = (x0 * c11 - x1 * c01) / det if abs(det) > 1e-12 else 0.0
+        l1 = (c00 * x1 - c01 * x0) / det if abs(det) > 1e-12 else 0.0
+        if not (1e-3 * chord < l0 < 0.75 * arc and 1e-3 * chord < l1 < 0.75 * arc):   # no overshoot
+            l0 = l1 = chord / 3
+        c = (a, a + t0 * l0, b + t1 * l1, b)
+        errs = [(_bez(c, t) - q).length for q, t in zip(p, u)]
+        k = max(range(len(p)), key=lambda i: errs[i])
+        if worst is None or errs[k] < worst[0]:
+            worst = (errs[k], k, c)
+        if worst[0] <= tol:
+            return [worst[2]]
+        for i in range(1, len(p) - 1):   # Newton reparametrisation
+            t = u[i]
+            s = 1 - t
+            d1 = ((c[1] - c[0]) * (s * s) + (c[2] - c[1]) * (2 * s * t) + (c[3] - c[2]) * (t * t)) * 3
+            d2 = ((c[2] - c[1] * 2 + c[0]) * s + (c[3] - c[2] * 2 + c[1]) * t) * 6
+            e = _bez(c, t) - p[i]
+            den = d1.dot(d1) + e.dot(d2)
+            if abs(den) > 1e-12:
+                u[i] = max(0.0, min(1.0, t - e.dot(d1) / den))
+        if any(x >= y for x, y in zip(u, u[1:])):
+            break
+    k = max(1, min(len(p) - 2, worst[1]))
+    tm = (p[k - 1] - p[k + 1]).normalized()
+    return fit_bezier(p[:k + 1], t0, tm, tol) + fit_bezier(p[k:], -tm, t1, tol)
+
+
+def cable_spline(name, pts3, coll, material):
+    vs = [Vector(pts3[0])]
+    for q in pts3[1:]:
+        if (Vector(q) - vs[-1]).length > 0.005:
+            vs.append(Vector(q))
+    corners = [0]
+    for k in range(1, len(vs) - 1):
+        if (vs[k] - vs[k - 1]).angle(vs[k + 1] - vs[k]) > math.radians(SPLINE_CORNER):
+            corners.append(k)
+    corners.append(len(vs) - 1)
+    segs, joints = [], []
+    for i, j in zip(corners, corners[1:]):
+        d = [vs[i]]
+        for q, r in zip(vs[i:j], vs[i + 1:j + 1]):
+            n = max(1, int((r - q).length / 0.08))
+            d += [q.lerp(r, m / n) for m in range(1, n + 1)]
+        joints.append(len(segs))
+        segs += fit_bezier(d, (d[1] - d[0]).normalized(), (d[-2] - d[-1]).normalized(), SPLINE_TOL)
+    cu = bpy.data.curves.new(name, 'CURVE')
+    cu.dimensions = '3D'
+    cu.resolution_u = 12
+    cu.materials.append(material)
+    sp = cu.splines.new('BEZIER')
+    sp.bezier_points.add(len(segs))
+    org = segs[0][0]
+    for k, pt in enumerate(sp.bezier_points):
+        smooth = 0 < k < len(segs) and k not in joints
+        pt.handle_left_type = pt.handle_right_type = 'ALIGNED' if smooth else 'FREE'
+        co = segs[k][0] if k < len(segs) else segs[-1][3]
+        hl = segs[k - 1][2] if k else co * 2 - segs[0][1]
+        hr = segs[k][1] if k < len(segs) else co * 2 - segs[-1][2]
+        pt.co, pt.handle_left, pt.handle_right = co - org, hl - org, hr - org
+    o = bpy.data.objects.new(name, cu)
+    o.location = org
+    o.show_in_front = True     # readable through the cable tubes and furniture
+    coll.objects.link(o)
+    return o
+# --- end cable splines ---
+
+
 panels = sorted((g for g in C_MARK.objects if g["tag"] == "Panel"), key=lambda g: g.name)
 draped_names = {g.name for g in sorted(panels, key=lambda g: -g.location.length)[:DRAPED_PANELS]}
 cable_bm = bmesh.new()
 cable_info = {}
+C_SPLINES = new_coll("Cable_Splines")
 BASE_Z = FLOOR_Z + CABLE_R
 for idx, panel in enumerate(panels):
     draped = panel.name in draped_names
@@ -1593,7 +1702,10 @@ for idx, panel in enumerate(panels):
     pts3 = [(plug[0], plug[1], FLOOR_Z + 0.06)] + [(p[0], p[1], z) for p, z in zip(pts, zs)]
     pts3.append((ex / er * (COLLAR_R1 - 0.12), ey / er * (COLLAR_R1 - 0.12), FLOOR_Z + COLLAR_H + 0.01))
     pts3 = simplify(pts3, 0.006)
-    tube(cable_bm, pts3, CABLE_R, 2 if idx % 3 == 0 else (0 if draped else 1))
+    mi = 2 if idx % 3 == 0 else (0 if draped else 1)
+    tube(cable_bm, pts3, CABLE_R, mi)
+    spline = cable_spline("Cable_Spline_" + panel.name[-2:], pts3, C_SPLINES, M_CABLES[mi])
+    spline["panel"] = panel.name
     length = sum((Vector(b) - Vector(a)).length for a, b in zip(pts3, pts3[1:]))
     info = {"draped": draped, "points": len(pts3), "length_m": round(length, 1)}
     # Checks: floor cables clear of every footprint; draped cables never cross tall pieces or props,
