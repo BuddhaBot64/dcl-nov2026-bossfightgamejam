@@ -96,8 +96,14 @@ export function setupHudDriver(): void {
     } else if (e.phase === 'activation') {
       hud.bannerHidden = false
       if (Number(e.panelsLitAt) === 0) hud.bannerText = 'PRINTER HALTED - FLOOR STOPPING'
-      else if (panelFlashing) hud.bannerText = `PANEL ACTIVATED!  ${e.panelsActivated}/${e.panelsRequired}`
-      else hud.bannerText = `STAND ON A GLOWING PANEL  ${Math.max(0, Math.ceil((Number(e.activationEndsAt) - now) / 1000))}s`
+      else {
+        // Every lit panel must be stood on at the same time (owner rule 2026-11-28).
+        const secs = Math.max(0, Math.ceil((Number(e.activationEndsAt) - now) / 1000))
+        const one = e.panelsRequired === 1
+        hud.bannerText = one
+          ? `STAND ON THE GLOWING PANEL  ${secs}s`
+          : `ONE PLAYER PER GLOWING PANEL  ${e.panelsActivated}/${e.panelsRequired} OCCUPIED  ${secs}s`
+      }
     } else if (e.phase === 'stage' && now - Number(e.activationFailedAt) < MESSAGE_MS) {
       hud.bannerHidden = false
       hud.bannerText = 'ACTIVATION FAILED - JAM REVERTED'

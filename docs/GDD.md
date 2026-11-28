@@ -227,7 +227,7 @@ Loose paper bundles are scattered around predefined positions in the arena.
 
 Each bundle provides three paper balls.
 
-Collected bundles do not automatically respawn.
+A collected bundle reappears 10 seconds after it is taken, so players can always find enough paper (owner decision, 27 Nov 2026).
 
 When arena supplies run low, emergency paper bundles fall from above at randomly selected predefined safe positions.
 
@@ -484,36 +484,35 @@ The exact additional Stage 3 mechanics remain open, with a preference for increa
 
 Activation Phases are short transitions between boss stages.
 
-Exactly three activation panels are positioned at separate bottlenecks around the arena.
+Six activation panels are positioned around the arena (owner layout, 28 Nov 2026).
 
 Panels are attached to the rotating floor.
 
+When an Activation Phase begins, the floor and fire walls slow to a stop. Panels light only once the floor has stopped.
+
 ## 10.1 Required Panels
 
-| Starting players | Panels required |
-| ---------------- | --------------: |
-| 1                |               1 |
-| 2                |               2 |
-| 3 or more        |               3 |
+One panel is lit per participant — a player in the arena when Stage 1 starts. Spectators in the lounge do not count. With one participant, one panel is needed.
 
-Walking onto a panel activates it automatically.
-
-No button press or hold is required.
+Only a lit panel counts. A panel is held while a player stands on it; no button press or hold is needed.
 
 ## 10.2 Panel Behaviour
 
 During an Activation Phase:
 
-- Panels blink sequentially to guide players.
-- Once activated, a panel remains illuminated.
-- The next inactive panel becomes the visual focus.
-- The sequence repeats until enough panels are activated.
+- The lit panels are chosen at random.
+- Lit panels pulse neon green, taking about 2.5 seconds to go from off to fully lit and back to off.
+- Every 7 seconds the lit panels nobody is standing on move to other random panels.
+- A lit panel with a player on it glows steady green and stays lit when the others move; stepping off releases it.
+- The HUD shows how many lit panels are occupied (for example "1/2 OCCUPIED"), with one slot per required panel.
 
-Once the required number of panels is activated, the next boss stage begins.
+The Activation Phase completes only when every lit panel is occupied at the same moment, so each player must stand on a different panel (owner decision, 28 Nov 2026). The next boss stage then begins and the floor speeds back up to its stage speed.
 
-No Activation Phase should require multiple players to progress.
+With one participant a single panel is needed, so solo play never needs a second player. If participants leave the arena during the battle, the number of lit panels drops to the players still in the arena.
 
-**Open question:** Whether a countdown or timeout is needed during Activation Phases, particularly for solo play.
+## 10.3 Timeout
+
+An Activation Phase times out 14 seconds after the panels light. The Jam Meter then reverts to the start of the stage just played, and that stage runs again.
 
 ---
 
@@ -676,6 +675,10 @@ If a participant disconnects:
 - Difficulty scaling remains based on the original starting player count.
 - Disconnected players cannot rejoin the active encounter.
 - Reconnecting players return to the lounge as spectators.
+- A participant who reloads the scene also returns to the lounge.
+- If no participants remain in the arena (all disconnected, reloaded or left) for about 3 seconds, the encounter stops and resets for the next opt-in.
+
+Outside an encounter the arena floor is stationary; it only starts turning once the battle begins.
 
 ---
 
@@ -687,8 +690,9 @@ The HUD should be minimal and unobtrusive.
 | ------------ | ----------------------- |
 | Top centre   | Three-section Jam Meter |
 | Top right    | Doomsday Countdown      |
-| Bottom left  | Player health           |
 | Bottom right | Paper ammunition        |
+| Bottom right | Player health, directly under the ammunition (the bottom left is covered by the Explorer chat) |
+| Centre       | Announcements and, during Activation Phases, panel slots and the activation countdown |
 
 The ammunition counter uses a simple numerical format, for example `3 / 5`.
 
@@ -856,7 +860,7 @@ The following items require further decisions or playtesting.
 | Staple Burst damage                | 2–5 HP — provisional              |
 | Toner Blast damage                 | Minimal or none — provisional     |
 | Burning bin damage                 | Contact only — value TBD          |
-| Activation Phase timeout           | TBD                               |
+| Activation Phase timeout           | 14 s, Jam Meter reverts — confirmed |
 | Emergency paper drop frequency     | TBD                               |
 | Paper ream placement and behaviour | Needs refinement                  |
 | Exact Stage 3 escalation           | Needs refinement                  |

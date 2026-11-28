@@ -40,23 +40,15 @@ const ARENA_MAX_Y = 6
  * in the battle and don't count (owner rule 2026-11-28); neither does a stale
  * peer the server still lists after its client went away.
  */
-function playersInArena(): string[] {
-  const inside: string[] = []
+function playersInArena(): { address: string; position: { x: number; y: number; z: number } }[] {
+  const inside: { address: string; position: { x: number; y: number; z: number } }[] = []
   for (const [entity, identity] of engine.getEntitiesWith(PlayerIdentityData)) {
     const p = Transform.getOrNull(entity)?.position
-    if (p && p.y < ARENA_MAX_Y && Math.hypot(p.x - ARENA_CENTER_X, p.z - ARENA_CENTER_Z) < ARENA_RADIUS) inside.push(identity.address)
+    if (p && p.y < ARENA_MAX_Y && Math.hypot(p.x - ARENA_CENTER_X, p.z - ARENA_CENTER_Z) < ARENA_RADIUS) {
+      inside.push({ address: identity.address, position: { x: p.x, y: p.y, z: p.z } })
+    }
   }
   return inside
-}
-
-/** Distance from a player to a floor-mounted spot (pivot-local x/z). */
-function distanceTo(address: string, spot: { x: number; z: number }): number | null {
-  for (const [entity, identity] of engine.getEntitiesWith(PlayerIdentityData)) {
-    if (identity.address.toLowerCase() !== address.toLowerCase()) continue
-    const t = Transform.getOrNull(entity)
-    return t ? distanceToFloorSpot(t.position, spot) : null
-  }
-  return null
 }
 
 export type EncounterServerOptions = {
@@ -122,17 +114,64 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     s.activationEndsAt = 0
   }
 
-  /** Light (required - activated) random panels that aren't done, preferring ones not lit right now. */
+  /**
+   * Re-pick the lit panels: lit panels someone is standing on stay put; the
+   * rest move to other random panels (preferring ones not lit right now), so
+   * there are always panelsRequired lit panels.
+   */
   function shufflePanels(now: number): void {
     const s = EncounterState.getMutable(entity)
-    const wanted = s.panelsRequired - s.panelsActivated
-    const notDone = ARENA_PANELS.map((_, i) => i).filter((i) => !(s.panelsMask & (1 << i)))
-    const fresh = shuffled(notDone.filter((i) => !(s.panelsLitMask & (1 << i))))
-    const current = shuffled(notDone.filter((i) => s.panelsLitMask & (1 << i)))
-    let mask = 0
-    for (const i of [...fresh, ...current].slice(0, wanted)) mask |= 1 << i
+    const kept = s.panelsLitMask & s.panelsMask
+    const wanted = s.panelsRequired - bitCount(kept)
+    const free = ARENA_PANELS.map((_, i) => i).filter((i) => !(kept & (1 << i)))
+    const fresh = shuffled(free.filter((i) => !(s.panelsLitMask & (1 << i))))
+    const current = shuffled(free.filter((i) => s.panelsLitMask & (1 << i)))
+    let mask = kept
+    for (const i of [...fresh, ...current].slice(0, Math.max(0, wanted))) mask |= 1 << i
     s.panelsLitMask = mask
     s.nextShuffleAt = now + ENCOUNTER_CONFIG.panelShuffleMs
+  }
+
+  /**
+   * Activation completes only while every lit panel has a player standing on
+   * it at the same moment (owner rule 2026-11-28) — so each player must be on
+   * a different panel. Detected from the server's player positions; the floor
+   * is stopped while panels are lit. If participants leave, the lit count drops
+   * to the players still in the arena. Returns true when the activation completed.
+   */
+  let lastOccupancyCheck = 0
+  function updatePanelOccupancy(now: number): boolean {
+    if (now - lastOccupancyCheck < 200) return false
+    lastOccupancyCheck = now
+    const m = EncounterState.getMutable(entity)
+    const players = playersInArena()
+    const needed = Math.max(1, Math.min(m.panelsRequired, players.length))
+    if (needed < m.panelsRequired) {
+      m.panelsRequired = needed
+      // Drop unoccupied lit panels down to the new count.
+      for (let i = 0; i < ARENA_PANELS.length && bitCount(m.panelsLitMask) > needed; i++) {
+        const bit = 1 << i
+        if (m.panelsLitMask & bit && !(m.panelsMask & bit)) m.panelsLitMask &= ~bit
+      }
+      event('panelsReduced', `${players.length} player(s) left in the arena; ${needed} panel(s) needed`)
+    }
+    let occupied = 0
+    for (const p of players) {
+      ARENA_PANELS.forEach((spot, i) => {
+        if (m.panelsLitMask & (1 << i) && distanceToFloorSpot(p.position, spot) <= PANEL_CLAIM_RADIUS) occupied |= 1 << i
+      })
+    }
+    if (occupied !== m.panelsMask) {
+      m.panelsMask = occupied
+      m.panelsActivated = bitCount(occupied)
+      event('panelsHeld', `${m.panelsActivated}/${m.panelsRequired} lit panel(s) occupied (mask ${occupied.toString(2)})`)
+    }
+    if (m.panelsActivated < m.panelsRequired) return false
+    m.stage += 1
+    m.panelsLitMask = 0
+    m.activationEndsAt = 0
+    enter('stage', `all ${m.panelsRequired} lit panel(s) occupied at once; stage ${m.stage} begins`)
+    return true
   }
 
   encounterRoom.onMessage('requestStart', safe('requestStart', (_data, context) => {
@@ -165,28 +204,6 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     }
   }))
 
-  encounterRoom.onMessage('activatePanel', safe('activatePanel', (data, context) => {
-    if (!context) return
-    const s = EncounterState.getMutable(entity)
-    if (s.phase !== 'activation' || Number(s.panelsLitAt) === 0) return
-    // Only a lit panel counts, and each one only once per activation.
-    const bit = 1 << data.panelId
-    const spot = ARENA_PANELS[data.panelId]
-    if (!spot || !(s.panelsLitMask & bit) || s.panelsMask & bit) return
-    const distance = distanceTo(context.from, spot)
-    if (distance !== null && distance > PANEL_CLAIM_RADIUS) return // client retries while standing on it
-    s.panelsActivated += 1
-    s.panelsMask |= bit
-    s.panelsLitMask &= ~bit
-    event('panel', `panel ${data.panelId} activated by ${short(context.from)} (${s.panelsActivated}/${s.panelsRequired})`)
-    if (s.panelsActivated >= s.panelsRequired) {
-      s.stage += 1
-      s.panelsLitMask = 0
-      s.activationEndsAt = 0
-      enter('stage', `stage ${s.stage} begins`)
-    }
-  }))
-
   engine.addSystem(safe('encounterSystem', () => {
     const s = EncounterState.get(entity)
     const now = Date.now()
@@ -201,6 +218,8 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
         return
       }
     }
+    // Lit panels: track who stands on them; completes the activation when all are held.
+    if (s.phase === 'activation' && Number(s.panelsLitAt) > 0 && now < Number(s.activationEndsAt) && updatePanelOccupancy(now)) return
     if (s.phase === 'countdown' && now >= Number(s.countdownEndsAt)) {
       const m = EncounterState.getMutable(entity)
       m.stage = 1
@@ -211,7 +230,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
       const participants = playersInArena()
       m.startingPlayers = Math.max(1, participants.length)
       m.panelsRequired = Math.min(ENCOUNTER_CONFIG.panelsRequired(m.startingPlayers), PANELS_AVAILABLE)
-      enter('stage', `stage 1 begins; Doomsday Countdown running; ${participants.length} in the arena (${participants.map(short).join(', ')}), ${m.panelsRequired} panel(s) per activation`)
+      enter('stage', `stage 1 begins; Doomsday Countdown running; ${participants.length} in the arena (${participants.map((p) => short(p.address)).join(', ')}), ${m.panelsRequired} panel(s) per activation`)
     } else if ((s.phase === 'stage' || s.phase === 'activation') && now >= Number(s.doomsdayEndsAt)) {
       // The countdown never pauses, including during activation (GDD §12.1).
       clearPanels()
@@ -243,6 +262,12 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
   }))
 
   console.log('[SERVER] encounter ready.')
+}
+
+function bitCount(mask: number): number {
+  let n = 0
+  for (let m = mask; m; m &= m - 1) n++
+  return n
 }
 
 function shuffled<T>(items: T[]): T[] {

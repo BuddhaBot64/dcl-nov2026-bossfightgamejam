@@ -73,11 +73,7 @@ export function setupEncounterClient(): void {
           lastRequest = now
         }
       }
-      for (const i of arenaPieces.onPanels) {
-        if (!(lit & (1 << i))) continue
-        encounterRoom.send('activatePanel', { panelId: i })
-        lastRequest = now
-      }
+      // Panels: no claim message; the server sees who stands on the lit panels.
     }
 
     // Panels: dim when idle; lit ones pulse neon green; activated ones hold a

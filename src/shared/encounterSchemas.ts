@@ -74,7 +74,7 @@ export const encounterRoom = registerMessages({
   reportHit: Schemas.Map({ throwId: Schemas.Int }),
   claimBundle: Schemas.Map({ bundleId: Schemas.Int }),
   reportDamage: Schemas.Map({ source: Schemas.String }),
-  activatePanel: Schemas.Map({ panelId: Schemas.Int }),
+  activatePanel: Schemas.Map({ panelId: Schemas.Int }), // unused since 2026-11-28: the server detects players on panels
   // Server -> clients
   encounterEvent: Schemas.Map({ kind: Schemas.String, detail: Schemas.String })
 })

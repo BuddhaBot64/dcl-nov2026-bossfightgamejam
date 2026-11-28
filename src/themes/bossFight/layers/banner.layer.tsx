@@ -19,7 +19,7 @@ function PanelSlots() {
 				return (
 					<Row
 						key             = {`panel-slot-${i}`}
-						width           = {flash ? 150 : 132}
+						width           = {flash ? 172 : 156}
 						height          = {flash ? 46 : 40}
 						justifyContent  = "center"
 						alignItems      = "center"
@@ -29,9 +29,9 @@ function PanelSlots() {
 						borderRadius    = {6}
 						spacing         = {0}
 					>
-						<Aligned width={flash ? 146 : 128} align="center">
+						<Aligned width={flash ? 168 : 152} align="center">
 							<Text
-								value       = {done ? 'ACTIVATED' : `PANEL ${i + 1}`}
+								value       = {done ? 'OCCUPIED' : `PANEL ${i + 1}`}
 								fontSize    = {done ? 16 : 14}
 								textWrap    = "nowrap"
 								fontColor   = {done ? HUD.panelText : HUD.panelDone}
