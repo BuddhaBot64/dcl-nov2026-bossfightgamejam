@@ -96,6 +96,7 @@ export function setupHudDriver(): void {
     } else if (e.phase === 'activation') {
       hud.bannerHidden = false
       if (Number(e.panelsLitAt) === 0) hud.bannerText = 'PRINTER HALTED - FLOOR STOPPING'
+      else if (Number(e.activationDoneAt) > 0) hud.bannerText = 'POWER SURGE HEADING FOR THE PRINTER'
       else {
         // Every lit panel must be stood on at the same time (owner rule 2026-11-28).
         const secs = Math.max(0, Math.ceil((Number(e.activationEndsAt) - now) / 1000))

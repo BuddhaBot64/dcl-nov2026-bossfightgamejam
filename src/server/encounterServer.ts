@@ -4,6 +4,7 @@ import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
 import { ARENA_PANELS } from '../config/arenaLayout'
 import { ARENA_CENTER_X, ARENA_CENTER_Z, distanceToFloorSpot, FloorMotion, floorSettlesAt, reanchorFloor, floorSpeedForStage, FLOOR_ACCELERATION } from '../shared/arenaFloor'
+import { SPARK_TRAVEL_MS } from '../shared/cableTiming'
 import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from '../shared/encounterSchemas'
 import { playerPositions, positionRoster } from './playerPositions'
 
@@ -12,9 +13,10 @@ import { playerPositions, positionRoster } from './playerPositions'
 //   any stage/activation -> failure when the Doomsday Countdown expires
 //   victory/failure -> ready after resultShowMs (full reset)
 // Activation: the floor slows to a stop, then one random panel per starting
-// player lights; the lit ones move every panelShuffleMs. When all are pressed
-// the next stage starts and the floor speeds back up. If activationTimeoutMs
-// passes first, the jam reverts to the start of the stage just played and that
+// player lights; the lit ones move every panelShuffleMs. Stepping on a lit panel
+// sends electricity along its cable to the printer. Once all are held at once the
+// activation is locked in, and the next stage starts (and the floor speeds back
+// up) when the last electricity arrives. If activationTimeoutMs passes first, the jam reverts to the start of the stage just played and that
 // stage runs again.
 // Every transition checks the current phase first, so duplicate or late
 // messages cannot start a stage twice.
@@ -133,6 +135,8 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     s.panelsMask = 0
     s.panelsLitMask = 0
     s.panelsLitAt = 0
+    s.panelsHeldSince = noPanelsHeld()
+    s.activationDoneAt = 0
     s.nextShuffleAt = 0
     s.activationEndsAt = 0
   }
@@ -156,15 +160,16 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
   }
 
   /**
-   * Activation completes only while every lit panel has a player standing on
+   * Activation is locked in only while every lit panel has a player standing on
    * it at the same moment (owner rule 2026-11-28) — so each player must be on
    * a different panel. Detected from the server's player positions; the floor
    * is stopped while panels are lit. If participants leave, the lit count drops
-   * to the players still in the arena. Returns true when the activation completed.
+   * to the players still in the arena. Once locked in, stepping off no longer
+   * cancels it: the stage starts when the last electricity reaches the printer.
    */
   let lastOccupancyCheck = 0
-  function updatePanelOccupancy(now: number): boolean {
-    if (now - lastOccupancyCheck < 200) return false
+  function updatePanelOccupancy(now: number): void {
+    if (now - lastOccupancyCheck < 200) return
     lastOccupancyCheck = now
     const m = EncounterState.getMutable(entity)
     const players = playersInArena()
@@ -186,15 +191,24 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     }
     if (occupied !== m.panelsMask) {
       m.panelsMask = occupied
+      // Newly held panels start their electricity now; a released one loses it.
+      m.panelsHeldSince = ARENA_PANELS.map((_, i) => (occupied & (1 << i) ? Number(m.panelsHeldSince[i]) || now : 0))
       m.panelsActivated = bitCount(occupied)
       event('panelsHeld', `${m.panelsActivated}/${m.panelsRequired} lit panel(s) occupied (mask ${occupied.toString(2)})`)
     }
-    if (m.panelsActivated < m.panelsRequired) return false
+    if (m.panelsActivated < m.panelsRequired) return
+    m.activationDoneAt = Math.max(
+      ...ARENA_PANELS.map((_, i) => (occupied & (1 << i) ? Number(m.panelsHeldSince[i]) + SPARK_TRAVEL_MS[i] : now))
+    )
+    event('panelsPowered', `all ${m.panelsRequired} lit panel(s) occupied at once; electricity reaches the printer in ${((Number(m.activationDoneAt) - now) / 1000).toFixed(2)} s`)
+  }
+
+  /** The last electricity reached the printer: next stage. */
+  function completeActivation(): void {
+    const m = EncounterState.getMutable(entity)
     m.stage += 1
-    m.panelsLitMask = 0
-    m.activationEndsAt = 0
-    enter('stage', `all ${m.panelsRequired} lit panel(s) occupied at once; stage ${m.stage} begins`)
-    return true
+    clearPanels()
+    enter('stage', `electricity reached the printer; stage ${m.stage} begins`)
   }
 
   encounterRoom.onMessage('requestStart', safe('requestStart', (_data, context) => {
@@ -241,8 +255,10 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
         return
       }
     }
-    // Lit panels: track who stands on them; completes the activation when all are held.
-    if (s.phase === 'activation' && Number(s.panelsLitAt) > 0 && now < Number(s.activationEndsAt) && updatePanelOccupancy(now)) return
+    // Lit panels: track who stands on them; locks the activation in when all are held.
+    if (s.phase === 'activation' && Number(s.activationDoneAt) === 0 && Number(s.panelsLitAt) > 0 && now < Number(s.activationEndsAt)) {
+      updatePanelOccupancy(now)
+    }
     if (s.phase === 'stage' && nextReversalAt > 0 && now >= nextReversalAt) reverseFloor(now)
     if (s.phase === 'countdown' && now >= Number(s.countdownEndsAt)) {
       const m = EncounterState.getMutable(entity)
@@ -260,6 +276,9 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
       clearPanels()
       EncounterState.getMutable(entity).resultAt = now
       enter('failure', `countdown expired at jam ${s.jam.toFixed(1)}%`)
+    } else if (s.phase === 'activation' && Number(s.activationDoneAt) > 0) {
+      // Locked in: no timeout or panel moves while the electricity travels.
+      if (now >= Number(s.activationDoneAt)) completeActivation()
     } else if (s.phase === 'activation' && Number(s.panelsLitAt) === 0) {
       // Panels light once the floor has come to a stop.
       if (now >= floorSettlesAt(floorMotion())) {
@@ -286,6 +305,10 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
   }))
 
   console.log('[SERVER] encounter ready.')
+}
+
+function noPanelsHeld(): number[] {
+  return ARENA_PANELS.map(() => 0)
 }
 
 function bitCount(mask: number): number {
@@ -323,6 +346,8 @@ function initialState() {
     panelsMask: 0,
     panelsLitMask: 0,
     panelsLitAt: 0,
+    panelsHeldSince: noPanelsHeld(),
+    activationDoneAt: 0,
     nextShuffleAt: 0,
     activationEndsAt: 0,
     activationFailedAt: 0,

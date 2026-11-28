@@ -1896,6 +1896,9 @@ if EXPORT and not problems:
                                   use_active_scene=True, export_apply=True, export_yup=True,
                                   export_lights=False, export_cameras=False)
         exported.append((fname, os.path.getsize(OUT + fname)))
+    # Spark paths along the panel cables (src/config/cablePaths.ts).
+    with open(ROOT + "blender/export_cable_paths.py", encoding="utf-8") as fh:
+        exec(compile(fh.read(), "export_cable_paths.py", "exec"), {"ROOT": ROOT})
     for o in (E_MAZE_COL, E_WALL_COL, E_GLASS_COL, E_AMMO, E_PANEL):
         o.hide_render = True
         o.select_set(False)

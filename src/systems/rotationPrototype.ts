@@ -15,6 +15,7 @@ import {
 import { inputSystem, triggerAreaEventsSystem } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
 import { setupArenaEnvironment } from './arenaEnvironment'
+import { setupCableSparks } from './cableSparks'
 import { currentFloorAngle, currentFloorSpeed, currentStage, FIRE_WALLS_FROM_STAGE } from '../shared/arenaFloor'
 
 export { currentFloorAngle }
@@ -118,6 +119,7 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
 
   // Office maze rides the pivot; perimeter wall and glass ceiling are static.
   setupArenaEnvironment(floorPivot, Vector3.create(CENTER_X, 0, CENTER_Z))
+  setupCableSparks(floorPivot)
 
   // Fire walls: separate assembly rotating clockwise. Damage triggers only, no
   // physical collider (owner request).

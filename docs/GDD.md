@@ -505,9 +505,10 @@ During an Activation Phase:
 - Lit panels pulse neon green, taking about 2.5 seconds to go from off to fully lit and back to off.
 - Every 7 seconds the lit panels nobody is standing on move to other random panels.
 - A lit panel with a player on it glows steady green and stays lit when the others move; stepping off releases it.
+- Stepping on a lit panel immediately sends electricity along its cable to the printer. Stepping off before every lit panel is occupied cancels it.
 - The HUD shows how many lit panels are occupied (for example "1/2 OCCUPIED"), with one slot per required panel.
 
-The Activation Phase completes only when every lit panel is occupied at the same moment, so each player must stand on a different panel (owner decision, 28 Nov 2026). The next boss stage then begins and the floor speeds back up to its stage speed.
+The Activation Phase succeeds only when every lit panel is occupied at the same moment, so each player must stand on a different panel (owner decision, 28 Nov 2026). From then it can no longer fail by timeout or by stepping off. The next boss stage begins, with its announcement, only when the last electricity reaches the printer (owner decision, 28 Nov 2026), and the floor speeds back up to its stage speed.
 
 With one participant a single panel is needed, so solo play never needs a second player. If participants leave the arena during the battle, the number of lit panels drops to the players still in the arena.
 
