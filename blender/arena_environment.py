@@ -80,7 +80,7 @@ def new_coll(name, parent=None):
 C_PROTO = new_coll("Arena_Protos")
 C_MAZE = new_coll("Layout_Maze")
 C_ENCL = new_coll("Layout_Enclosure")
-C_MARK = new_coll("Gameplay_Markers")
+C_MARK = new_coll("Gameplay_Pieces")   # ammo dumps + panels: shown here, exported as separate GLBs
 C_EXPORT = new_coll("Export")
 C_PREVIEW = new_coll("Preview_Only")
 
@@ -513,6 +513,20 @@ for a in DIVIDER_ANGLES:
     t = math.radians(a)
     put(C_MAZE, "cactus", 6.1 * math.cos(t), 6.1 * math.sin(t), 0, tag="Divider")
 
+# Extra walls from the owner's layout notes (Notes/layout.png, 2026-11-28), same grey cubicle
+# walls as the rings. Two close the perimeter walkway (outer band cross walls run to the edge);
+# four close ring corridor 2 between rings B and C. Angles are absolute Blender degrees.
+EXTRA_WALLS = (
+    (74.0, 20.8, 22.95),                  # Desks: outer band cross wall extended to the edge
+    (194.0, 20.8, 22.95),                 # Meeting: outer band cross wall extended to the edge
+    (110.0, RING_B + 0.04, RING_C - 0.04),  # Desks: corridor 2
+    (8.0, RING_B + 0.04, RING_C - 0.04),    # Admin: corridor 2
+    (-39.5, RING_B + 0.04, RING_C - 0.04),  # Admin: corridor 2
+    (237.0, RING_B + 0.04, RING_C - 0.04),  # Meeting: corridor 2
+)
+for a, r0, r1 in EXTRA_WALLS:
+    radial_wall(a, r0, r1)
+
 # Perimeter wall (static).
 N_WALL = 72
 seg = 2 * math.pi * WALL_R / N_WALL
@@ -521,24 +535,155 @@ for i in range(N_WALL):
     t = math.radians(a)
     put(C_ENCL, "perimeter_wall", WALL_R * math.cos(t), WALL_R * math.sin(t), a + 90, sx=seg + 0.02, z=0.0, tag="Wall")
 
-# ------------------------------------------------------------------ gameplay markers (not exported)
+# ------------------------------------------------------------------ gameplay pieces
+# Ammo dumps (paper bundles) and activation panels change state in play, so they are NOT part of
+# the maze GLB: each is its own small GLB placed by code, at the spots below (owner layout notes,
+# Notes/layout.png, 2026-11-28). Spots are (radius, absolute Blender angle).
+AMMO_SPOTS = (
+    (20.15, 102.9), (20.2, 69.2), (19.97, 134.2), (13.35, 114.0), (13.7, 61.5), (20.18, 36.6),
+    (22.0, 162.0), (13.22, 144.6), (12.27, 4.9), (12.61, -174.2), (19.28, -163.6), (19.4, -11.0),
+    (12.19, -53.6), (12.27, -117.9), (19.3, -131.6), (14.05, -86.7), (19.3, -46.0), (19.35, -62.6),
+    (21.71, -94.1),
+)
+PANEL_SPOTS = ((16.75, 90.0), (16.75, 140.0), (13.5, 22.5), (21.0, 178.0), (19.1, -29.5), (16.75, 270.0))
+PANEL_SIZE = 1.8
+M_PAPER = mat("M_Paper", (0.97, 0.97, 0.95), 0.9)
+M_REAM = mat("M_Ream_Wrap", (0.35, 0.60, 0.95), 0.7)
+M_PANEL_FRAME = mat("M_Panel_Frame", (0.22, 0.25, 0.30), 0.45)
+M_PANEL_GLASS = mat("M_Panel_Glass", (0.35, 1.0, 0.55), 0.1, 0.45)
+_pg = M_PANEL_GLASS.node_tree.nodes.get("Principled BSDF")
+_pg.inputs["Emission Color"].default_value = (0.35, 1.0, 0.55, 1)
+_pg.inputs["Emission Strength"].default_value = 0.6
 
 
-def marker(name, r, a, kind='SPHERE', size=0.6):
-    e = bpy.data.objects.new(name, None)
-    C_MARK.objects.link(e)
-    e.empty_display_type = kind
-    e.empty_display_size = size
-    t = math.radians(a)
-    e.location = (r * math.cos(t), r * math.sin(t), FLOOR_Z + 0.5)
-    return e
+def make_proto(name, bm, mats, collide=False):
+    me = bpy.data.meshes.new("P_" + name)
+    bm.to_mesh(me)
+    bm.free()
+    for m in mats:
+        me.materials.append(m)
+    o = bpy.data.objects.new("Proto_" + name, me)
+    C_PROTO.objects.link(o)
+    co = [v.co for v in me.vertices]
+    size = Vector((max(c.x for c in co) - min(c.x for c in co), max(c.y for c in co) - min(c.y for c in co), max(c.z for c in co)))
+    P[name] = dict(mesh=me, size=size, collide=collide, tris=sum(len(p.vertices) - 2 for p in me.polygons))
 
 
-for i, a in enumerate(DIVIDER_ANGLES):
-    marker("Panel_%02d_suggested" % (i + 1), 16.75, a, 'CUBE', 0.5)   # bottleneck: outer divider gap
-for i, (s, off, r) in enumerate((("Desks", -18, 13.5), ("Desks", 18, 20.0), ("Admin", -11, 13.5),
-                                 ("Admin", 11, 18.5), ("Meeting", -18, 13.5), ("Meeting", 18, 20.0))):
-    marker("Bundle_%02d_suggested" % (i + 1), r, SECTION_ANGLES[s] + off)
+def add_box(bm, cx, cy, z0, sx, sy, sz, yaw, mat_index):
+    r = bmesh.ops.create_cube(bm, size=1.0)
+    m = Matrix.Translation((cx, cy, z0 + sz / 2)) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Diagonal((sx, sy, sz, 1))
+    bmesh.ops.transform(bm, matrix=m, verts=r["verts"])
+    for f in {f for v in r["verts"] for f in v.link_faces}:
+        f.material_index = mat_index
+
+
+def rounded_slab(bm, w, z0, h, radius, bevel, mat_index, segs=6, bevel_segs=3):
+    """Square slab w x w with rounded corners (radius) and a rounded top edge (bevel)."""
+    half = w / 2 - radius
+    centres = ((half, half, 0), (-half, half, 90), (-half, -half, 180), (half, -half, 270))
+
+    def ring(inset, z):
+        out = []
+        for cx, cy, a0 in centres:
+            for i in range(segs + 1):
+                t = math.radians(a0 + 90 * i / segs)
+                out.append(bm.verts.new((cx + (radius - inset) * math.cos(t), cy + (radius - inset) * math.sin(t), z)))
+        return out
+
+    rings = [ring(0, z0), ring(0, z0 + h - bevel)]
+    for k in range(1, bevel_segs + 1):
+        th = math.radians(90 * k / bevel_segs)
+        rings.append(ring(bevel * (1 - math.cos(th)), z0 + h - bevel + bevel * math.sin(th)))
+    faces = [bm.faces.new(list(reversed(rings[0])))]
+    for a, b in zip(rings, rings[1:]):
+        n = len(a)
+        for i in range(n):
+            faces.append(bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i])))
+    faces.append(bm.faces.new(rings[-1]))
+    for f in faces:
+        f.material_index = mat_index
+
+
+# Ammo dump: three stacks of paper reams (white sheets, blue wrapper band). Placeholder.
+bm = bmesh.new()
+REAM = (0.60, 0.42, 0.10)
+stacks = ((-0.22, 0.05, 5, 0.0), (0.40, 0.18, 3, 90.0), (0.12, -0.42, 2, 15.0))
+jit = (0.0, 6.0, -4.0, 9.0, -7.0)
+for sx_, sy_, n, yaw0 in stacks:
+    for k in range(n):
+        yaw = math.radians(yaw0 + jit[k % len(jit)])
+        z = k * REAM[2]
+        add_box(bm, sx_, sy_, z, REAM[0], REAM[1], REAM[2] - 0.004, yaw, 0)
+        add_box(bm, sx_, sy_, z + 0.012, REAM[0] * 0.55, REAM[1] + 0.012, REAM[2] - 0.026, yaw, 1)
+make_proto("ammo_dump", bm, [M_PAPER, M_REAM])
+
+# Activation panel: rounded, bevelled square pad with a transparent bevelled square inset on top.
+bm = bmesh.new()
+rounded_slab(bm, PANEL_SIZE, 0.0, 0.10, 0.28, 0.035, 0)
+rounded_slab(bm, 1.0, 0.06, 0.10, 0.16, 0.03, 1)
+make_proto("activation_panel", bm, [M_PANEL_FRAME, M_PANEL_GLASS])
+C_PROTO.hide_viewport = True
+
+
+
+def rect_distance(px, py, o):
+    """Distance from a point to an instance's footprint rectangle (0 inside)."""
+    p = P[o["proto"]]
+    sx, sy = p["size"].x * o.scale.x / 2, p["size"].y / 2
+    a = -o.rotation_euler.z
+    dx, dy = px - o.location.x, py - o.location.y
+    lx, ly = dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a)
+    return math.hypot(max(abs(lx) - sx, 0), max(abs(ly) - sy, 0))
+
+
+CLEARANCE = 0.2   # gap kept between an ammo dump / panel and any maze piece
+
+
+def sample_points(pname, x, y, yaw_deg):
+    p = P[pname]
+    hx, hy = p["size"].x / 2, p["size"].y / 2
+    c, s = math.cos(math.radians(yaw_deg)), math.sin(math.radians(yaw_deg))
+    return [(x + c * (i / 4 * 2 - 1) * hx - s * (j / 4 * 2 - 1) * hy,
+             y + s * (i / 4 * 2 - 1) * hx + c * (j / 4 * 2 - 1) * hy) for i in range(5) for j in range(5)]
+
+
+def clearance(pname, x, y, yaw_deg):
+    pts = sample_points(pname, x, y, yaw_deg)
+    if max(math.hypot(px, py) for px, py in pts) > 22.8:
+        return -1.0
+    return min(rect_distance(px, py, o) for o in C_MAZE.objects
+               if abs(o.location.x - x) < 4 and abs(o.location.y - y) < 4 for px, py in pts)
+
+
+def place_clear(pname, r, a, yaw_rel, name, tag):
+    """Place at (r, a) or, if that touches the maze, at the nearest clear spot within ~1.2 m."""
+    best = None
+    for dr in [k * 0.2 for k in range(-6, 7)]:
+        for ds in [k * 0.2 for k in range(-6, 7)]:
+            move = math.hypot(dr, ds)
+            if best and move >= best[0]:
+                continue
+            rr = r + dr
+            aa = a + math.degrees(ds / rr)
+            t = math.radians(aa)
+            x, y = rr * math.cos(t), rr * math.sin(t)
+            for extra in (0, 90):
+                if clearance(pname, x, y, aa + yaw_rel + extra) >= CLEARANCE:
+                    best = (move, x, y, aa + yaw_rel + extra, rr, aa)
+                    break
+    if best is None:
+        t = math.radians(a)
+        best = (None, r * math.cos(t), r * math.sin(t), a + yaw_rel, r, a)
+    o = put(C_MARK, pname, best[1], best[2], best[3], tag=tag)
+    o.name = name
+    o["moved_m"] = -1 if best[0] is None else round(best[0], 2)
+    return o
+
+
+for i, (r, a) in enumerate(AMMO_SPOTS):
+    place_clear("ammo_dump", r, a, 90, "Arena_AmmoDump_%02d" % (i + 1), "Ammo")
+for i, (r, a) in enumerate(PANEL_SPOTS):
+    place_clear("activation_panel", r, a, 0, "Arena_Panel_%02d" % (i + 1), "Panel")
 
 # ------------------------------------------------------------------ checks
 
@@ -571,6 +716,12 @@ for o in C_MAZE.objects:
         for d in DIVIDER_ANGLES:
             if angdiff(a, d) * math.pi / 180 * r < 0.5:
                 problems.append((o.name, "too close to divider", round(r, 2), round(a, 1)))
+
+
+# Ammo dumps and panels must keep clear of every maze piece (walls and furniture).
+for g in C_MARK.objects:
+    if g["moved_m"] < 0 or clearance(g["proto"], g.location.x, g.location.y, math.degrees(g.rotation_euler.z)) < CLEARANCE:
+        problems.append((g.name, "no clear spot near the requested position"))
 problems = sorted(set(problems))
 
 # ------------------------------------------------------------------ export meshes
@@ -658,6 +809,39 @@ def tris(o):
     return sum(len(p.vertices) - 2 for p in o.data.polygons)
 
 
+# Single-piece exports (origin = bottom centre). Hidden in renders; they sit at the arena centre.
+E_AMMO = bpy.data.objects.new("Arena_AmmoDump", P["ammo_dump"]["mesh"])
+E_PANEL = bpy.data.objects.new("Arena_ActivationPanel", P["activation_panel"]["mesh"])
+for o in (E_AMMO, E_PANEL):
+    C_EXPORT.objects.link(o)
+    o.hide_render = True
+
+
+def spots_ts():
+    """Spot positions for the scene code, local to the floor pivot. The maze entity is yawed 180
+    degrees under the pivot, which cancels the glTF axis turn, so a Blender point (x, y) sits at
+    pivot-local (x, FLOOR_Y, y). Yaw: Blender counter-clockwise -> DCL clockwise, plus the same
+    180-degree turn the piece GLB gets from the axis conversion."""
+    def rows(tag):
+        out = []
+        for g in sorted((g for g in C_MARK.objects if g["tag"] == tag), key=lambda g: g.name):
+            yaw = (180 - math.degrees(g.rotation_euler.z)) % 360
+            out.append("  { x: %.2f, z: %.2f, yawDeg: %.1f }," % (g.location.x, g.location.y, yaw))
+        return "\n".join(out)
+    return (
+        "// Generated by blender/arena_environment.py - do not edit by hand; edit AMMO_SPOTS /\n"
+        "// PANEL_SPOTS there and rerun. Positions are local to the rotating floor pivot\n"
+        "// (arena centre), metres; pieces stand on ARENA_FLOOR_Y.\n"
+        "export const ARENA_FLOOR_Y = %.2f\n\n"
+        "export const AMMO_DUMP_MODEL = 'assets/models/arena/ammo_dump.glb'\n"
+        "export const ACTIVATION_PANEL_MODEL = 'assets/models/arena/activation_panel.glb'\n\n"
+        "/** Ammo dumps (paper bundles), owner layout 2026-11-28. */\n"
+        "export const ARENA_AMMO_DUMPS = [\n%s\n]\n\n"
+        "/** Activation panels (walk-on pads, no collider), owner layout 2026-11-28. */\n"
+        "export const ARENA_PANELS = [\n%s\n]\n" % (FLOOR_Z, rows("Ammo"), rows("Panel"))
+    )
+
+
 # ------------------------------------------------------------------ save + export
 # Save first and export from the window scene with no context override (a temp_override
 # export crashed Blender 5.2 on 2026-11-27).
@@ -667,8 +851,12 @@ if EXPORT and not problems:
     import os
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=ROOT + "blender/arena_environment.blend")
+    with open(ROOT + "src/config/arenaLayout.ts", "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(spots_ts())
     for fname, objs in (("arena_maze.glb", (E_MAZE, E_MAZE_COL)),
-                        ("arena_enclosure.glb", (E_WALL, E_WALL_COL, E_GLASS, E_GLASS_COL))):
+                        ("arena_enclosure.glb", (E_WALL, E_WALL_COL, E_GLASS, E_GLASS_COL)),
+                        ("ammo_dump.glb", (E_AMMO,)),
+                        ("activation_panel.glb", (E_PANEL,))):
         for o in scn.objects:
             o.select_set(False)
         for o in objs:
@@ -678,7 +866,7 @@ if EXPORT and not problems:
                                   use_active_scene=True, export_apply=True, export_yup=True,
                                   export_lights=False, export_cameras=False)
         exported.append((fname, os.path.getsize(OUT + fname)))
-    for o in (E_MAZE_COL, E_WALL_COL, E_GLASS_COL):
+    for o in (E_MAZE_COL, E_WALL_COL, E_GLASS_COL, E_AMMO, E_PANEL):
         o.hide_render = True
         o.select_set(False)
 
@@ -687,6 +875,8 @@ result = {
     "problems": problems[:40],
     "n_problems": len(problems),
     "exported": exported,
+    "spots_moved_m": {g.name: g["moved_m"] for g in C_MARK.objects if g["moved_m"]},
+    "piece_tris": {k: P[k]["tris"] for k in ("ammo_dump", "activation_panel")},
     "maze_objects": len(maze_objs),
     "tris": {o.name: tris(o) for o in (E_MAZE, E_MAZE_COL, E_WALL, E_WALL_COL, E_GLASS, E_GLASS_COL)},
     "maze_materials": [m.name for m in E_MAZE.data.materials],
