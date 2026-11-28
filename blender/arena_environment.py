@@ -3,8 +3,9 @@
 # it deletes and rebuilds the scene each time.
 #
 # Uses only the project's asset packs (Kenney Furniture Kit, KayKit Furniture Bits, the wooden
-# office desk, and a scaled-down printer_boss_body as the office photocopier). The only hand-made
-# geometry is the invisible ceiling and collider boxes.
+# office desk, and a scaled-down printer_boss_body as the office photocopier). Hand-made here: the
+# filing cabinets and table-top props (printer-boss style), ammo dump, panel, cables, ceiling and
+# collider boxes.
 #
 # Axes: Blender is Z-up; arena centre at the origin; +Y = north (DCL +Z), +X = east (DCL +X).
 # In the scene the arena centre is DCL (24, 0, 24).
@@ -639,119 +640,130 @@ make_proto("activation_panel", bm, [M_PANEL_FRAME, M_PANEL_GLASS])
 C_PROTO.hide_viewport = True
 
 
-# ------------------------------------------------------------------ LPOP office props
-# Low Poly Office Props LITE (assets/LPOP_LITE_CGT): OBJ models (metres, Y-up) sharing one texture
-# atlas. Owner request 2026-11-28: populate spots where they fit. Every cluster sits in an alcove off
-# the walking routes (found by tracing routes from each gameplay piece and ring opening to the
-# centre); the route check further down fails the build if any route gets longer.
-LP = A + "LPOP_LITE_CGT/"
-M_LPOP = bpy.data.materials.get("M_LPOP_Atlas") or bpy.data.materials.new("M_LPOP_Atlas")
-M_LPOP.use_nodes = True
-_bsdf = M_LPOP.node_tree.nodes.get("Principled BSDF")
-_tex = M_LPOP.node_tree.nodes.get("Image Texture") or M_LPOP.node_tree.nodes.new("ShaderNodeTexImage")
-_tex.image = bpy.data.images.load(LP + "LPOP_TextureAtlas1.png", check_existing=True)
-M_LPOP.node_tree.links.new(_tex.outputs["Color"], _bsdf.inputs["Base Color"])
-_bsdf.inputs["Roughness"].default_value = 0.8
-_bsdf.inputs["Metallic"].default_value = 0.0
+# ------------------------------------------------------------------ custom office props
+# Hand-made props in the printer boss's style (blender/printer_boss.py): chunky boxes with single
+# chamfers, flat colours, cream bodies on slate bases, dark lids, blue trim and handles, white labels,
+# teal/cyan screens. They use the printer's own materials (imported with the office copier) so the
+# palette always matches. Every prop's front is -Y, origin at bottom-centre.
+# They replace the earlier third-party props at the same spots (owner request, 2026-11-28).
+PROP_MATS = [bpy.data.materials["PB_M_Printer_" + n] for n in
+             ("Body", "Base", "Dark", "Black", "Blue", "Orange", "Paper")]
+PROP_MATS += [mat("M_Prop_Screen", (0.03, 0.14, 0.18), 0.3), mat("M_Prop_Glow", (0.35, 0.95, 1.0), 0.3)]
+for _m in PROP_MATS[-2:]:
+    _b = _m.node_tree.nodes.get("Principled BSDF")
+    _b.inputs["Emission Color"].default_value = _b.inputs["Base Color"].default_value
+    _b.inputs["Emission Strength"].default_value = 1.0
+BODY, BASE, DARK, BLACK, BLUE, ORANGE, PAPER, SCREEN, GLOW = range(9)
+_FACES = {"back": (0, 1, 0), "front": (0, -1, 0), "bottom": (0, 0, -1), "top": (0, 0, 1),
+          "left": (-1, 0, 0), "right": (1, 0, 0)}
 
 
-def lpop(name, parts, collide=True, turn=0.0, hollow=False):
-    """Merge one or more LPOP OBJ parts [(file, (dx, dy, dz)), ...] into a prototype mesh with its
-    origin at bottom-centre. turn (degrees) bakes a yaw so the user side / front faces -Y like the
-    Kenney models (chairs, laptops and the filing case already do; desks face +Y)."""
-    bm = bmesh.new()
-    for fname, off in parts:
-        before = set(bpy.data.objects)
-        bpy.ops.wm.obj_import(filepath=LP + fname + ".obj")
-        for o in [o for o in bpy.data.objects if o not in before]:
-            me = o.data.copy()
-            me.transform(Matrix.Translation(off) @ o.matrix_world)
-            bm.from_mesh(me)
-            bpy.data.meshes.remove(me)
-            d = o.data
-            bpy.data.objects.remove(o)
-            if d.users == 0:
-                bpy.data.meshes.remove(d)
-    if turn:
-        bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(turn), 3, 'Z'))
-    if hollow:   # faces wholly inside the outer box can never be seen (drawer insides, shelves)
-        lo = Vector((min(v.co.x for v in bm.verts), min(v.co.y for v in bm.verts), min(v.co.z for v in bm.verts)))
-        hi = Vector((max(v.co.x for v in bm.verts), max(v.co.y for v in bm.verts), max(v.co.z for v in bm.verts)))
-        m = 0.012
-        inner = [f for f in bm.faces if all(lo.x + m < v.co.x < hi.x - m and lo.y + m < v.co.y < hi.y - m
-                                            and lo.z + m < v.co.z < hi.z - m for v in f.verts)]
-        bmesh.ops.delete(bm, geom=inner, context='FACES')
+def prop_box(bm, size, center, m, bevel=0.0, drop=(), xf=None):
+    """Chamfered box in the printer's style, added to bm. drop: sides nobody can see (saves triangles).
+    xf: optional matrix applied last (e.g. a tilted laptop lid)."""
+    tb = bmesh.new()
+    bmesh.ops.create_cube(tb, size=1.0)
+    for v in tb.verts:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+    if bevel > 0:
+        bmesh.ops.bevel(tb, geom=list(tb.edges), offset=min(bevel, min(size) * 0.3), segments=1,
+                        affect='EDGES', profile=0.5)
+    tb.normal_update()
+    gone = [f for f in tb.faces if any(f.normal.dot(Vector(_FACES[d])) > 0.5 for d in drop)]   # with its chamfers
+    if gone:
+        bmesh.ops.delete(tb, geom=gone, context='FACES')
+    mx = (xf or Matrix.Identity(4)) @ Matrix.Translation(center)
+    for v in tb.verts:
+        v.co = mx @ v.co
+    for f in tb.faces:
+        f.material_index = m
+        f.smooth = False
+    me = bpy.data.meshes.new("tmp_prop")
+    tb.to_mesh(me)
+    tb.free()
+    bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
+
+
+def finish_prop(name, bm, collide):
     xs = [v.co.x for v in bm.verts]; ys = [v.co.y for v in bm.verts]; zs = [v.co.z for v in bm.verts]
     off = Vector(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, min(zs)))
     for v in bm.verts:
         v.co -= off
-    for f in bm.faces:
-        f.material_index = 0
-        f.smooth = False
-    make_proto(name, bm, [M_LPOP], collide=collide)
+    make_proto(name, bm, PROP_MATS, collide=collide)
 
 
-C_PROTO.hide_viewport = False
-lpop("lp_desk", [("Table_OfficeDesk", (0, 0, 0))], turn=180)
-lpop("lp_desk2", [("Table_OfficeDesk2", (0, 0, 0))], turn=180)
-lpop("lp_conf_table", [("Table_Conference", (0, 0, 0))])
-# Three-drawer filing cabinet: open case plus a drawer in each bay (drawer fronts flush with the case).
-lpop("lp_filing", [("FilingCabinetThreeStack_Case", (0, 0, 0))] +
-     [("FilingCabinet_Drawer", (0, -0.08, 0.38 * k)) for k in range(3)], hollow=True)
-for col in ("", "_Teal", "_Red", "_Green", "_Purple", "_Olive"):
-    lpop("lp_office_chair" + col, [("Chair_Office" + col, (0, 0, 0))], collide=False)
-for col in ("", "_Teal", "_Turquoise", "_Violet", "_Red", "_Olive", "_Green", "_Purple"):
-    lpop("lp_conf_chair" + col, [("Chair_Conference" + col, (0, 0, 0))], collide=False)
-lpop("lp_desk_chair_teal", [("Chair_DeskChair_Teal", (0, 0, 0))], collide=False)
-lpop("lp_laptop", [("Laptop_On", (0, 0, 0))], collide=False)
-lpop("lp_laptop_closed", [("Laptop_Closed", (0, 0, 0))], collide=False)
-lpop("lp_tablet", [("Tablet", (0, 0, 0))], collide=False)
-lpop("lp_phone", [("CellPhone", (0, 0, 0))], collide=False)
-lpop("lp_briefcase", [("Briefcase", (0, 0, 0))], collide=False)
-C_PROTO.hide_viewport = True
-for m in list(bpy.data.materials):          # the OBJ importer's own atlas material (dead texture path)
-    if m.name.startswith("OfficePropsAtlas1") and m.users == 0:
-        bpy.data.materials.remove(m)
-LP_TOP = {k: P[k]["size"].z for k in ("lp_desk", "lp_desk2", "lp_conf_table")}
+# Three-drawer filing cabinet, like a slice of the printer's paper-tray tower. The outer size
+# (0.3798 x 0.5978 x 1.1394) is fixed: the cabinet runs are spaced by it.
+CAB_W, CAB_D, CAB_H = 0.3798, 0.5978, 1.1394
+bm = bmesh.new()
+_yb = CAB_D / 2                                   # back plane
+_yf = -CAB_D / 2 + 0.065                          # front of the body; drawers and handles stand proud of it
+_bd = _yb - _yf
+# Backs are against walls and undersides on the floor, so those faces are left out.
+prop_box(bm, (CAB_W, _bd + 0.02, 0.08), (0, _yb - (_bd + 0.02) / 2, 0.04), BASE, drop=("bottom", "back"))
+prop_box(bm, (CAB_W - 0.02, _bd, CAB_H - 0.10), (0, _yb - _bd / 2, 0.08 + (CAB_H - 0.10) / 2), BODY, 0.014,
+         drop=("bottom", "top", "back"))
+prop_box(bm, (CAB_W, _bd + 0.02, 0.018), (0, _yb - (_bd + 0.02) / 2, CAB_H - 0.075), BLUE, drop=("bottom", "back"))
+prop_box(bm, (CAB_W, _bd + 0.02, 0.05), (0, _yb - (_bd + 0.02) / 2, CAB_H - 0.025), DARK, 0.012, drop=("bottom", "back"))
+for _k in range(3):
+    _zc = 0.245 + _k * 0.31
+    prop_box(bm, (0.31, 0.04, 0.275), (0, _yf - 0.01, _zc), BODY, 0.009, drop=("back",))       # 1 cm into the body
+    prop_box(bm, (0.15, 0.035, 0.032), (0, -CAB_D / 2 + 0.0175, _zc + 0.06), BLUE, drop=("back",))
+    prop_box(bm, (0.10, 0.004, 0.05), (0, _yf - 0.031, _zc - 0.02), PAPER, drop=("back", "left", "right", "top", "bottom"))
+finish_prop("filing_cabinet", bm, True)
 
+# Laptop, open: cream base, dark keyboard, dark lid with the printer's teal/cyan screen. Display faces -Y.
+bm = bmesh.new()
+prop_box(bm, (0.41, 0.27, 0.022), (0, 0, 0.011), BODY, 0.006)
+prop_box(bm, (0.34, 0.11, 0.004), (0, 0.045, 0.024), DARK, drop=("bottom",))
+prop_box(bm, (0.11, 0.06, 0.003), (0, -0.075, 0.0235), BASE, drop=("bottom",))
+prop_box(bm, (0.30, 0.025, 0.02), (0, 0.13, 0.026), BLUE, 0.004)
+_lid = Matrix.Translation((0, 0.13, 0.03)) @ Matrix.Rotation(math.radians(-12), 4, 'X')
+prop_box(bm, (0.41, 0.018, 0.26), (0, 0.0, 0.13), DARK, 0.006, xf=_lid)
+prop_box(bm, (0.36, 0.004, 0.20), (0, -0.011, 0.135), SCREEN, drop=("back",), xf=_lid)
+for _x, _z, _w, _h in ((-0.06, 0.185, 0.18, 0.016), (-0.09, 0.145, 0.12, 0.012), (-0.07, 0.115, 0.16, 0.012),
+                       (0.10, 0.10, 0.08, 0.07)):
+    prop_box(bm, (_w, 0.002, _h), (_x, -0.014, _z), GLOW, drop=("back",), xf=_lid)
+prop_box(bm, (0.09, 0.004, 0.06), (0, 0.011, 0.14), ORANGE, drop=("front",), xf=_lid)
+finish_prop("prop_laptop", bm, False)
 
-def lp_workstation(f, desk="lp_desk", chair_col="", laptop=True, extra=None, user_out=False):
-    """LPOP desk, office chair and laptop. The user sits on the printer side (local -v), or on the
-    far side when user_out (desk backed onto a wall that is nearer the printer)."""
-    s = 1 if user_out else -1
-    f.put(desk, 0, 0, 180 if user_out else 0)
-    f.put("lp_office_chair" + chair_col, 0.1, s * 0.85, (0 if user_out else 180) + 8)
-    if laptop:
-        f.put("lp_laptop", -0.25, s * 0.12, 180 if user_out else 0, z=FLOOR_Z + LP_TOP[desk])
-    if extra:
-        f.put(extra, 0.55, 0.0, 25, z=FLOOR_Z + LP_TOP[desk])
+# Laptop, closed: the same lid lying on the base, orange sticker like the printer's back.
+bm = bmesh.new()
+prop_box(bm, (0.41, 0.27, 0.020), (0, 0, 0.010), BODY, 0.005, drop=("bottom",))
+prop_box(bm, (0.30, 0.022, 0.018), (0, 0.137, 0.020), BLUE, 0.004)
+prop_box(bm, (0.41, 0.262, 0.016), (0, -0.002, 0.028), DARK, 0.005, drop=("bottom",))
+prop_box(bm, (0.09, 0.06, 0.003), (0, -0.01, 0.037), ORANGE, drop=("bottom",))
+finish_prop("prop_laptop_closed", bm, False)
 
-
-def lp_filing_row(r_back, a, n, outward, tag="LPOP"):
-    """n filing cabinets side by side, backs against a ring wall at r_back."""
-    s = 1 if outward else -1
-    w = P["lp_filing"]["size"].x + 0.02
-    f = Frame(r_back + s * (P["lp_filing"]["size"].y / 2 + 0.06), a, tag)
-    for i in range(n):
-        f.put("lp_filing", (i - (n - 1) / 2) * w, 0, 180 if outward else 0)
-
+# Tablet and phone, lying flat, screen up.
+for _name, _w, _d, _h in (("prop_tablet", 0.17, 0.235, 0.014), ("prop_phone", 0.08, 0.142, 0.012)):
+    bm = bmesh.new()
+    prop_box(bm, (_w, _d, _h), (0, 0, _h / 2), DARK if _name == "prop_tablet" else BLUE, 0.004, drop=("bottom",))
+    prop_box(bm, (_w * 0.84, _d * 0.80, 0.003), (0, 0.004, _h + 0.001), SCREEN, drop=("bottom",))
+    for _j in range(3):
+        prop_box(bm, (_w * (0.6 - 0.12 * _j), _d * 0.07, 0.002), (-_w * 0.06 * _j, _d * (0.22 - 0.16 * _j), _h + 0.003),
+                 GLOW, drop=("bottom",))
+    prop_box(bm, (_w * 0.2, _d * 0.04, 0.003), (0, -_d * 0.445, _h + 0.001), PAPER, drop=("bottom",))
+    finish_prop(_name, bm, False)
 
 # Administration, inner band: filing cabinets backed onto the cross wall at Admin +28 (358 deg),
 # fronts facing clockwise into the alcove.
 _cw = SECTION_ANGLES["Admin"] + CROSS_BAND1[1]
-_fd = P["lp_filing"]["size"].y / 2 + 0.08
+_fd = P["filing_cabinet"]["size"].y / 2 + 0.08
 for k in range(3):
-    Frame(12.45 + k * (P["lp_filing"]["size"].x + 0.02), _cw, "LPOP").put("lp_filing", _fd, 0, 90)
+    Frame(12.45 + k * (P["filing_cabinet"]["size"].x + 0.02), _cw, "Props").put("filing_cabinet", _fd, 0, 90)
 
-# Small dressing on the existing meeting tables.
+# Small dressing on the existing meeting tables. The meeting room's chairs are on the far side (+v), so
+# its laptop and tablet face that way.
 _mt = FLOOR_Z + P["meeting_table"]["size"].z
-f = Frame((MEET_R0 + RING_B - 0.04) / 2 + MEET_TABLE_BACK, (ang("Meeting", MEET_A0) + ang("Meeting", MEET_A1)) / 2, "LPOP")
-f.put("lp_laptop", -0.6, -0.2, 0, z=_mt)
-f.put("lp_tablet", 0.5, 0.25, 180, z=_mt)
-f.put("lp_phone", 0.9, -0.15, 30, z=_mt)
-f = Frame(20.35, ang("Meeting", 8), "LPOP")
-f.put("lp_laptop_closed", 0.3, 0.1, 15, z=_mt)
-f.put("lp_phone", -0.5, -0.2, -20, z=_mt)
+f = Frame((MEET_R0 + RING_B - 0.04) / 2 + MEET_TABLE_BACK, (ang("Meeting", MEET_A0) + ang("Meeting", MEET_A1)) / 2, "Props")
+f.put("prop_laptop", -0.8, 0.22, 180, z=_mt)
+f.put("prop_tablet", 0.5, 0.25, 180, z=_mt)
+f.put("prop_phone", 0.9, -0.15, 30, z=_mt)
+f = Frame(20.35, ang("Meeting", 8), "Props")
+f.put("prop_laptop_closed", 0.3, 0.1, 15, z=_mt)
+f.put("prop_phone", -0.5, -0.2, -20, z=_mt)
 
 
 def rect_distance(px, py, o):
@@ -813,8 +825,8 @@ def place_clear(pname, r, a, yaw_rel, name, tag):
 # floor in front (so no walkway is narrowed), stays in the furniture bands (not the corridors, the
 # perimeter walkway or the plaza) and keeps away from dividers and from the dump / panel spots.
 FILL_FRONT, FILL_MIN_RUN, FILL_MAX_RUN, FILL_CAP, FILL_GAP = 1.2, 2, 4, 40, 1.0
-_fw = P["lp_filing"]["size"].x + 0.02
-_fdp = P["lp_filing"]["size"].y
+_fw = P["filing_cabinet"]["size"].x + 0.02
+_fdp = P["filing_cabinet"]["size"].y
 _keep = [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a)), 1.9) for r, a in AMMO_SPOTS] + \
         [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a)), 2.4) for r, a in PANEL_SPOTS]
 
@@ -829,7 +841,7 @@ def _clear(x, y, near):
 
 
 def _slot_ok(x, y, yaw):
-    pts = sample_points("lp_filing", x, y, yaw)
+    pts = sample_points("filing_cabinet", x, y, yaw)
     if not all(_band(px, py) for px, py in pts):
         return False
     r, a = math.hypot(x, y), math.degrees(math.atan2(y, x))
@@ -883,13 +895,13 @@ for run in _runs:
         continue
     if not all(_slot_ok(x, y, yaw) for x, y, yaw in run):   # earlier runs may now be in the way
         continue
-    FILL_RUNS.append([put(C_MAZE, "lp_filing", x, y, yaw, tag="LPOP") for x, y, yaw in run])
+    FILL_RUNS.append([put(C_MAZE, "filing_cabinet", x, y, yaw, tag="Props") for x, y, yaw in run])
     FILL_PLACED.extend(run)
 
 
 # Filing cabinets at the owner's marked spots (Notes/layout 2.png markup, 2026-11-28). Each run has its
 # back to the marked wall face and is as long as the marked stretch allows (whole cabinets, 0.40 m
-# each), clipped to the wall's own extent. They have colliders (lp_filing collide=True: box collider in
+# each), clipped to the wall's own extent. They have colliders (filing_cabinet collide=True: box collider in
 # the maze collider mesh). The overlap and walkway checks below have the final say: a run that would
 # block a walkway is trimmed one cabinet at a time from the end nearest the damage.
 #   ("radial", wall angle, side, r_from, r_to)   side +1 = anticlockwise face, -1 = clockwise face
@@ -911,8 +923,8 @@ MARKED_FILING = (
     ("radial", 237.0, +1, 15.83, 17.55),     # 14 Meeting, corridor 2 wall, anticlockwise face
     ("radial", 270.0, -1, 11.66, 14.52),     # 15 divider 270, inner band
 )
-_fw = P["lp_filing"]["size"].x + 0.02          # 0.40 m per cabinet along the wall
-_fdp = P["lp_filing"]["size"].y                # depth
+_fw = P["filing_cabinet"]["size"].x + 0.02          # 0.40 m per cabinet along the wall
+_fdp = P["filing_cabinet"]["size"].y                # depth
 
 
 def _wall_at(kind, v0, side, lo, hi):
@@ -936,13 +948,13 @@ MARK_SKIPPED = []
 
 def _marked_put(x, y, yaw, k):
     """Place one marked cabinet unless it would overlap something already there."""
-    pts = sample_points("lp_filing", x, y, yaw)
+    pts = sample_points("filing_cabinet", x, y, yaw)
     near = [o for o in C_MAZE.objects if abs(o.location.x - x) < 4 and abs(o.location.y - y) < 4]
     hit = [o.name for o in near if min(rect_distance(px, py, o) for px, py in pts) < 0.015]
     if hit:
         MARK_SKIPPED.append((k, hit[0]))
         return None
-    o = put(C_MAZE, "lp_filing", x, y, yaw, tag="LPOP")
+    o = put(C_MAZE, "filing_cabinet", x, y, yaw, tag="Props")
     o["marked"] = k
     return o
 
@@ -1031,7 +1043,7 @@ for o in C_MAZE.objects:
 for g in C_MARK.objects:
     if g["moved_m"] < 0 or clearance(g["proto"], g.location.x, g.location.y, math.degrees(g.rotation_euler.z)) < CLEARANCE:
         problems.append((g.name, "no clear spot near the requested position"))
-# Walking routes: the LPOP props must not lengthen or cut any route to the printer. Shortest walking
+# Walking routes: the office props must not lengthen or cut any route to the printer. Shortest walking
 # distance to the centre (avatar radius ROUTE_R) from every dump, panel and ring opening, computed
 # with and without the props; any route that is lost or more than ROUTE_SLACK longer is a problem.
 import heapq as _hq
@@ -1110,12 +1122,12 @@ def walkway_damage(base, new, slack):
 
 # Office props must not overlap existing furniture or walls (items standing on a desk or table excepted).
 for o in C_MAZE.objects:
-    if o["tag"] != "LPOP" or o.location.z > FLOOR_Z + 0.05:
+    if o["tag"] != "Props" or o.location.z > FLOOR_Z + 0.05:
         continue
     pts = sample_points(o["proto"], o.location.x, o.location.y, math.degrees(o.rotation_euler.z))
     hit = [q.name for q in C_MAZE.objects if q is not o and q.location.z <= FLOOR_Z + 0.05
            and abs(q.location.x - o.location.x) < 4 and abs(q.location.y - o.location.y) < 4
-           and min(rect_distance(px, py, q) for px, py in pts) < (0.01 if q["tag"] == "LPOP" else 0.02)]
+           and min(rect_distance(px, py, q) for px, py in pts) < (0.01 if q["tag"] == "Props" else 0.02)]
     if hit:
         problems.append((o.name, "overlaps", hit[0]))
 
@@ -1125,7 +1137,7 @@ for name, c0 in SECTION_ANGLES.items():
         for o in OPENINGS[name][key]:
             t = math.radians(c0 + o)
             route_sources["%s_%s%+d" % (name, key, o)] = ((rr + 0.7) * math.cos(t), (rr + 0.7) * math.sin(t))
-_without = route_field([o for o in C_MAZE.objects if o["tag"] != "LPOP"])
+_without = route_field([o for o in C_MAZE.objects if o["tag"] != "Props"])
 _with = route_field(list(C_MAZE.objects))
 FILL_PRUNED = []
 for _pass in range(60):
@@ -1209,10 +1221,9 @@ furniture_walkway_diag = {"small_pockets": [c for c in cell_clusters(_fc) if c[0
 
 # Desks, seats and screens must make sense together (owner 2026-11-28). Every model's front is -Y:
 # the user side of a desk, the display of a screen or laptop, the seat front of a chair.
-DESK_PROTOS = ("desk", "desk_corner", "lp_desk", "lp_desk2")
-ON_DESK = ("screen", "laptop", "lp_laptop")
-SEAT_PROTOS = tuple(k for k in P if k.startswith("chair_") and k != "chair_wood") + \
-    tuple(k for k in P if k.startswith("lp_office_chair"))
+DESK_PROTOS = ("desk", "desk_corner")
+ON_DESK = ("screen", "laptop", "prop_laptop")
+SEAT_PROTOS = tuple(q for q in P if q.startswith("chair_") and q != "chair_wood")
 
 
 def front_of(o):
@@ -1228,7 +1239,7 @@ for o in C_MAZE.objects:
                  and abs(o.location.z - (q.location.z + P[q["proto"]]["size"].z)) < 0.05]
         if not under:
             if not any(rect_distance(o.location.x, o.location.y, q) <= 0.0 for q in C_MAZE.objects
-                       if q["proto"] in ("meeting_table", "lp_conf_table")):
+                       if q["proto"] in ("meeting_table",)):
                 problems.append((o.name, "not standing on a desk or table"))
             continue
         q = under[0]
@@ -1786,7 +1797,7 @@ result = {
     "piece_tris": {k: P[k]["tris"] for k in ("ammo_dump", "activation_panel")},
     "maze_objects": len(maze_objs),
     "cables": cable_info,
-    "lpop_pieces": sum(1 for o in C_MAZE.objects if o["tag"] == "LPOP"),
+    "prop_pieces": sum(1 for o in C_MAZE.objects if o["tag"] == "Props"),
     "route_growth_m": route_growth,
     "furniture_walkway_diag": furniture_walkway_diag,
     "desk_audit": desk_audit,

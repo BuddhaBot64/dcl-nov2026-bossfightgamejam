@@ -13,5 +13,5 @@ yarn-error.log*
 .mcp.json
 
 # Low Poly Office Props LITE (CGTrader Royalty Free, no AI): raw files may not be
-# redistributed. Keep locally; blender/arena_environment.py imports from here.
+# redistributed. No longer used by the project (custom props replaced it).
 assets/LPOP_LITE_CGT/
