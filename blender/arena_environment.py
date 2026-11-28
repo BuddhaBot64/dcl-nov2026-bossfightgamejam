@@ -304,8 +304,9 @@ def admin_desk(f, mirror=1):
     f.put("box", -1.6 * mirror, 0.0, 15)
 
 
-def archive_row(f, length=2):
-    """Radial row of tall closed bookcases back to back (filing storage)."""
+def archive_row(f, length=1):
+    """Radial row of tall closed bookcases back to back (filing storage). One pair by default: two
+    pairs reached from ring C to the floor edge and sealed the aisles (walkway check, 2026-11-28)."""
     for k in range(length):
         v = (k - (length - 1) / 2) * 1.76
         f.put("bookcase_wide", 0.28, v, 90)
@@ -323,6 +324,7 @@ def filing_block(f):
 MEET_A0, MEET_A1 = -14.0, 10.0      # room span, degrees from the Meeting section centre
 MEET_R0 = 12.6                       # curved glass front; ring B (15.5) is the back wall
 MEET_DOOR_W = 1.4
+MEET_TABLE_BACK = 0.30                # table set back from the room centre: 1 m aisle at the front
 
 
 def meeting_room_arc():
@@ -337,13 +339,13 @@ def meeting_room_arc():
         radial_wall(a0, MEET_R0 + depth * k / 2, MEET_R0 + depth * (k + 1) / 2, "glass_wall", "Meeting")
     radial_wall(a1, MEET_R0 + MEET_DOOR_W, r_back, "glass_wall", "Meeting")   # door at the front end
     mid = (a0 + a1) / 2
-    rc = (MEET_R0 + r_back) / 2
+    rc = (MEET_R0 + r_back) / 2 + MEET_TABLE_BACK
     f = Frame(rc, mid, "Meeting")
     f.put("meeting_table", 0, 0, 0)
     for u in (-0.8, 0.0, 0.8):
-        f.put("chair_wood", u, -1.0, 180)
-        f.put("chair_wood", u, 1.0, 0)
-    Frame(r_back - 0.45, a0 + 2.6, "Meeting").put("plant", 0, 0, 0)
+        f.put("chair_wood", u, 0.89, 0)                     # back row, facing the door
+    for u, ly in ((-1.6, -90), (1.6, 90)):
+        f.put("chair_wood", u, 0.0, ly)                     # one at each end
     Frame(r_back - 0.45, a1 - 2.6, "Meeting").put("plant", 0, 0, 0)
 
 
@@ -438,9 +440,9 @@ def desk_row(name, r_back, a0, a1, inside, skip=()):
         f = Frame(r_back + s * 0.47, a, name)
         f.put("desk", 0, 0, ly)
         if i % 3 == 1:
-            f.put("laptop", 0, -s * 0.05, ly, z=FLOOR_Z + DESK_H)
+            f.put("laptop", 0, s * 0.08, ly, z=FLOOR_Z + DESK_H)
         else:
-            f.put("screen", 0, s * 0.25, ly, z=FLOOR_Z + DESK_H)
+            f.put("screen", 0, -s * 0.22, ly, z=FLOOR_Z + DESK_H)   # back edge, facing the user
         if i not in skip:
             f.put(chair(), 0.12 * (1 if i % 2 else -1), s * 0.75, ly + 180 + (10 if i % 2 else -14))
         for u in (-0.83, 0.83):
@@ -483,10 +485,12 @@ cabinet_row("Desks", FLOOR_R - 0.1, 2.5, 11, inside=True, boxes=False)
 admin_desk(Frame(14.0, ang("Admin", -37), "Admin"), 1)
 admin_desk(Frame(14.0, ang("Admin", 37), "Admin"), -1)
 f = Frame(13.6, ang("Admin", 0), "Admin")
+# Reception: the receptionist sits on the cabinet side facing the printer, so the desks' user side
+# and the screens face outward (owner fix 2026-11-28).
 for u in (-0.8, 0.8):
-    f.put("desk", u, 0.0, 0)
-f.put("screen", 0.6, 0.18, 0, z=FLOOR_Z + DESK_H)
-f.put("laptop", -0.7, -0.05, 0, z=FLOOR_Z + DESK_H)
+    f.put("desk", u, 0.0, 180)
+f.put("screen", 0.6, -0.2, 180, z=FLOOR_Z + DESK_H)
+f.put("laptop", -0.7, 0.08, 180, z=FLOOR_Z + DESK_H)
 f.put(chair(), 0.3, 0.95, 0)
 f.put("plant", 2.1, 0.4)
 f.put("plant", -2.1, 0.4)
@@ -496,9 +500,7 @@ cabinet_row("Admin", RING_B, -8.5, 8.5)
 filing_block(Frame(20.2, ang("Admin", -8), "Admin"))
 filing_block(Frame(20.2, ang("Admin", 8), "Admin"))
 for x in (-52, -42, -24, 24, 42, 52):
-    archive_row(Frame(20.35, ang("Admin", x), "Admin"))
-for x, u, v in ((-47.5, 0, -1.2), (47.5, 0, 0.9), (-28, 0, 1.3), (28, 0, -1.0)):
-    Frame(20.35, ang("Admin", x), "Admin").put("box", u, v, 25 * u + 10)
+    archive_row(Frame(20.3, ang("Admin", x), "Admin"))
 sec("Admin", 0, 22.3).put("cactus_big", 0, 0)
 
 # South-West: Meeting and Support - glass meeting room, copier and coffee point, workstations outside.
@@ -507,15 +509,15 @@ copier_station(Frame(14.15, ang("Meeting", -37), "Meeting"))
 coffee_point(Frame(14.15, ang("Meeting", 37), "Meeting"))
 desk_row("Meeting", RING_C, -58, -36.5, False, skip=(1,))
 desk_row("Meeting", RING_C, 36.5, 58, False)
-f = Frame(20.6, ang("Meeting", 0), "Meeting")
+f = Frame(20.35, ang("Meeting", 8), "Meeting")   # beside the ring C opening; ~1 m clear inside and out
 f.put("meeting_table", 0, 0, 0)
 for u in (-0.8, 0.8):
     f.put("chair_wood", u, -1.05, 180)
     f.put("chair_wood", u, 1.05, 0)
 for x in (-24, 24):
     Frame(20.3, ang("Meeting", x), "Meeting").put("bookcase_open", 0, 0.9, 0)
-    Frame(20.3, ang("Meeting", x), "Meeting").put("plant", 1.0, 1.4, 0)
-for x in (-52, 52, -9, 9):
+    Frame(20.3, ang("Meeting", x), "Meeting").put("plant", 0.75 if x > 0 else -0.75, 0.9, 0)
+for x in (-52, 52, -9):   # the +9 plant (219 deg) removed at the owner's request, 2026-11-28
     sec("Meeting", x, 22.45).put("plant", 0, 0)
 
 # Dividers between the sections: taller dark cubicle walls with two gaps (the ring corridors).
@@ -637,6 +639,120 @@ make_proto("activation_panel", bm, [M_PANEL_FRAME, M_PANEL_GLASS])
 C_PROTO.hide_viewport = True
 
 
+# ------------------------------------------------------------------ LPOP office props
+# Low Poly Office Props LITE (assets/LPOP_LITE_CGT): OBJ models (metres, Y-up) sharing one texture
+# atlas. Owner request 2026-11-28: populate spots where they fit. Every cluster sits in an alcove off
+# the walking routes (found by tracing routes from each gameplay piece and ring opening to the
+# centre); the route check further down fails the build if any route gets longer.
+LP = A + "LPOP_LITE_CGT/"
+M_LPOP = bpy.data.materials.get("M_LPOP_Atlas") or bpy.data.materials.new("M_LPOP_Atlas")
+M_LPOP.use_nodes = True
+_bsdf = M_LPOP.node_tree.nodes.get("Principled BSDF")
+_tex = M_LPOP.node_tree.nodes.get("Image Texture") or M_LPOP.node_tree.nodes.new("ShaderNodeTexImage")
+_tex.image = bpy.data.images.load(LP + "LPOP_TextureAtlas1.png", check_existing=True)
+M_LPOP.node_tree.links.new(_tex.outputs["Color"], _bsdf.inputs["Base Color"])
+_bsdf.inputs["Roughness"].default_value = 0.8
+_bsdf.inputs["Metallic"].default_value = 0.0
+
+
+def lpop(name, parts, collide=True, turn=0.0, hollow=False):
+    """Merge one or more LPOP OBJ parts [(file, (dx, dy, dz)), ...] into a prototype mesh with its
+    origin at bottom-centre. turn (degrees) bakes a yaw so the user side / front faces -Y like the
+    Kenney models (chairs, laptops and the filing case already do; desks face +Y)."""
+    bm = bmesh.new()
+    for fname, off in parts:
+        before = set(bpy.data.objects)
+        bpy.ops.wm.obj_import(filepath=LP + fname + ".obj")
+        for o in [o for o in bpy.data.objects if o not in before]:
+            me = o.data.copy()
+            me.transform(Matrix.Translation(off) @ o.matrix_world)
+            bm.from_mesh(me)
+            bpy.data.meshes.remove(me)
+            d = o.data
+            bpy.data.objects.remove(o)
+            if d.users == 0:
+                bpy.data.meshes.remove(d)
+    if turn:
+        bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(turn), 3, 'Z'))
+    if hollow:   # faces wholly inside the outer box can never be seen (drawer insides, shelves)
+        lo = Vector((min(v.co.x for v in bm.verts), min(v.co.y for v in bm.verts), min(v.co.z for v in bm.verts)))
+        hi = Vector((max(v.co.x for v in bm.verts), max(v.co.y for v in bm.verts), max(v.co.z for v in bm.verts)))
+        m = 0.012
+        inner = [f for f in bm.faces if all(lo.x + m < v.co.x < hi.x - m and lo.y + m < v.co.y < hi.y - m
+                                            and lo.z + m < v.co.z < hi.z - m for v in f.verts)]
+        bmesh.ops.delete(bm, geom=inner, context='FACES')
+    xs = [v.co.x for v in bm.verts]; ys = [v.co.y for v in bm.verts]; zs = [v.co.z for v in bm.verts]
+    off = Vector(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, min(zs)))
+    for v in bm.verts:
+        v.co -= off
+    for f in bm.faces:
+        f.material_index = 0
+        f.smooth = False
+    make_proto(name, bm, [M_LPOP], collide=collide)
+
+
+C_PROTO.hide_viewport = False
+lpop("lp_desk", [("Table_OfficeDesk", (0, 0, 0))], turn=180)
+lpop("lp_desk2", [("Table_OfficeDesk2", (0, 0, 0))], turn=180)
+lpop("lp_conf_table", [("Table_Conference", (0, 0, 0))])
+# Three-drawer filing cabinet: open case plus a drawer in each bay (drawer fronts flush with the case).
+lpop("lp_filing", [("FilingCabinetThreeStack_Case", (0, 0, 0))] +
+     [("FilingCabinet_Drawer", (0, -0.08, 0.38 * k)) for k in range(3)], hollow=True)
+for col in ("", "_Teal", "_Red", "_Green", "_Purple", "_Olive"):
+    lpop("lp_office_chair" + col, [("Chair_Office" + col, (0, 0, 0))], collide=False)
+for col in ("", "_Teal", "_Turquoise", "_Violet", "_Red", "_Olive", "_Green", "_Purple"):
+    lpop("lp_conf_chair" + col, [("Chair_Conference" + col, (0, 0, 0))], collide=False)
+lpop("lp_desk_chair_teal", [("Chair_DeskChair_Teal", (0, 0, 0))], collide=False)
+lpop("lp_laptop", [("Laptop_On", (0, 0, 0))], collide=False)
+lpop("lp_laptop_closed", [("Laptop_Closed", (0, 0, 0))], collide=False)
+lpop("lp_tablet", [("Tablet", (0, 0, 0))], collide=False)
+lpop("lp_phone", [("CellPhone", (0, 0, 0))], collide=False)
+lpop("lp_briefcase", [("Briefcase", (0, 0, 0))], collide=False)
+C_PROTO.hide_viewport = True
+for m in list(bpy.data.materials):          # the OBJ importer's own atlas material (dead texture path)
+    if m.name.startswith("OfficePropsAtlas1") and m.users == 0:
+        bpy.data.materials.remove(m)
+LP_TOP = {k: P[k]["size"].z for k in ("lp_desk", "lp_desk2", "lp_conf_table")}
+
+
+def lp_workstation(f, desk="lp_desk", chair_col="", laptop=True, extra=None, user_out=False):
+    """LPOP desk, office chair and laptop. The user sits on the printer side (local -v), or on the
+    far side when user_out (desk backed onto a wall that is nearer the printer)."""
+    s = 1 if user_out else -1
+    f.put(desk, 0, 0, 180 if user_out else 0)
+    f.put("lp_office_chair" + chair_col, 0.1, s * 0.85, (0 if user_out else 180) + 8)
+    if laptop:
+        f.put("lp_laptop", -0.25, s * 0.12, 180 if user_out else 0, z=FLOOR_Z + LP_TOP[desk])
+    if extra:
+        f.put(extra, 0.55, 0.0, 25, z=FLOOR_Z + LP_TOP[desk])
+
+
+def lp_filing_row(r_back, a, n, outward, tag="LPOP"):
+    """n filing cabinets side by side, backs against a ring wall at r_back."""
+    s = 1 if outward else -1
+    w = P["lp_filing"]["size"].x + 0.02
+    f = Frame(r_back + s * (P["lp_filing"]["size"].y / 2 + 0.06), a, tag)
+    for i in range(n):
+        f.put("lp_filing", (i - (n - 1) / 2) * w, 0, 180 if outward else 0)
+
+
+# Administration, inner band: filing cabinets backed onto the cross wall at Admin +28 (358 deg),
+# fronts facing clockwise into the alcove.
+_cw = SECTION_ANGLES["Admin"] + CROSS_BAND1[1]
+_fd = P["lp_filing"]["size"].y / 2 + 0.08
+for k in range(3):
+    Frame(12.45 + k * (P["lp_filing"]["size"].x + 0.02), _cw, "LPOP").put("lp_filing", _fd, 0, 90)
+
+# Small dressing on the existing meeting tables.
+_mt = FLOOR_Z + P["meeting_table"]["size"].z
+f = Frame((MEET_R0 + RING_B - 0.04) / 2 + MEET_TABLE_BACK, (ang("Meeting", MEET_A0) + ang("Meeting", MEET_A1)) / 2, "LPOP")
+f.put("lp_laptop", -0.6, -0.2, 0, z=_mt)
+f.put("lp_tablet", 0.5, 0.25, 180, z=_mt)
+f.put("lp_phone", 0.9, -0.15, 30, z=_mt)
+f = Frame(20.35, ang("Meeting", 8), "LPOP")
+f.put("lp_laptop_closed", 0.3, 0.1, 15, z=_mt)
+f.put("lp_phone", -0.5, -0.2, -20, z=_mt)
+
 
 def rect_distance(px, py, o):
     """Distance from a point to an instance's footprint rectangle (0 inside)."""
@@ -692,6 +808,186 @@ def place_clear(pname, r, a, yaw_rel, name, tag):
     return o
 
 
+# Filing cabinets to fill wall space (owner 2026-11-28): runs of FILL_MIN_RUN..FILL_MAX_RUN cabinets
+# backed onto cubicle walls, only where a cabinet overlaps nothing, has FILL_FRONT metres of clear
+# floor in front (so no walkway is narrowed), stays in the furniture bands (not the corridors, the
+# perimeter walkway or the plaza) and keeps away from dividers and from the dump / panel spots.
+FILL_FRONT, FILL_MIN_RUN, FILL_MAX_RUN, FILL_CAP, FILL_GAP = 1.2, 2, 4, 40, 1.0
+_fw = P["lp_filing"]["size"].x + 0.02
+_fdp = P["lp_filing"]["size"].y
+_keep = [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a)), 1.9) for r, a in AMMO_SPOTS] + \
+        [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a)), 2.4) for r, a in PANEL_SPOTS]
+
+
+def _band(x, y):
+    r = math.hypot(x, y)
+    return 11.62 < r < 15.38 or 18.12 < r < 20.7      # perimeter walkway (r > 20.8) stays clear
+
+
+def _clear(x, y, near):
+    return all(rect_distance(x, y, o) > 0.05 for o in near)
+
+
+def _slot_ok(x, y, yaw):
+    pts = sample_points("lp_filing", x, y, yaw)
+    if not all(_band(px, py) for px, py in pts):
+        return False
+    r, a = math.hypot(x, y), math.degrees(math.atan2(y, x))
+    if any(abs((a - dv + 180) % 360 - 180) * math.pi / 180 * r < 0.9 for dv in DIVIDER_ANGLES):
+        return False
+    if any(math.hypot(x - kx, y - ky) < kr for kx, ky, kr in _keep):
+        return False
+    near = [o for o in C_MAZE.objects if abs(o.location.x - x) < 4.5 and abs(o.location.y - y) < 4.5]
+    if any(min(rect_distance(px, py, o) for px, py in pts) < 0.015 for o in near):
+        return False
+    fx, fy = math.sin(math.radians(yaw)), -math.cos(math.radians(yaw))
+    for dd in (0.15, 0.5, 0.9, 1.2, FILL_FRONT):
+        for lat in (-_fw / 2, 0.0, _fw / 2):
+            qx, qy = x + fx * (_fdp / 2 + dd) + fy * lat, y + fy * (_fdp / 2 + dd) - fx * lat
+            if math.hypot(qx, qy) > FLOOR_R - 0.3 or not _clear(qx, qy, near):
+                return False
+    return True
+
+
+_runs = []
+for w in [o for o in C_MAZE.objects if o["tag"] in ("Ring", "Cross") and o["proto"] == "panel_grey"]:
+    L = P["panel_grey"]["size"].x * w.scale.x
+    yw = w.rotation_euler.z
+    dx, dy = math.cos(yw), math.sin(yw)
+    n = int((L - 0.02) // _fw)
+    for nx, ny in ((-dy, dx), (dy, -dx)):
+        yaw = math.degrees(math.atan2(nx, -ny))
+        off = P["panel_grey"]["size"].y / 2 + _fdp / 2 + 0.035
+        slots = []
+        for k in range(n):
+            t = (k - (n - 1) / 2) * _fw
+            x, y = w.location.x + dx * t + nx * off, w.location.y + dy * t + ny * off
+            slots.append((x, y, yaw) if _slot_ok(x, y, yaw) else None)
+        run = []
+        for sl in slots + [None]:
+            if sl:
+                run.append(sl)
+                continue
+            if len(run) >= FILL_MIN_RUN:
+                k0 = (len(run) - min(len(run), FILL_MAX_RUN)) // 2
+                _runs.append(run[k0:k0 + FILL_MAX_RUN])
+            run = []
+# Longest runs first; keep runs apart from each other so they read as cabinet groups, not a wall.
+_runs.sort(key=lambda r_: (-len(r_), round(math.degrees(math.atan2(r_[0][1], r_[0][0])) % 360, 1)))
+FILL_PLACED = []
+FILL_RUNS = []
+for run in _runs:
+    if len(FILL_PLACED) + len(run) > FILL_CAP:
+        continue
+    if any(math.hypot(x - px, y - py) < _fw * 0.9 + FILL_GAP for x, y, _ in run for px, py, _ in FILL_PLACED):
+        continue
+    if not all(_slot_ok(x, y, yaw) for x, y, yaw in run):   # earlier runs may now be in the way
+        continue
+    FILL_RUNS.append([put(C_MAZE, "lp_filing", x, y, yaw, tag="LPOP") for x, y, yaw in run])
+    FILL_PLACED.extend(run)
+
+
+# Filing cabinets at the owner's marked spots (Notes/layout 2.png markup, 2026-11-28). Each run has its
+# back to the marked wall face and is as long as the marked stretch allows (whole cabinets, 0.40 m
+# each), clipped to the wall's own extent. They have colliders (lp_filing collide=True: box collider in
+# the maze collider mesh). The overlap and walkway checks below have the final say: a run that would
+# block a walkway is trimmed one cabinet at a time from the end nearest the damage.
+#   ("radial", wall angle, side, r_from, r_to)   side +1 = anticlockwise face, -1 = clockwise face
+#   ("ring",   ring radius, side, a_from, a_to)  side +1 = outer face, -1 = inner face
+MARKED_FILING = (
+    ("radial", 110.0, +1, 16.21, 18.01),     # 1  Desks, corridor 2 wall
+    ("radial", 118.0, +1, 12.10, 13.61),     # 2  Desks, inner-band cross wall
+    ("ring", RING_A, +1, 63.7, 72.4),        # 3  Desks, outside ring A
+    ("radial", 30.0, +1, 20.56, 22.22),      # 4  divider 30, outer
+    ("radial", 150.0, -1, 20.33, 22.82),     # 5  divider 150, outer, clockwise face
+    ("radial", 150.0, +1, 20.38, 22.59),     # 6  divider 150, outer, anticlockwise face
+    ("radial", 150.0, +1, 11.86, 15.43),     # 7  divider 150, inner band
+    ("radial", 30.0, +1, 11.98, 15.10),      # 8  divider 30, inner band
+    ("radial", 8.0, +1, 15.53, 17.37),       # 9  Admin, corridor 2 wall
+    ("ring", RING_C, +1, 184.8, 193.7),      # 10 Meeting, outside ring C, run into the corner at the 194 wall
+    ("radial", 194.0, +1, 20.58, 22.52),     # 11 Meeting, perimeter cross wall
+    ("radial", 238.0, -1, 11.88, 13.35),     # 12 Meeting, inner-band cross wall
+    ("radial", 237.0, -1, 15.81, 17.45),     # 13 Meeting, corridor 2 wall, clockwise face
+    ("radial", 237.0, +1, 15.83, 17.55),     # 14 Meeting, corridor 2 wall, anticlockwise face
+    ("radial", 270.0, -1, 11.66, 14.52),     # 15 divider 270, inner band
+)
+_fw = P["lp_filing"]["size"].x + 0.02          # 0.40 m per cabinet along the wall
+_fdp = P["lp_filing"]["size"].y                # depth
+
+
+def _wall_at(kind, v0, side, lo, hi):
+    """Wall pieces under the marked stretch, for the wall's thickness and true extent."""
+    out = []
+    for o in C_MAZE.objects:
+        if o["tag"] not in ("Ring", "Cross", "Divider"):
+            continue
+        r, a = math.hypot(o.location.x, o.location.y), math.degrees(math.atan2(o.location.y, o.location.x)) % 360
+        _dy = (math.degrees(o.rotation_euler.z) - v0) % 180
+        if kind == "radial" and (_dy < 1.0 or _dy > 179.0) and abs((a - v0 + 180) % 360 - 180) < 2.0:
+            out.append(o)
+        if kind == "ring" and abs(r - v0) < 0.2 and min(abs((a - lo + 180) % 360 - 180), abs((a - hi + 180) % 360 - 180),
+                                                         abs((a - (lo + hi) / 2 + 180) % 360 - 180)) < 6:
+            out.append(o)
+    return out
+
+
+MARK_SKIPPED = []
+
+
+def _marked_put(x, y, yaw, k):
+    """Place one marked cabinet unless it would overlap something already there."""
+    pts = sample_points("lp_filing", x, y, yaw)
+    near = [o for o in C_MAZE.objects if abs(o.location.x - x) < 4 and abs(o.location.y - y) < 4]
+    hit = [o.name for o in near if min(rect_distance(px, py, o) for px, py in pts) < 0.015]
+    if hit:
+        MARK_SKIPPED.append((k, hit[0]))
+        return None
+    o = put(C_MAZE, "lp_filing", x, y, yaw, tag="LPOP")
+    o["marked"] = k
+    return o
+
+
+MARK_RUNS = []
+for k, (kind, v0, side, lo, hi) in enumerate(MARKED_FILING, 1):
+    walls_ = _wall_at(kind, v0, side, lo, hi)
+    half_t = max((P[o["proto"]]["size"].y / 2 for o in walls_), default=0.04)
+    off = half_t + _fdp / 2 + 0.035
+    run = []
+    if kind == "radial":
+        # wall extent along its radius (pieces' ends), cabinets kept 0.05 m inside it and on the floor
+        ends = []
+        for o in walls_:
+            L = P[o["proto"]]["size"].x * o.scale.x
+            rc = math.hypot(o.location.x, o.location.y)
+            ends += [rc - L / 2, rc + L / 2]
+        w_lo, w_hi = (min(ends), max(ends)) if ends else (lo, hi)
+        r0, r1 = max(lo, w_lo + 0.05), min(hi, w_hi - 0.05, FLOOR_R - 0.45)
+        n = int((r1 - r0 + 1e-6) // _fw)
+        rm = (r0 + r1) / 2
+        t = math.radians(v0)
+        nx, ny = -math.sin(t) * side, math.cos(t) * side
+        yaw = math.degrees(math.atan2(nx, -ny))
+        for i in range(n):
+            rr = rm + (i - (n - 1) / 2) * _fw
+            o = _marked_put(rr * math.cos(t) + nx * off, rr * math.sin(t) + ny * off, yaw, k)
+            if o:
+                run.append(o)
+    else:
+        rr = v0 + side * off
+        r_tight = rr - _fdp / 2                                         # inner edge: where neighbours converge
+        step = _fw / r_tight                                            # radians per cabinet
+        n = int((math.radians(hi - lo) + 1e-9) // step)
+        am = (lo + hi) / 2
+        for i in range(n):
+            a = math.radians(am) + (i - (n - 1) / 2) * step
+            nx, ny = math.cos(a) * side, math.sin(a) * side
+            yaw = math.degrees(math.atan2(nx, -ny))
+            o = _marked_put(rr * math.cos(a), rr * math.sin(a), yaw, k)
+            if o:
+                run.append(o)
+    MARK_RUNS.append(run)
+
+
 for i, (r, a) in enumerate(AMMO_SPOTS):
     place_clear("ammo_dump", r, a, 90, "Arena_AmmoDump_%02d" % (i + 1), "Ammo")
 for i, (r, a) in enumerate(PANEL_SPOTS):
@@ -715,18 +1011,19 @@ problems = []
 for o in C_MAZE.objects:
     if o["tag"] in ("Divider", "Ring", "Cross"):
         continue
+    marked = bool(o.get("marked"))     # owner-marked filing cabinets: placement chosen by the owner
     for (x, y) in footprint(o):
         r = math.hypot(x, y)
         a = math.degrees(math.atan2(y, x))
         if r > 22.9:
             problems.append((o.name, "past floor edge", round(r, 2)))
         for c0, c1 in CORRIDORS:
-            if c0 + 0.05 < r < c1 - 0.05:
+            if c0 + 0.05 < r < c1 - 0.05 and not marked:
                 problems.append((o.name, "in corridor", round(r, 2)))
         if r < 11.5:
             problems.append((o.name, "in printer plaza", round(r, 2)))
         for d in DIVIDER_ANGLES:
-            if angdiff(a, d) * math.pi / 180 * r < 0.5:
+            if angdiff(a, d) * math.pi / 180 * r < 0.5 and not marked:
                 problems.append((o.name, "too close to divider", round(r, 2), round(a, 1)))
 
 
@@ -734,6 +1031,224 @@ for o in C_MAZE.objects:
 for g in C_MARK.objects:
     if g["moved_m"] < 0 or clearance(g["proto"], g.location.x, g.location.y, math.degrees(g.rotation_euler.z)) < CLEARANCE:
         problems.append((g.name, "no clear spot near the requested position"))
+# Walking routes: the LPOP props must not lengthen or cut any route to the printer. Shortest walking
+# distance to the centre (avatar radius ROUTE_R) from every dump, panel and ring opening, computed
+# with and without the props; any route that is lost or more than ROUTE_SLACK longer is a problem.
+import heapq as _hq
+ROUTE_CELL, ROUTE_R, ROUTE_SLACK = 0.25, 0.38, 0.3
+
+
+def route_field(objs):
+    H = 23.0
+    N = int(2 * H / ROUTE_CELL) + 1
+    block = bytearray(N * N)
+    for o in objs:
+        p = P[o["proto"]]
+        hx, hy = p["size"].x * o.scale.x / 2, p["size"].y / 2
+        rr = math.hypot(hx, hy) + ROUTE_R
+        i0 = max(0, int((o.location.x - rr + H) / ROUTE_CELL)); i1 = min(N - 1, int((o.location.x + rr + H) / ROUTE_CELL) + 1)
+        j0 = max(0, int((o.location.y - rr + H) / ROUTE_CELL)); j1 = min(N - 1, int((o.location.y + rr + H) / ROUTE_CELL) + 1)
+        for i in range(i0, i1 + 1):
+            for j in range(j0, j1 + 1):
+                c = i * N + j
+                if not block[c] and rect_distance(-H + i * ROUTE_CELL, -H + j * ROUTE_CELL, o) < ROUTE_R:
+                    block[c] = 1
+    for c in range(N * N):
+        if math.hypot(-H + (c // N) * ROUTE_CELL, -H + (c % N) * ROUTE_CELL) > FLOOR_R - ROUTE_R:
+            block[c] = 1
+    dist = {}
+    pq = []
+    for c in range(N * N):
+        if not block[c] and math.hypot(-H + (c // N) * ROUTE_CELL, -H + (c % N) * ROUTE_CELL) < 4.0:
+            dist[c] = 0.0
+            pq.append((0.0, c))
+    nb = [(di, dj, math.hypot(di, dj) * ROUTE_CELL) for di in (-1, 0, 1) for dj in (-1, 0, 1) if di or dj]
+    while pq:
+        g, c = _hq.heappop(pq)
+        if g > dist[c]:
+            continue
+        ci, cj = divmod(c, N)
+        for di, dj, ln in nb:
+            ni, nj = ci + di, cj + dj
+            if 0 <= ni < N and 0 <= nj < N:
+                n = ni * N + nj
+                if not block[n] and g + ln < dist.get(n, 1e9):
+                    dist[n] = g + ln
+                    _hq.heappush(pq, (g + ln, n))
+
+    def at(x, y):
+        best = None
+        ci, cj = int(round((x + H) / ROUTE_CELL)), int(round((y + H) / ROUTE_CELL))
+        for k in range(8):
+            for di in range(-k, k + 1):
+                for dj in range(-k, k + 1):
+                    v = dist.get((ci + di) * N + cj + dj)
+                    if v is not None and (best is None or v < best):
+                        best = v
+            if best is not None:
+                return best + k * ROUTE_CELL
+        return None
+    at.dist, at.block, at.N, at.H = dist, block, N, H
+    return at
+
+
+def walkway_damage(base, new, slack):
+    """Floor cells walkable in both fields that `new` cuts off from the printer or makes more than
+    `slack` metres further to walk to. Returns (cut, detour) lists of cell centres."""
+    cut, detour = [], []
+    for c, d0 in base.dist.items():
+        if new.block[c]:
+            continue
+        d1 = new.dist.get(c)
+        x, y = -base.H + (c // base.N) * ROUTE_CELL, -base.H + (c % base.N) * ROUTE_CELL
+        if d1 is None:
+            cut.append((round(x, 1), round(y, 1)))
+        elif d1 - d0 > slack:
+            detour.append((round(x, 1), round(y, 1), round(d1 - d0, 2)))
+    return cut, detour
+
+
+# Office props must not overlap existing furniture or walls (items standing on a desk or table excepted).
+for o in C_MAZE.objects:
+    if o["tag"] != "LPOP" or o.location.z > FLOOR_Z + 0.05:
+        continue
+    pts = sample_points(o["proto"], o.location.x, o.location.y, math.degrees(o.rotation_euler.z))
+    hit = [q.name for q in C_MAZE.objects if q is not o and q.location.z <= FLOOR_Z + 0.05
+           and abs(q.location.x - o.location.x) < 4 and abs(q.location.y - o.location.y) < 4
+           and min(rect_distance(px, py, q) for px, py in pts) < (0.01 if q["tag"] == "LPOP" else 0.02)]
+    if hit:
+        problems.append((o.name, "overlaps", hit[0]))
+
+route_sources = {g.name: (g.location.x, g.location.y) for g in C_MARK.objects}
+for name, c0 in SECTION_ANGLES.items():
+    for key, rr in (("A", RING_A), ("B", RING_B), ("C", RING_C)):
+        for o in OPENINGS[name][key]:
+            t = math.radians(c0 + o)
+            route_sources["%s_%s%+d" % (name, key, o)] = ((rr + 0.7) * math.cos(t), (rr + 0.7) * math.sin(t))
+_without = route_field([o for o in C_MAZE.objects if o["tag"] != "LPOP"])
+_with = route_field(list(C_MAZE.objects))
+FILL_PRUNED = []
+for _pass in range(60):
+    _c0, _d0 = walkway_damage(_without, _with, ROUTE_SLACK)
+    _bad = _c0 + [d[:2] for d in _d0]
+    _ends = [(run, o) for run in MARK_RUNS if run for o in {id(run[0]): run[0], id(run[-1]): run[-1]}.values()]
+    if not _bad or not _ends:
+        break
+    _sample = _bad[::max(1, len(_bad) // 150)]
+    _ends.sort(key=lambda ro: min(math.hypot(ro[1].location.x - x, ro[1].location.y - y) for x, y in _sample))
+    _done = False
+    for run, o in _ends[:4]:
+        trial = route_field([q for q in C_MAZE.objects if q is not o])
+        _c1, _d1 = walkway_damage(_without, trial, ROUTE_SLACK)
+        if len(_c1) + len(_d1) < len(_bad):
+            run.remove(o)
+            FILL_PRUNED.append(o["marked"])
+            bpy.data.objects.remove(o)
+            _with, _done = trial, True
+            break
+    if not _done:
+        break
+route_growth = {}
+for k, (x, y) in route_sources.items():
+    a, b = _without(x, y), _with(x, y)
+    if a is None:
+        continue
+    if b is None:
+        problems.append((k, "route to the printer cut by office props"))
+    elif b - a > ROUTE_SLACK:
+        problems.append((k, "route to the printer longer by", round(b - a, 2)))
+    elif b - a > 0.01:
+        route_growth[k] = round(b - a, 2)
+
+# No walkway anywhere may be blocked by the office props (owner 2026-11-28): every floor spot an avatar
+# can stand on without the props must still be reachable with them, and no further than ROUTE_SLACK
+# more to walk to the printer.
+_cut, _detour = walkway_damage(_without, _with, ROUTE_SLACK)
+if _cut:
+    problems.append(("office props", "cut off floor area (cells)", len(_cut), str(_cut[:4])))
+if _detour:
+    problems.append(("office props", "lengthen walks (cells)", len(_detour), str(sorted(_detour, key=lambda t: -t[2])[:4])))
+# All furniture (owner 2026-11-28: no asset may block any walkway): compared with the walls alone, no
+# floor area of FURN_CUT_AREA or more may be sealed off and no spot may need a FURN_DETOUR longer walk.
+# Smaller pockets (between a desk and its partition) and short detours round desk rows are cubicle
+# layout, not walkways.
+FURN_CUT_AREA, FURN_DETOUR, FURN_DETOUR_AREA = 0.5, 2.0, 1.0
+from collections import deque as _dq
+
+
+def cell_clusters(cells):
+    pts = {(round(c[0] / ROUTE_CELL), round(c[1] / ROUTE_CELL)): c for c in cells}
+    seen, out = set(), []
+    for k in pts:
+        if k in seen:
+            continue
+        q = _dq([k]); seen.add(k); comp = []
+        while q:
+            u = q.popleft(); comp.append(pts[u])
+            for d in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+                v = (u[0] + d[0], u[1] + d[1])
+                if v in pts and v not in seen:
+                    seen.add(v); q.append(v)
+        cx = sum(c[0] for c in comp) / len(comp); cy = sum(c[1] for c in comp) / len(comp)
+        out.append((round(len(comp) * ROUTE_CELL ** 2, 1), round(math.hypot(cx, cy), 1),
+                    round(math.degrees(math.atan2(cy, cx)) % 360, 1)))
+    return out
+
+
+_walls_only = route_field([o for o in C_MAZE.objects if o["tag"] in ("Ring", "Cross", "Divider")
+                          or o["proto"] == "glass_wall"])
+_fc, _fd_ = walkway_damage(_walls_only, _with, FURN_DETOUR)
+for area, r_, a_ in cell_clusters(_fc):
+    if area >= FURN_CUT_AREA:
+        problems.append(("furniture", "seals off floor (m2, r, deg)", area, r_, a_))
+for area, r_, a_ in cell_clusters(_fd_):
+    if area >= FURN_DETOUR_AREA:      # smaller ones are dead-end niches by a wall end, not walkways
+        problems.append(("furniture", "forces a detour > %.1f m (m2, r, deg)" % FURN_DETOUR, area, r_, a_))
+furniture_walkway_diag = {"small_pockets": [c for c in cell_clusters(_fc) if c[0] < FURN_CUT_AREA],
+                          "small_detour_niches": [c for c in cell_clusters(_fd_) if c[0] < FURN_DETOUR_AREA]}
+
+# Desks, seats and screens must make sense together (owner 2026-11-28). Every model's front is -Y:
+# the user side of a desk, the display of a screen or laptop, the seat front of a chair.
+DESK_PROTOS = ("desk", "desk_corner", "lp_desk", "lp_desk2")
+ON_DESK = ("screen", "laptop", "lp_laptop")
+SEAT_PROTOS = tuple(k for k in P if k.startswith("chair_") and k != "chair_wood") + \
+    tuple(k for k in P if k.startswith("lp_office_chair"))
+
+
+def front_of(o):
+    return Vector((math.sin(o.rotation_euler.z), -math.cos(o.rotation_euler.z), 0.0))
+
+
+_desks = [o for o in C_MAZE.objects if o["proto"] in DESK_PROTOS]
+desk_audit = {"items": 0, "seats": 0}
+for o in C_MAZE.objects:
+    if o["proto"] in ON_DESK:
+        desk_audit["items"] += 1
+        under = [q for q in _desks if rect_distance(o.location.x, o.location.y, q) <= 0.0
+                 and abs(o.location.z - (q.location.z + P[q["proto"]]["size"].z)) < 0.05]
+        if not under:
+            if not any(rect_distance(o.location.x, o.location.y, q) <= 0.0 for q in C_MAZE.objects
+                       if q["proto"] in ("meeting_table", "lp_conf_table")):
+                problems.append((o.name, "not standing on a desk or table"))
+            continue
+        q = under[0]
+        fd = front_of(q)
+        if front_of(o).dot(fd) < 0.7:
+            problems.append((o.name, "faces away from the user side of", q.name))
+        if o["proto"] == "screen" and q["proto"] != "desk_corner" and (o.location - q.location).dot(fd) > 0.05:
+            problems.append((o.name, "screen on the user's half of", q.name))
+    elif o["proto"] in SEAT_PROTOS:
+        near_d = [q for q in _desks if (q.location - o.location).xy.length < 1.6]
+        if not near_d:
+            continue
+        desk_audit["seats"] += 1
+        q = min(near_d, key=lambda q: (q.location - o.location).xy.length)
+        fd = front_of(q)
+        if (o.location - q.location).dot(fd) < 0.2:
+            problems.append((o.name, "seat on the wrong side of", q.name))
+        if front_of(o).dot(fd) > -0.6:
+            problems.append((o.name, "seat not facing", q.name))
+
 # ------------------------------------------------------------------ cables
 # Cables from every activation panel to a cable collar around the boss printer. The printer is a
 # static scene entity (it does not ride the floor), so the cables end in a low collar ring on the
@@ -1271,6 +1786,14 @@ result = {
     "piece_tris": {k: P[k]["tris"] for k in ("ammo_dump", "activation_panel")},
     "maze_objects": len(maze_objs),
     "cables": cable_info,
+    "lpop_pieces": sum(1 for o in C_MAZE.objects if o["tag"] == "LPOP"),
+    "route_growth_m": route_growth,
+    "furniture_walkway_diag": furniture_walkway_diag,
+    "desk_audit": desk_audit,
+    "filing_marked": {k + 1: len(r_) for k, r_ in enumerate(MARK_RUNS)},
+    "filing_earlier": sum(len(r_) for r_ in FILL_RUNS) + 3,
+    "marked_skipped_overlap": MARK_SKIPPED,
+    "filing_trimmed_from_mark": FILL_PRUNED,
     "cable_tris": tris(E_CABLES),
     "tris": {o.name: tris(o) for o in (E_MAZE, E_MAZE_COL, E_WALL, E_WALL_COL, E_GLASS_COL)},
     "maze_materials": [m.name for m in E_MAZE.data.materials],
