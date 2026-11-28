@@ -15,6 +15,7 @@ import { reportDamage, setupHealth } from './systems/health'
 import { setupAttacks } from './systems/attacks'
 import { setupHudDriver } from './hud-driver'
 import { setupUi } from './ui'
+import { setupSceneLighting } from './systems/sceneLighting'
 
 export function main() {
     // With the Multiplayer Server enabled, main() also runs on the headless
@@ -29,6 +30,7 @@ export function main() {
     }
 
     // Phase 2: encounter (server-authoritative), throwing and HUD.
+    setupSceneLighting()
     setupHeartbeatWatcher()
     setupEncounterClient()
     setupThrowing()

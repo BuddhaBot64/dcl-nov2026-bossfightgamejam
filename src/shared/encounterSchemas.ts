@@ -15,14 +15,19 @@ export const EncounterState = engine.defineComponent('pjp:encounterState', {
   panelsRequired: Schemas.Int,
   panelsActivated: Schemas.Int,
   panelsMask: Schemas.Int, // bit i set = ARENA_PANELS[i] activated this activation
+  panelsLitMask: Schemas.Int, // bit i set = ARENA_PANELS[i] lit now (only lit panels count)
+  panelsLitAt: Schemas.Int64, // when the floor stopped and the panels lit; 0 while slowing down
+  nextShuffleAt: Schemas.Int64, // lit panels move to new random ones at this time
+  activationEndsAt: Schemas.Int64, // activation times out here (jam reverts); 0 until lit
+  activationFailedAt: Schemas.Int64, // last activation timeout, for the HUD message
   startingPlayers: Schemas.Int,
   resultAt: Schemas.Int64, // when victory/failure happened
-  // Rotating assemblies (see shared/arenaFloor.ts): angle at motionSince, then speed in rad/s.
+  // Floor motion (see shared/arenaFloor.ts): angle and speed at floorSince,
+  // then constant acceleration toward floorTarget. All Int64s are whole ms.
   floorAngle0: Schemas.Number,
-  floorSpeed: Schemas.Number, // anticlockwise positive
-  wallAngle0: Schemas.Number,
-  wallSpeed: Schemas.Number, // fire walls turn clockwise, so negative while moving
-  motionSince: Schemas.Int64 // server clock ms (always an integer: Int64)
+  floorSpeed0: Schemas.Number,
+  floorTarget: Schemas.Number,
+  floorSince: Schemas.Int64
 })
 
 export const ENCOUNTER_SYNC_ID = 300

@@ -7,7 +7,7 @@ import { encounterRoom } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
 import { currentEncounter } from './encounterClient'
 import { buildLounge, LOUNGE_FLOOR_Y, LOUNGE_MIN_Z } from './lobbyPrototype'
-import { currentWallAngle } from './rotationPrototype'
+import { currentFloorAngle } from './rotationPrototype'
 
 // Executive Lounge flow for the single-client slice (GDD §12-13):
 // - the participation terminal starts an encounter when the arena is ready
@@ -19,8 +19,8 @@ const ARENA_MAX_Y = 6
 const DEPLOY_RADIUS = 10
 
 function deploySpot(): Vector3 {
-  // Gap between the three wall paths (walls at 0/120/240 deg plus the wall assembly's turn).
-  const a = Math.PI / 3 + currentWallAngle()
+  // Gap between the three wall paths (walls at 0/120/240 deg relative to the floor).
+  const a = Math.PI / 3 - currentFloorAngle()
   return Vector3.create(ARENA_CENTER.x + Math.cos(a) * DEPLOY_RADIUS, 0.4, ARENA_CENTER.z + Math.sin(a) * DEPLOY_RADIUS)
 }
 
@@ -66,8 +66,11 @@ export function setupLounge(): void {
       if (phase === 'countdown' && iStarted && !inArena) {
         void movePlayerTo({ newRelativePosition: deploySpot(), cameraTarget: Vector3.create(ARENA_CENTER.x, 1, ARENA_CENTER.z) })
       }
-      if (phase === 'ready') {
-        iStarted = false
+      // lastPhase '' = first state seen since the scene (re)loaded: a reload
+      // always starts in the lounge, even mid-encounter (owner request
+      // 2026-11-28; rejoining as a spectator is Phase 4).
+      if (phase === 'ready' || lastPhase === '') {
+        if (phase === 'ready') iStarted = false
         returnPending = true
       } else {
         returnPending = false

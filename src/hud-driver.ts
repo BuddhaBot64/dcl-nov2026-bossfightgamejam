@@ -24,12 +24,23 @@ function mmss(ms: number): string {
   return `${m}:${s < 10 ? '0' : ''}${s}`
 }
 
+/** How long the "panel activated" flash and the stage-change messages stay up. */
+const PANEL_FLASH_MS = 1_500
+const MESSAGE_MS = 3_000
+
 export function setupHudDriver(): void {
+  let lastPanelsActivated = 0
+  let panelFlashUntil = 0
+  let lastPhase = ''
+  let stageStartedAt = 0
+  let justFailed = false
   engine.addSystem(() => {
     const e = currentEncounter()
     if (!e || e.phase === 'ready') {
       hud.hudHidden = true
       hud.bannerHidden = true
+      hud.panelSlots = []
+      lastPhase = e?.phase ?? ''
       hud.ammoHidden = true
       hud.healthHidden = true
       return
@@ -55,6 +66,19 @@ export function setupHudDriver(): void {
     hud.jamLabel = `JAM ${Math.floor(e.jam)}%`
     hud.stageLabel = e.phase === 'activation' ? 'ACTIVATION' : `STAGE ${e.stage}`
 
+    // Activation panels: slots under the banner, and a short flash when one is pressed.
+    if (e.panelsActivated > lastPanelsActivated && e.phase === 'activation') panelFlashUntil = now + PANEL_FLASH_MS
+    lastPanelsActivated = e.panelsActivated
+    if (e.phase === 'stage' && lastPhase !== 'stage') {
+      stageStartedAt = now
+      justFailed = now - Number(e.activationFailedAt) < MESSAGE_MS
+    }
+    lastPhase = e.phase
+    const panelFlashing = now < panelFlashUntil
+    hud.panelFlash = panelFlashing
+    const showSlots = e.phase === 'activation' && Number(e.panelsLitAt) > 0
+    hud.panelSlots = showSlots ? Array.from({ length: e.panelsRequired }, (_, i) => i < e.panelsActivated) : []
+
     const ended = e.phase === 'victory' || e.phase === 'failure'
     // Freeze the clock at the moment the encounter ended.
     const remaining =
@@ -71,7 +95,15 @@ export function setupHudDriver(): void {
       hud.bannerText = `GET READY  ${Math.max(1, Math.ceil((Number(e.countdownEndsAt) - now) / 1000))}`
     } else if (e.phase === 'activation') {
       hud.bannerHidden = false
-      hud.bannerText = `ACTIVATE PANELS  ${e.panelsActivated}/${e.panelsRequired}`
+      if (Number(e.panelsLitAt) === 0) hud.bannerText = 'PRINTER HALTED - FLOOR STOPPING'
+      else if (panelFlashing) hud.bannerText = `PANEL ACTIVATED!  ${e.panelsActivated}/${e.panelsRequired}`
+      else hud.bannerText = `STAND ON A GLOWING PANEL  ${Math.max(0, Math.ceil((Number(e.activationEndsAt) - now) / 1000))}s`
+    } else if (e.phase === 'stage' && now - Number(e.activationFailedAt) < MESSAGE_MS) {
+      hud.bannerHidden = false
+      hud.bannerText = 'ACTIVATION FAILED - JAM REVERTED'
+    } else if (e.phase === 'stage' && now - stageStartedAt < MESSAGE_MS && e.stage > 1 && !justFailed) {
+      hud.bannerHidden = false
+      hud.bannerText = `ALL PANELS ACTIVATED - STAGE ${e.stage}`
     } else if (e.phase === 'victory') {
       hud.bannerHidden = false
       hud.bannerText = 'PAPER JAM: SYSTEM FAILURE - YOU WIN!'

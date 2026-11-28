@@ -10,22 +10,18 @@ export const ENCOUNTER_CONFIG = {
   jamPerHit: 4,
   /** Jam meter thresholds that trigger Activation Phases (GDD §9.1: equal thirds). */
   stageThresholds: [100 / 3, (100 * 2) / 3],
-  /** Panels needed per Activation Phase by starting player count (GDD §10.1: 1/2/3). */
-  panelsRequired: (startingPlayers: number) => Math.max(1, Math.min(3, startingPlayers)),
+  /** Panels lit (and needed) per Activation Phase: one per starting player.
+   *  Owner decision 2026-11-28 (GDD §10.1 said 1/2/3); capped by the panels on the floor. */
+  panelsRequired: (startingPlayers: number) => Math.max(1, startingPlayers),
+  /** Lit panels move to new random ones this often. Owner decision 2026-11-28. */
+  panelShuffleMs: 7_000,
+  /** Activation fails this long after the panels light; jam reverts to the start of the stage just played. Owner decision 2026-11-28. */
+  activationTimeoutMs: 14_000,
   /** How long the victory/failure result stays up before the encounter resets. PROVISIONAL */
   resultShowMs: 8_000,
   /** Minimum gap between one player's accepted hits (server-side guard). */
   hitCooldownMs: 400
 } as const
-
-/** Rotating hazards per stage, rad/s (index = stage - 1). GDD §8.4/§9: Stage 1 still, Stage 2 slow,
- *  Stage 3 faster; both stop during activation phases and results. */
-export const ARENA_MOTION_CONFIG = {
-  /** Floor, anticlockwise. Stage 2 = owner-approved trial speed; Stage 3 PROVISIONAL. */
-  floorSpeed: [0, 0.12, 0.18] as number[],
-  /** Fire walls, clockwise (magnitude). Stage 3 PROVISIONAL. */
-  wallSpeed: [0, 0.12, 0.18] as number[]
-}
 
 export const AMMO_CONFIG = {
   /** GDD §6.2: carry at most five paper balls. */
@@ -88,4 +84,5 @@ export const PRINTER_ENTITY_NAME = 'Arena_Boss_Printer'
 export const PRINTER_HEAD_ENTITY_NAME = 'Arena_Boss_PrinterHead'
 
 export const ARENA_CENTER = { x: 24, z: 24 }
-export const PANEL_CLAIM_RADIUS = 3.5
+/** The panel is 1.8 m square: the server accepts a claim within its half-diagonal plus a little. The floor is stopped while panels are lit. */
+export const PANEL_CLAIM_RADIUS = 1.5

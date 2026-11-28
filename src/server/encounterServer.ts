@@ -1,15 +1,20 @@
 import { engine, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
-import { ARENA_MOTION_CONFIG, ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
+import { ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
 import { ARENA_PANELS } from '../config/arenaLayout'
-import { currentFloorAngle, currentWallAngle, distanceToFloorSpot, wrapAngle } from '../shared/arenaFloor'
+import { ARENA_CENTER_X, ARENA_CENTER_Z, distanceToFloorSpot, FloorMotion, floorSettlesAt, reanchorFloor, RING_ANGULAR_SPEED } from '../shared/arenaFloor'
 import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from '../shared/encounterSchemas'
 
 // Server-authoritative encounter state machine:
 //   ready -> countdown -> stage(1) -> activation -> stage(2) -> activation -> stage(3) -> victory
 //   any stage/activation -> failure when the Doomsday Countdown expires
 //   victory/failure -> ready after resultShowMs (full reset)
+// Activation: the floor slows to a stop, then one random panel per starting
+// player lights; the lit ones move every panelShuffleMs. When all are pressed
+// the next stage starts and the floor speeds back up. If activationTimeoutMs
+// passes first, the jam reverts to the start of the stage just played and that
+// stage runs again.
 // Every transition checks the current phase first, so duplicate or late
 // messages cannot start a stage twice.
 
@@ -26,8 +31,22 @@ function safe<T extends unknown[]>(name: string, fn: (...args: T) => void): (...
   }
 }
 
-function playersPresent(): string[] {
-  return [...engine.getEntitiesWith(PlayerIdentityData)].map(([, id]) => id.address)
+/** Arena floor extent for counting combatants: inside the perimeter wall, below the lounge. */
+const ARENA_RADIUS = 23.5
+const ARENA_MAX_Y = 6
+
+/**
+ * Players standing in the arena right now. Spectators in the lounge are not
+ * in the battle and don't count (owner rule 2026-11-28); neither does a stale
+ * peer the server still lists after its client went away.
+ */
+function playersInArena(): string[] {
+  const inside: string[] = []
+  for (const [entity, identity] of engine.getEntitiesWith(PlayerIdentityData)) {
+    const p = Transform.getOrNull(entity)?.position
+    if (p && p.y < ARENA_MAX_Y && Math.hypot(p.x - ARENA_CENTER_X, p.z - ARENA_CENTER_Z) < ARENA_RADIUS) inside.push(identity.address)
+  }
+  return inside
 }
 
 /** Distance from a player to a floor-mounted spot (pivot-local x/z). */
@@ -49,46 +68,64 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
   EncounterState.validateBeforeChange((change) => change.senderAddress === AUTH_SERVER_PEER_ID)
 
   const entity = engine.addEntity()
-  EncounterState.create(entity, initialState())
+  EncounterState.create(entity, { ...initialState(), ...floorFields(reanchorFloor(undefined, RING_ANGULAR_SPEED, Date.now())) })
   syncEntity(entity, [EncounterState.componentId], ENCOUNTER_SYNC_ID)
-
-  const panelActivatedBy = new Set<string>()
 
   function event(kind: string, detail: string): void {
     console.log(`[SERVER] encounter ${kind}: ${detail}`)
     encounterRoom.send('encounterEvent', { kind, detail })
   }
 
-  /** Keep both assemblies where they are now and give them the speeds for the current phase. */
-  function updateMotion(): void {
-    const now = Date.now()
-    const floorAngle = wrapAngle(currentFloorAngle(now))
-    const wallAngle = wrapAngle(currentWallAngle(now))
-    const s = EncounterState.getMutable(entity)
-    const moving = s.phase === 'stage'
-    s.floorAngle0 = floorAngle
-    s.wallAngle0 = wallAngle
-    s.floorSpeed = moving ? ARENA_MOTION_CONFIG.floorSpeed[s.stage - 1] ?? 0 : 0
-    s.wallSpeed = moving ? -(ARENA_MOTION_CONFIG.wallSpeed[s.stage - 1] ?? 0) : 0
-    s.motionSince = now
+  function floorMotion(): FloorMotion {
+    const s = EncounterState.get(entity)
+    return { angle0: s.floorAngle0, speed0: s.floorSpeed0, target: s.floorTarget, since: Number(s.floorSince) }
+  }
+
+  /** The floor heads for `target` from wherever it is now (no jump). */
+  function steerFloor(target: number): void {
+    const current = floorMotion()
+    if (current.target === target) return
+    Object.assign(EncounterState.getMutable(entity), floorFields(reanchorFloor(current, target, Date.now())))
   }
 
   function enter(phase: EncounterPhase, detail: string): void {
     EncounterState.getMutable(entity).phase = phase
-    updateMotion()
+    // The floor (and the fire walls, which follow it) slows to a stop for an
+    // activation phase and speeds back up to the designated speed afterwards.
+    steerFloor(phase === 'activation' ? 0 : RING_ANGULAR_SPEED)
     event(phase, detail)
+  }
+
+  function clearPanels(): void {
+    const s = EncounterState.getMutable(entity)
+    s.panelsActivated = 0
+    s.panelsMask = 0
+    s.panelsLitMask = 0
+    s.panelsLitAt = 0
+    s.nextShuffleAt = 0
+    s.activationEndsAt = 0
+  }
+
+  /** Light (required - activated) random panels that aren't done, preferring ones not lit right now. */
+  function shufflePanels(now: number): void {
+    const s = EncounterState.getMutable(entity)
+    const wanted = s.panelsRequired - s.panelsActivated
+    const notDone = ARENA_PANELS.map((_, i) => i).filter((i) => !(s.panelsMask & (1 << i)))
+    const fresh = shuffled(notDone.filter((i) => !(s.panelsLitMask & (1 << i))))
+    const current = shuffled(notDone.filter((i) => s.panelsLitMask & (1 << i)))
+    let mask = 0
+    for (const i of [...fresh, ...current].slice(0, wanted)) mask |= 1 << i
+    s.panelsLitMask = mask
+    s.nextShuffleAt = now + ENCOUNTER_CONFIG.panelShuffleMs
   }
 
   encounterRoom.onMessage('requestStart', safe('requestStart', (_data, context) => {
     if (!context) return
     const s = EncounterState.getMutable(entity)
     if (s.phase !== 'ready') return
-    const players = Math.max(1, playersPresent().length)
-    s.startingPlayers = players
-    // Capped by the panels that exist on the floor.
-    s.panelsRequired = Math.min(ENCOUNTER_CONFIG.panelsRequired(players), PANELS_AVAILABLE)
+    // Participants are counted when Stage 1 starts (after the deploy teleport).
     s.countdownEndsAt = Date.now() + ENCOUNTER_CONFIG.startCountdownMs
-    enter('countdown', `requested by ${short(context.from)}; ${players} player(s), ${s.panelsRequired} panel(s) per activation`)
+    enter('countdown', `requested by ${short(context.from)}`)
   }))
 
   encounterRoom.onMessage('reportHit', safe('reportHit', (data, context) => {
@@ -107,28 +144,29 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     }
     const threshold = ENCOUNTER_CONFIG.stageThresholds[s.stage - 1]
     if (threshold !== undefined && s.jam >= threshold) {
-      s.panelsActivated = 0
-      s.panelsMask = 0
-      panelActivatedBy.clear()
-      enter('activation', `stage ${s.stage} cleared at jam ${s.jam.toFixed(1)}%; activate ${s.panelsRequired} panel(s)`)
+      clearPanels()
+      enter('activation', `stage ${s.stage} cleared at jam ${s.jam.toFixed(1)}%; floor stopping, then ${s.panelsRequired} panel(s) light`)
     }
   }))
 
   encounterRoom.onMessage('activatePanel', safe('activatePanel', (data, context) => {
     if (!context) return
     const s = EncounterState.getMutable(entity)
-    if (s.phase !== 'activation') return
-    // Any of the floor panels counts; each one only once per activation.
+    if (s.phase !== 'activation' || Number(s.panelsLitAt) === 0) return
+    // Only a lit panel counts, and each one only once per activation.
+    const bit = 1 << data.panelId
     const spot = ARENA_PANELS[data.panelId]
-    if (!spot || panelActivatedBy.has(`${data.panelId}`)) return
+    if (!spot || !(s.panelsLitMask & bit) || s.panelsMask & bit) return
     const distance = distanceTo(context.from, spot)
     if (distance !== null && distance > PANEL_CLAIM_RADIUS) return // client retries while standing on it
-    panelActivatedBy.add(`${data.panelId}`)
     s.panelsActivated += 1
-    s.panelsMask |= 1 << data.panelId
+    s.panelsMask |= bit
+    s.panelsLitMask &= ~bit
     event('panel', `panel ${data.panelId} activated by ${short(context.from)} (${s.panelsActivated}/${s.panelsRequired})`)
     if (s.panelsActivated >= s.panelsRequired) {
       s.stage += 1
+      s.panelsLitMask = 0
+      s.activationEndsAt = 0
       enter('stage', `stage ${s.stage} begins`)
     }
   }))
@@ -141,19 +179,61 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
       m.stage = 1
       m.countdownEndsAt = 0
       m.doomsdayEndsAt = now + ENCOUNTER_CONFIG.doomsdayMs
-      enter('stage', 'stage 1 begins; Doomsday Countdown running')
+      // Only players in the arena are in the battle: one lit panel per
+      // participant (at least one), capped by the panels on the floor.
+      const participants = playersInArena()
+      m.startingPlayers = Math.max(1, participants.length)
+      m.panelsRequired = Math.min(ENCOUNTER_CONFIG.panelsRequired(m.startingPlayers), PANELS_AVAILABLE)
+      enter('stage', `stage 1 begins; Doomsday Countdown running; ${participants.length} in the arena (${participants.map(short).join(', ')}), ${m.panelsRequired} panel(s) per activation`)
     } else if ((s.phase === 'stage' || s.phase === 'activation') && now >= Number(s.doomsdayEndsAt)) {
       // The countdown never pauses, including during activation (GDD §12.1).
+      clearPanels()
       EncounterState.getMutable(entity).resultAt = now
       enter('failure', `countdown expired at jam ${s.jam.toFixed(1)}%`)
+    } else if (s.phase === 'activation' && Number(s.panelsLitAt) === 0) {
+      // Panels light once the floor has come to a stop.
+      if (now >= floorSettlesAt(floorMotion())) {
+        const m = EncounterState.getMutable(entity)
+        m.panelsLitAt = now
+        m.activationEndsAt = now + ENCOUNTER_CONFIG.activationTimeoutMs
+        shufflePanels(now)
+        event('panelsLit', `mask ${m.panelsLitMask.toString(2)}; ${ENCOUNTER_CONFIG.activationTimeoutMs / 1000}s to activate`)
+      }
+    } else if (s.phase === 'activation' && now >= Number(s.activationEndsAt)) {
+      // Timed out: the jam goes back to where the stage just played started.
+      const m = EncounterState.getMutable(entity)
+      const from = m.jam
+      m.jam = m.stage >= 2 ? ENCOUNTER_CONFIG.stageThresholds[m.stage - 2] : 0
+      m.activationFailedAt = now
+      clearPanels()
+      enter('stage', `activation timed out; jam ${from.toFixed(1)}% -> ${m.jam.toFixed(1)}%, stage ${m.stage} again`)
+    } else if (s.phase === 'activation' && now >= Number(s.nextShuffleAt)) {
+      shufflePanels(now)
+      event('panelsMoved', `mask ${EncounterState.get(entity).panelsLitMask.toString(2)}`)
     } else if ((s.phase === 'victory' || s.phase === 'failure') && now - Number(s.resultAt) >= ENCOUNTER_CONFIG.resultShowMs) {
-      EncounterState.createOrReplace(entity, initialState())
-      panelActivatedBy.clear()
+      // Full reset; the floor carries on from where it is.
+      EncounterState.createOrReplace(entity, { ...initialState(), ...floorFields(floorMotion()) })
       event('ready', 'encounter reset')
     }
   }))
 
   console.log('[SERVER] encounter ready.')
+}
+
+function shuffled<T>(items: T[]): T[] {
+  const a = [...items]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const swap = a[i]
+    a[i] = a[j]
+    a[j] = swap
+  }
+  return a
+}
+
+/** Int64 fields must be whole numbers (a fraction crashes the Multiplayer Server). */
+function floorFields(m: FloorMotion) {
+  return { floorAngle0: m.angle0, floorSpeed0: m.speed0, floorTarget: m.target, floorSince: Math.round(m.since) }
 }
 
 function initialState() {
@@ -166,12 +246,12 @@ function initialState() {
     panelsRequired: 1,
     panelsActivated: 0,
     panelsMask: 0,
+    panelsLitMask: 0,
+    panelsLitAt: 0,
+    nextShuffleAt: 0,
+    activationEndsAt: 0,
+    activationFailedAt: 0,
     startingPlayers: 0,
-    resultAt: 0,
-    floorAngle0: 0,
-    floorSpeed: 0,
-    wallAngle0: 0,
-    wallSpeed: 0,
-    motionSince: 0
+    resultAt: 0
   }
 }

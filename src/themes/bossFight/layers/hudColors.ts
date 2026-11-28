@@ -9,4 +9,7 @@ export const HUD = {
 	jam3       : Color4.create(1, 0.4, 0.2, 1),      // overheat orange
 	stage      : Color4.create(1, 0.85, 0.4, 1),
 	doomsday   : Color4.create(1, 0.5, 0.4, 1),
+	panelDone  : Color4.create(0.22, 1, 0.08, 1),  // neon green, matches the lit floor panels
+	panelFlash : Color4.create(0.75, 1, 0.65, 1),  // brief highlight on the panel just pressed
+	panelText  : Color4.create(0.02, 0.1, 0.02, 1),
 }

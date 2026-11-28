@@ -18,11 +18,21 @@ function setGlow(e: Entity, color: Color4, intensity: number): void {
   Material.setPbrMaterial(e, { albedoColor: color, emissiveColor: color, emissiveIntensity: intensity })
 }
 
-const PANEL_IDLE = Color4.create(0.2, 0.45, 0.28, 0.35)
-const PANEL_NEEDED = Color4.create(1, 0.85, 0.1, 0.9)
-const PANEL_DONE = Color4.create(0.3, 1, 0.5, 0.9)
-/** Needed panels blink in turn so players can find them (GDD §10.2). */
-const PANEL_BLINK_MS = 450
+// Under the bright neutral scene lighting (sceneLighting.ts) an over-bright
+// green is tone-mapped toward white, so the lit colour is kept moderate and
+// saturated, and idle panels are an opaque dark slate that hides the model's
+// mint glass. Checked in Explorer 2026-11-28.
+/** Idle: dark, so a lit panel stands out. */
+const PANEL_IDLE = Color4.create(0.07, 0.09, 0.1, 1)
+/** Lit panels pulse neon green so players can find them (owner request, replaces blinking). */
+// The base colour pulses too: in sunlight the albedo dominates, so a glow-only pulse barely shows.
+const PANEL_NEON_DIM = Color4.create(0.01, 0.18, 0.02, 1)
+const PANEL_NEON = Color4.create(0.1, 0.9, 0.12, 1)
+const PANEL_PULSE_MS = 900
+const PANEL_PULSE_MIN = 0.15
+const PANEL_PULSE_MAX = 0.9
+/** Activated: steady softer green, not pulsing. */
+const PANEL_DONE = Color4.create(0.15, 0.45, 0.2, 1)
 
 export function setupEncounterClient(): void {
   // Paper bundles: shown while available; standing on one keeps asking the
@@ -52,8 +62,9 @@ export function setupEncounterClient(): void {
       if ((t.scale.x > 0) !== show) t.scale = show ? Vector3.One() : Vector3.Zero()
     })
     const combat = e?.phase === 'stage' || e?.phase === 'activation'
-    const awaitingPanel = e?.phase === 'activation' && e.panelsActivated < e.panelsRequired
-    const mask = e?.phase === 'activation' ? e.panelsMask : 0
+    // Only lit panels count; they light once the floor has stopped.
+    const lit = e?.phase === 'activation' ? e.panelsLitMask : 0
+    const done = e?.phase === 'activation' ? e.panelsMask : 0
     if (synced && now - lastRequest > 600) {
       for (const i of arenaPieces.onDumps) {
         if (combat && bundles.get(i)) {
@@ -61,27 +72,29 @@ export function setupEncounterClient(): void {
           lastRequest = now
         }
       }
-      if (awaitingPanel) {
-        for (const i of arenaPieces.onPanels) {
-          if (mask & (1 << i)) continue
-          encounterRoom.send('activatePanel', { panelId: i })
-          lastRequest = now
-        }
+      for (const i of arenaPieces.onPanels) {
+        if (!(lit & (1 << i))) continue
+        encounterRoom.send('activatePanel', { panelId: i })
+        lastRequest = now
       }
     }
 
-    // Panels: dim when idle; while needed, the inactive ones blink in turn and
-    // activated ones stay lit (GDD §10.2).
-    const waiting = arenaPieces.panelGlows.map((_, i) => i).filter((i) => !(mask & (1 << i)))
-    const focus = waiting.length ? waiting[Math.floor(now / PANEL_BLINK_MS) % waiting.length] : -1
+    // Panels: dim when idle; lit ones pulse neon green; activated ones hold a
+    // steady glow for the rest of the activation.
+    const pulse = 0.5 + 0.5 * Math.sin((now / PANEL_PULSE_MS) * Math.PI * 2)
     arenaPieces.panelGlows.forEach((g, i) => {
-      const look = mask & (1 << i) ? 'done' : awaitingPanel ? (i === focus ? 'focus' : 'needed') : 'idle'
+      const bit = 1 << i
+      const look = done & bit ? 'done' : lit & bit ? 'lit' : 'idle'
+      if (look === 'lit') {
+        // Rewritten every frame while pulsing (at most six panels).
+        panelLooks[i] = look
+        setGlow(g, Color4.lerp(PANEL_NEON_DIM, PANEL_NEON, pulse), PANEL_PULSE_MIN + (PANEL_PULSE_MAX - PANEL_PULSE_MIN) * pulse)
+        return
+      }
       if (panelLooks[i] === look) return
       panelLooks[i] = look
-      if (look === 'done') setGlow(g, PANEL_DONE, 1.4)
-      else if (look === 'focus') setGlow(g, PANEL_NEEDED, 2.2)
-      else if (look === 'needed') setGlow(g, PANEL_NEEDED, 0.5)
-      else setGlow(g, PANEL_IDLE, 0.2)
+      if (look === 'done') setGlow(g, PANEL_DONE, 0.4)
+      else setGlow(g, PANEL_IDLE, 0)
     })
 
     // The printer's head swivels to face the camera (model notes).

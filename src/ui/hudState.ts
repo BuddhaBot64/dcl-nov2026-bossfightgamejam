@@ -12,6 +12,10 @@ export interface HudState {
   timerUrgent: boolean
   bannerHidden: boolean
   bannerText: string
+  /** Activation panel slots under the banner: one per required panel, true = activated. Empty = hidden. */
+  panelSlots: boolean[]
+  /** Set briefly after a panel is pressed, so the newest slot can be highlighted. */
+  panelFlash: boolean
   healthHidden: boolean
   healthFill: number
   healthLabel: string
@@ -32,6 +36,8 @@ export const hudState: HudState = {
   timerUrgent: false,
   bannerHidden: true,
   bannerText: '',
+  panelSlots: [],
+  panelFlash: false,
   healthHidden: true,
   healthFill: 100,
   healthLabel: '100 / 100',

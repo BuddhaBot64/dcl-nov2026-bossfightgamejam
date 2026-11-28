@@ -9,15 +9,14 @@ import {
   Physics,
   PlayerIdentityData,
   TriggerArea,
-  VisibilityComponent,
   Transform
 } from '@dcl/sdk/ecs'
 import { inputSystem, triggerAreaEventsSystem } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { setupArenaEnvironment } from './arenaEnvironment'
-import { currentFloorAngle, currentFloorSpeed, currentWallAngle, fireWallsActive } from '../shared/arenaFloor'
+import { currentFloorAngle, currentFloorSpeed } from '../shared/arenaFloor'
 
-export { currentFloorAngle, currentWallAngle }
+export { currentFloorAngle }
 
 const CENTER_X = 24
 const CENTER_Z = 24
@@ -131,7 +130,7 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
     TriggerArea.setBox(trigger, ColliderLayer.CL_MAIN_PLAYER)
     // Damage itself is decided by the server (health module, 50 HP per GDD).
     triggerAreaEventsSystem.onTriggerEnter(trigger, (result) => {
-      if (result.trigger?.entity === engine.PlayerEntity && fireWallsActive()) onFireWallContact?.()
+      if (result.trigger?.entity === engine.PlayerEntity) onFireWallContact?.()
     })
 
     fireWalls.push({ entity: wall, trigger, baseAngle: angle })
@@ -149,48 +148,32 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
   let heldFloorAngle = 0
   let debugElapsed = 0
 
-  // Last written values, so a stopped assembly costs no Transform writes.
-  let lastFloorAngle = NaN
-  let lastWallAngle = NaN
-  let lastWallsActive: boolean | undefined
-
   engine.addSystem((dt: number) => {
     const floorAngle = currentFloorAngle()
-    const floorSpeed = currentFloorSpeed()
-    if (floorAngle !== lastFloorAngle) {
-      lastFloorAngle = floorAngle
-      Transform.getMutable(floorPivot).rotation = yawFromAngle(floorAngle)
-    }
+    Transform.getMutable(floorPivot).rotation = yawFromAngle(floorAngle)
 
-    // Fire walls exist only from Stage 2 (GDD §9.2/§9.4). While inactive they
-    // are hidden and their triggers parked under the floor.
-    const wallsActive = fireWallsActive()
-    const wallAngle = currentWallAngle()
-    if (wallsActive !== lastWallsActive || wallAngle !== lastWallAngle) {
-      lastWallsActive = wallsActive
-      lastWallAngle = wallAngle
-      for (const wall of fireWalls) {
-        const angle = wall.baseAngle + wallAngle
-        const position = Vector3.create(
-          CENTER_X + Math.cos(angle) * FIRE_WALL_RADIUS,
-          1.55,
-          CENTER_Z + Math.sin(angle) * FIRE_WALL_RADIUS
-        )
-        const rotation = yawFromAngle(angle)
-        VisibilityComponent.createOrReplace(wall.entity, { visible: wallsActive })
-        const wallTransform = Transform.getMutable(wall.entity)
-        wallTransform.position = position
-        wallTransform.rotation = rotation
-        const triggerTransform = Transform.getMutable(wall.trigger)
-        triggerTransform.position = wallsActive ? position : Vector3.create(position.x, -20, position.z)
-        triggerTransform.rotation = rotation
-      }
+    for (const wall of fireWalls) {
+      const angle = wall.baseAngle - floorAngle
+      const position = Vector3.create(
+        CENTER_X + Math.cos(angle) * FIRE_WALL_RADIUS,
+        1.55,
+        CENTER_Z + Math.sin(angle) * FIRE_WALL_RADIUS
+      )
+      const rotation = yawFromAngle(angle)
+      const wallTransform = Transform.getMutable(wall.entity)
+      wallTransform.position = position
+      wallTransform.rotation = rotation
+      const triggerTransform = Transform.getMutable(wall.trigger)
+      triggerTransform.position = position
+      triggerTransform.rotation = rotation
     }
 
     const player = Transform.getOrNull(engine.PlayerEntity)?.position
     if (!player || dt <= 0) return
-    if (floorSpeed === 0) {
-      // Floor is still: nothing to carry.
+    // Floor speed changes while it slows for an activation and speeds back up.
+    const floorSpeed = currentFloorSpeed()
+    if (Math.abs(floorSpeed) < 1e-4) {
+      // Floor is stopped: nothing to carry.
       Physics.removeForceFromPlayer(carryForceSource)
       heldRadius = undefined
       previousPosition = undefined

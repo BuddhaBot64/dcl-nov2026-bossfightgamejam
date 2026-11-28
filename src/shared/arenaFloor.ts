@@ -1,18 +1,27 @@
 import { engine, Entity } from '@dcl/sdk/ecs'
 import { EncounterState } from './encounterSchemas'
+import { serverNow } from './serverHeartbeat'
 
-// Rotating floor and fire-wall timing, shared by clients and the server. The
-// server writes each assembly's angle and speed into EncounterState whenever
-// the phase changes (Stage 1 still, Stage 2 slow, Stage 3 faster, stopped during
-// activation and results); everyone extrapolates from that, so every peer
-// agrees on where floor-mounted pieces and the walls are.
+// Rotating floor timing, shared by clients and the server. The server anchors
+// the floor's motion in EncounterState (angle + speed at a moment, a target
+// speed, and a constant acceleration toward it) whenever the target changes;
+// every peer extrapolates from that on the server clock, so everyone agrees on
+// where floor-mounted pieces are, including while the floor slows down or
+// speeds up around an activation phase.
 
 export const ARENA_CENTER_X = 24
 export const ARENA_CENTER_Z = 24
+/** TEST ONLY: hold the floor (and fire walls) still so panels stay put for photos. Must be false in normal play. */
+const DEBUG_FLOOR_HALTED = false
+export const RING_ANGULAR_SPEED = DEBUG_FLOOR_HALTED ? 0 : 0.12 // rad/s, owner-approved Stage 2 trial speed (the "designated" speed)
+/** How quickly the floor slows to a stop / gets back up to speed, rad/s². PROVISIONAL (0.12 rad/s in 3 s). */
+export const FLOOR_ACCELERATION = 0.04
 const TWO_PI = Math.PI * 2
 
+export type FloorMotion = { angle0: number; speed0: number; target: number; since: number }
+
 let stateEntity: Entity | undefined
-function state() {
+function motion(): FloorMotion | undefined {
   if (stateEntity === undefined || !EncounterState.has(stateEntity)) {
     stateEntity = undefined
     for (const [entity] of engine.getEntitiesWith(EncounterState)) {
@@ -20,40 +29,47 @@ function state() {
       break
     }
   }
-  return stateEntity === undefined ? undefined : EncounterState.get(stateEntity)
+  if (stateEntity === undefined) return undefined
+  const s = EncounterState.get(stateEntity)
+  return { angle0: s.floorAngle0, speed0: s.floorSpeed0, target: s.floorTarget, since: Number(s.floorSince) }
 }
 
-function extrapolate(angle0: number, speed: number, since: number, now: number): number {
-  if (speed === 0) return angle0
-  return angle0 + (speed * (now - since)) / 1000
+/** Seconds the floor needs to go from its anchored speed to its target. */
+function rampSeconds(m: FloorMotion): number {
+  return Math.abs(m.target - m.speed0) / FLOOR_ACCELERATION
+}
+
+/** Floor angle (radians, anticlockwise positive) and speed at server time `now`. */
+export function floorStateAt(m: FloorMotion, now: number): { angle: number; speed: number } {
+  const t = Math.max(0, (now - m.since) / 1000)
+  const ramp = rampSeconds(m)
+  const accel = m.target >= m.speed0 ? FLOOR_ACCELERATION : -FLOOR_ACCELERATION
+  if (t < ramp) return { angle: m.angle0 + m.speed0 * t + 0.5 * accel * t * t, speed: m.speed0 + accel * t }
+  const rampAngle = m.speed0 * ramp + 0.5 * accel * ramp * ramp
+  return { angle: m.angle0 + rampAngle + m.target * (t - ramp), speed: m.target }
+}
+
+/** Server time at which the floor reaches its target speed. */
+export function floorSettlesAt(m: FloorMotion): number {
+  return m.since + Math.ceil(rampSeconds(m) * 1000)
+}
+
+/** The motion to store when the floor should now head for `target`, starting from where it is. */
+export function reanchorFloor(current: FloorMotion | undefined, target: number, now: number): FloorMotion {
+  const { angle, speed } = current ? floorStateAt(current, now) : { angle: 0, speed: RING_ANGULAR_SPEED }
+  return { angle0: ((angle % TWO_PI) + TWO_PI) % TWO_PI, speed0: speed, target, since: now }
 }
 
 /** Floor angle in radians; positive = anticlockwise seen from above. */
-export function currentFloorAngle(now = Date.now()): number {
-  const s = state()
-  return s ? extrapolate(s.floorAngle0, s.floorSpeed, Number(s.motionSince), now) : 0
+export function currentFloorAngle(now = serverNow()): number {
+  const m = motion()
+  return m ? floorStateAt(m, now).angle : 0
 }
 
 /** Floor angular speed now, rad/s (anticlockwise positive). */
 export function currentFloorSpeed(): number {
-  return state()?.floorSpeed ?? 0
-}
-
-/** Fire-wall assembly angle in radians, same sign convention (the walls turn clockwise, so it decreases). */
-export function currentWallAngle(now = Date.now()): number {
-  const s = state()
-  return s ? extrapolate(s.wallAngle0, s.wallSpeed, Number(s.motionSince), now) : 0
-}
-
-/** Fire walls exist from Stage 2 and stay (stopped) through the following activation (GDD §8, §9). */
-export function fireWallsActive(): boolean {
-  const s = state()
-  return !!s && s.stage >= 2 && (s.phase === 'stage' || s.phase === 'activation')
-}
-
-/** Wraps an angle into [0, 2π) so stored angles never grow large. */
-export function wrapAngle(a: number): number {
-  return ((a % TWO_PI) + TWO_PI) % TWO_PI
+  const m = motion()
+  return m ? floorStateAt(m, serverNow()).speed : 0
 }
 
 /** World x/z of a point given in floor-pivot-local coordinates. */
@@ -64,17 +80,17 @@ export function floorToWorld(local: { x: number; z: number }, angle = currentFlo
 }
 
 /** How far the server's copy of a player position may trail the real one. */
-const POSITION_LAG_SECONDS = 1
+const POSITION_LAG_MS = 1000
 
 /**
  * Distance from a world position to a floor-mounted spot. The server's copy of
  * a player position lags, and the floor keeps turning meanwhile, so the spot is
- * also checked where it was POSITION_LAG_SECONDS ago and the nearer one counts.
+ * also checked where it was POSITION_LAG_MS ago and the nearer one counts.
  */
 export function distanceToFloorSpot(pos: { x: number; z: number }, spot: { x: number; z: number }): number {
-  const now = Date.now()
+  const now = serverNow()
   let best = Infinity
-  for (const angle of [currentFloorAngle(now), currentFloorAngle(now - POSITION_LAG_SECONDS * 1000)]) {
+  for (const angle of [currentFloorAngle(now), currentFloorAngle(now - POSITION_LAG_MS)]) {
     const w = floorToWorld(spot, angle)
     best = Math.min(best, Math.hypot(pos.x - w.x, pos.z - w.z))
   }
