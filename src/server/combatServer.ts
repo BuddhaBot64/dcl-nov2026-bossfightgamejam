@@ -1,7 +1,9 @@
 import { Entity, engine, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
-import { AMMO_CONFIG, BUNDLE_CLAIM_RADIUS, BUNDLE_POSITIONS } from '../config/encounterConfig'
+import { AMMO_CONFIG, BUNDLE_CLAIM_RADIUS } from '../config/encounterConfig'
+import { ARENA_AMMO_DUMPS } from '../config/arenaLayout'
+import { distanceToFloorSpot } from '../shared/arenaFloor'
 import { isKnockedOut } from './healthServer'
 import { BUNDLE_SYNC_BASE, encounterRoom, EncounterState, PaperBundle, PlayerAmmo } from '../shared/encounterSchemas'
 
@@ -56,7 +58,7 @@ export function setupCombatServer(): { consumeThrowForHit: (address: string, thr
     return entity
   }
 
-  const bundles: Entity[] = BUNDLE_POSITIONS.map((_, i) => {
+  const bundles: Entity[] = ARENA_AMMO_DUMPS.map((_, i) => {
     const entity = engine.addEntity()
     PaperBundle.create(entity, { bundleId: i, available: true })
     syncEntity(entity, [PaperBundle.componentId], BUNDLE_SYNC_BASE + i)
@@ -106,8 +108,7 @@ export function setupCombatServer(): { consumeThrowForHit: (address: string, thr
     const ammo = PlayerAmmo.getMutable(ammoEntity(context.from))
     if (ammo.ammo >= AMMO_CONFIG.maxAmmo) return // full: leave it for someone else
     const pos = serverPosition(context.from)
-    const target = BUNDLE_POSITIONS[data.bundleId]
-    if (pos && Math.hypot(pos.x - target.x, pos.z - target.z) > BUNDLE_CLAIM_RADIUS) return // client retries
+    if (pos && distanceToFloorSpot(pos, ARENA_AMMO_DUMPS[data.bundleId]) > BUNDLE_CLAIM_RADIUS) return // client retries
     PaperBundle.getMutable(bundle).available = false
     bundleRespawnAt.set(data.bundleId, Date.now() + AMMO_CONFIG.bundleRespawnMs)
     ammo.ammo = Math.min(AMMO_CONFIG.maxAmmo, ammo.ammo + AMMO_CONFIG.ammoPerBundle)

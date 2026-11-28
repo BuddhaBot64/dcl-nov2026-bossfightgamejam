@@ -1,0 +1,42 @@
+// Encounter HUD state (GDD §14). Written every frame by src/hud-driver.ts and
+// read by the UI Component Kit layers in src/themes/bossFight/layers.
+// Fills are percentages (0-100).
+export interface HudState {
+  hudHidden: boolean
+  jamFill1: number
+  jamFill2: number
+  jamFill3: number
+  jamLabel: string
+  stageLabel: string
+  timerLabel: string
+  timerUrgent: boolean
+  bannerHidden: boolean
+  bannerText: string
+  healthHidden: boolean
+  healthFill: number
+  healthLabel: string
+  knockedOut: boolean
+  ammoHidden: boolean
+  ammoLabel: string
+  ammoEmpty: boolean
+}
+
+export const hudState: HudState = {
+  hudHidden: true,
+  jamFill1: 0,
+  jamFill2: 0,
+  jamFill3: 0,
+  jamLabel: 'JAM 0%',
+  stageLabel: 'STAGE 1',
+  timerLabel: '5:00',
+  timerUrgent: false,
+  bannerHidden: true,
+  bannerText: '',
+  healthHidden: true,
+  healthFill: 100,
+  healthLabel: '100 / 100',
+  knockedOut: false,
+  ammoHidden: true,
+  ammoLabel: '5 / 5',
+  ammoEmpty: false
+}

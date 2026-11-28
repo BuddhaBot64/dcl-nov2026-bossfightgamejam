@@ -7,7 +7,7 @@ import { encounterRoom } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
 import { currentEncounter } from './encounterClient'
 import { buildLounge, LOUNGE_FLOOR_Y, LOUNGE_MIN_Z } from './lobbyPrototype'
-import { currentFloorAngle } from './rotationPrototype'
+import { currentWallAngle } from './rotationPrototype'
 
 // Executive Lounge flow for the single-client slice (GDD §12-13):
 // - the participation terminal starts an encounter when the arena is ready
@@ -19,8 +19,8 @@ const ARENA_MAX_Y = 6
 const DEPLOY_RADIUS = 10
 
 function deploySpot(): Vector3 {
-  // Gap between the three wall paths (walls at 0/120/240 deg relative to the floor).
-  const a = Math.PI / 3 - currentFloorAngle()
+  // Gap between the three wall paths (walls at 0/120/240 deg plus the wall assembly's turn).
+  const a = Math.PI / 3 + currentWallAngle()
   return Vector3.create(ARENA_CENTER.x + Math.cos(a) * DEPLOY_RADIUS, 0.4, ARENA_CENTER.z + Math.sin(a) * DEPLOY_RADIUS)
 }
 
@@ -49,24 +49,38 @@ export function setupLounge(): void {
 
   let lastPhase = ''
   let lastText = ''
+  // Set whenever the encounter (re)enters 'ready' — after a result, on first
+  // sync after a scene reload, or after a server restart mid-fight. Resolved
+  // once the player's position is known, so nobody is left stranded on the
+  // arena floor with no way back up to the terminal.
+  let returnPending = false
   engine.addSystem(() => {
     const e = currentEncounter()
     if (!e) return
     const phase = e.phase
+    const player = Transform.getOrNull(engine.PlayerEntity)?.position
+    const inArena = !!player && player.y < ARENA_MAX_Y
 
     if (phase !== lastPhase) {
-      const player = Transform.getOrNull(engine.PlayerEntity)?.position
-      const inArena = !!player && player.y < ARENA_MAX_Y
       // Deploy: the player who pressed the terminal goes into the arena.
       if (phase === 'countdown' && iStarted && !inArena) {
         void movePlayerTo({ newRelativePosition: deploySpot(), cameraTarget: Vector3.create(ARENA_CENTER.x, 1, ARENA_CENTER.z) })
       }
-      // Return: once the result has been shown, everyone in the arena goes back.
-      if (phase === 'ready' && (lastPhase === 'victory' || lastPhase === 'failure') && inArena) {
+      if (phase === 'ready') {
+        iStarted = false
+        returnPending = true
+      } else {
+        returnPending = false
+      }
+      lastPhase = phase
+    }
+
+    // Return: anyone in the arena while it's idle goes back to the lounge.
+    if (returnPending && player) {
+      returnPending = false
+      if (inArena) {
         void movePlayerTo({ newRelativePosition: loungeSpot(), cameraTarget: Vector3.create(ARENA_CENTER.x, 0, ARENA_CENTER.z) })
       }
-      if (phase === 'ready') iStarted = false
-      lastPhase = phase
     }
 
     const text =

@@ -5,7 +5,7 @@ import { movePlayerTo } from '~system/RestrictedActions'
 import { ARENA_CENTER, HEALTH_CONFIG } from '../config/encounterConfig'
 import { encounterRoom, PlayerHealth } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
-import { currentFloorAngle } from './rotationPrototype'
+import { currentWallAngle } from './rotationPrototype'
 import { currentEncounter } from './encounterClient'
 
 // Client side of player health. The server owns the numbers; this file
@@ -56,15 +56,15 @@ export function reportDamage(source: string): void {
   encounterRoom.send('reportDamage', { source })
 }
 
-/** Gap between the fire-wall paths nearest the player (walls at 0/120/240 deg). */
+/** Gap between the fire-wall paths nearest the player (walls at 0/120/240 deg plus the wall assembly's turn). */
 function respawnSpot(): Vector3 {
-  const floorAngle = currentFloorAngle()
+  const wallAngle = currentWallAngle()
   const p = Transform.getOrNull(engine.PlayerEntity)?.position
   const playerAngle = p ? Math.atan2(p.z - ARENA_CENTER.z, p.x - ARENA_CENTER.x) : 0
   let best = 0
   let bestDiff = Infinity
   for (let k = 0; k < 3; k++) {
-    const a = Math.PI / 3 + (k * 2 * Math.PI) / 3 - floorAngle
+    const a = Math.PI / 3 + (k * 2 * Math.PI) / 3 + wallAngle
     const diff = Math.abs(Math.atan2(Math.sin(a - playerAngle), Math.cos(a - playerAngle)))
     if (diff < bestDiff) {
       bestDiff = diff

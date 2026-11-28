@@ -14,8 +14,15 @@ export const EncounterState = engine.defineComponent('pjp:encounterState', {
   doomsdayEndsAt: Schemas.Int64, // server clock ms; 0 before the encounter starts
   panelsRequired: Schemas.Int,
   panelsActivated: Schemas.Int,
+  panelsMask: Schemas.Int, // bit i set = ARENA_PANELS[i] activated this activation
   startingPlayers: Schemas.Int,
-  resultAt: Schemas.Int64 // when victory/failure happened
+  resultAt: Schemas.Int64, // when victory/failure happened
+  // Rotating assemblies (see shared/arenaFloor.ts): angle at motionSince, then speed in rad/s.
+  floorAngle0: Schemas.Number,
+  floorSpeed: Schemas.Number, // anticlockwise positive
+  wallAngle0: Schemas.Number,
+  wallSpeed: Schemas.Number, // fire walls turn clockwise, so negative while moving
+  motionSince: Schemas.Int64 // server clock ms (always an integer: Int64)
 })
 
 export const ENCOUNTER_SYNC_ID = 300
@@ -31,7 +38,7 @@ export const PaperBundle = engine.defineComponent('pjp:paperBundle', {
   bundleId: Schemas.Int,
   available: Schemas.Boolean
 })
-export const BUNDLE_SYNC_BASE = 310 // 310..315
+export const BUNDLE_SYNC_BASE = 340 // 340..358, one per ARENA_AMMO_DUMPS entry
 
 /** One per player, created by the server (auto sync id); match on `address`. */
 export const PlayerHealth = engine.defineComponent('pjp:playerHealth', {

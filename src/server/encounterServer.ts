@@ -1,7 +1,9 @@
 import { engine, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
-import { ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS, PLACEHOLDER_PANEL } from '../config/encounterConfig'
+import { ARENA_MOTION_CONFIG, ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
+import { ARENA_PANELS } from '../config/arenaLayout'
+import { currentFloorAngle, currentWallAngle, distanceToFloorSpot, wrapAngle } from '../shared/arenaFloor'
 import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from '../shared/encounterSchemas'
 
 // Server-authoritative encounter state machine:
@@ -12,7 +14,7 @@ import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from
 // messages cannot start a stage twice.
 
 const short = (a: string) => a.slice(0, 6)
-const PANELS_AVAILABLE = 1
+const PANELS_AVAILABLE = ARENA_PANELS.length
 
 function safe<T extends unknown[]>(name: string, fn: (...args: T) => void): (...args: T) => void {
   return (...args: T) => {
@@ -28,11 +30,12 @@ function playersPresent(): string[] {
   return [...engine.getEntitiesWith(PlayerIdentityData)].map(([, id]) => id.address)
 }
 
-function distanceTo(address: string, target: { x: number; z: number }): number | null {
+/** Distance from a player to a floor-mounted spot (pivot-local x/z). */
+function distanceTo(address: string, spot: { x: number; z: number }): number | null {
   for (const [entity, identity] of engine.getEntitiesWith(PlayerIdentityData)) {
     if (identity.address.toLowerCase() !== address.toLowerCase()) continue
     const t = Transform.getOrNull(entity)
-    return t ? Math.hypot(t.position.x - target.x, t.position.z - target.z) : null
+    return t ? distanceToFloorSpot(t.position, spot) : null
   }
   return null
 }
@@ -56,8 +59,23 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     encounterRoom.send('encounterEvent', { kind, detail })
   }
 
+  /** Keep both assemblies where they are now and give them the speeds for the current phase. */
+  function updateMotion(): void {
+    const now = Date.now()
+    const floorAngle = wrapAngle(currentFloorAngle(now))
+    const wallAngle = wrapAngle(currentWallAngle(now))
+    const s = EncounterState.getMutable(entity)
+    const moving = s.phase === 'stage'
+    s.floorAngle0 = floorAngle
+    s.wallAngle0 = wallAngle
+    s.floorSpeed = moving ? ARENA_MOTION_CONFIG.floorSpeed[s.stage - 1] ?? 0 : 0
+    s.wallSpeed = moving ? -(ARENA_MOTION_CONFIG.wallSpeed[s.stage - 1] ?? 0) : 0
+    s.motionSince = now
+  }
+
   function enter(phase: EncounterPhase, detail: string): void {
     EncounterState.getMutable(entity).phase = phase
+    updateMotion()
     event(phase, detail)
   }
 
@@ -67,7 +85,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     if (s.phase !== 'ready') return
     const players = Math.max(1, playersPresent().length)
     s.startingPlayers = players
-    // Capped by the panels that exist: one placeholder until Phase 3 adds three.
+    // Capped by the panels that exist on the floor.
     s.panelsRequired = Math.min(ENCOUNTER_CONFIG.panelsRequired(players), PANELS_AVAILABLE)
     s.countdownEndsAt = Date.now() + ENCOUNTER_CONFIG.startCountdownMs
     enter('countdown', `requested by ${short(context.from)}; ${players} player(s), ${s.panelsRequired} panel(s) per activation`)
@@ -90,6 +108,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     const threshold = ENCOUNTER_CONFIG.stageThresholds[s.stage - 1]
     if (threshold !== undefined && s.jam >= threshold) {
       s.panelsActivated = 0
+      s.panelsMask = 0
       panelActivatedBy.clear()
       enter('activation', `stage ${s.stage} cleared at jam ${s.jam.toFixed(1)}%; activate ${s.panelsRequired} panel(s)`)
     }
@@ -99,12 +118,14 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     if (!context) return
     const s = EncounterState.getMutable(entity)
     if (s.phase !== 'activation') return
-    // Phase 2 placeholder: one panel (id 0). Phase 3 adds three distinct panels.
-    if (data.panelId !== 0 || panelActivatedBy.has(`${data.panelId}`)) return
-    const distance = distanceTo(context.from, PLACEHOLDER_PANEL)
+    // Any of the floor panels counts; each one only once per activation.
+    const spot = ARENA_PANELS[data.panelId]
+    if (!spot || panelActivatedBy.has(`${data.panelId}`)) return
+    const distance = distanceTo(context.from, spot)
     if (distance !== null && distance > PANEL_CLAIM_RADIUS) return // client retries while standing on it
     panelActivatedBy.add(`${data.panelId}`)
     s.panelsActivated += 1
+    s.panelsMask |= 1 << data.panelId
     event('panel', `panel ${data.panelId} activated by ${short(context.from)} (${s.panelsActivated}/${s.panelsRequired})`)
     if (s.panelsActivated >= s.panelsRequired) {
       s.stage += 1
@@ -144,7 +165,13 @@ function initialState() {
     doomsdayEndsAt: 0,
     panelsRequired: 1,
     panelsActivated: 0,
+    panelsMask: 0,
     startingPlayers: 0,
-    resultAt: 0
+    resultAt: 0,
+    floorAngle0: 0,
+    floorSpeed: 0,
+    wallAngle0: 0,
+    wallSpeed: 0,
+    motionSince: 0
   }
 }

@@ -4,17 +4,17 @@ import { healthView } from './systems/health'
 import { displayedAmmo } from './systems/throwing'
 import { serverNow } from './shared/serverHeartbeat'
 import { currentEncounter } from './systems/encounterClient'
-import { state as hud } from './ui/EncounterHud'
+import { hudState as hud } from './ui/hudState'
 
-// Drives the editable EncounterHud from the server's EncounterState. All
-// formatting lives here so the UI file stays editable in the UI Designer.
+// Drives the HUD state (read by the UI Component Kit layers) from the server's
+// EncounterState. All formatting lives here; the layers only display it.
 
-const SECTION_PX = 208
 const [T1, T2] = ENCOUNTER_CONFIG.stageThresholds
 
+/** Percentage (0-100) of one jam stage segment. */
 function fill(jam: number, from: number, to: number): number {
   const t = Math.max(0, Math.min(1, (jam - from) / (to - from)))
-  return Math.round(t * SECTION_PX)
+  return Math.round(t * 100)
 }
 
 function mmss(ms: number): string {
@@ -37,13 +37,15 @@ export function setupHudDriver(): void {
     const health = healthView()
     hud.healthHidden = health === null || e.phase === 'countdown'
     if (health) {
-      hud.healthFill = Math.round((health.hp / HEALTH_CONFIG.maxHealth) * 300)
+      hud.healthFill = Math.round((health.hp / HEALTH_CONFIG.maxHealth) * 100)
+      hud.knockedOut = health.knockedOutMs > 0
       hud.healthLabel = health.knockedOutMs > 0
         ? 'KNOCKED OUT'
         : `${health.hp} / ${HEALTH_CONFIG.maxHealth}${health.invulnerable ? '  PROTECTED' : ''}`
     }
     const ammo = displayedAmmo()
     hud.ammoHidden = ammo === null || e.phase === 'countdown'
+    hud.ammoEmpty = ammo === 0
     if (ammo !== null) hud.ammoLabel = ammo > 0 ? `${ammo} / ${AMMO_CONFIG.maxAmmo}` : `0 / ${AMMO_CONFIG.maxAmmo}  NO PAPER`
     const now = serverNow()
     hud.hudHidden = false
@@ -59,7 +61,7 @@ export function setupHudDriver(): void {
       e.phase === 'countdown' ? ENCOUNTER_CONFIG.doomsdayMs : Number(e.doomsdayEndsAt) - (ended ? Number(e.resultAt) : now)
     hud.timerLabel = mmss(remaining)
     const urgent = e.phase !== 'countdown' && remaining < 30_000
-    hud.timerColor = urgent ? { r: 1, g: 0.25, b: 0.2, a: 1 } : { r: 1, g: 1, b: 1, a: 1 }
+    hud.timerUrgent = urgent
 
     if (health && health.knockedOutMs > 0 && (e.phase === 'stage' || e.phase === 'activation')) {
       hud.bannerHidden = false
@@ -69,7 +71,7 @@ export function setupHudDriver(): void {
       hud.bannerText = `GET READY  ${Math.max(1, Math.ceil((Number(e.countdownEndsAt) - now) / 1000))}`
     } else if (e.phase === 'activation') {
       hud.bannerHidden = false
-      hud.bannerText = `ACTIVATE THE PANEL  ${e.panelsActivated}/${e.panelsRequired}`
+      hud.bannerText = `ACTIVATE PANELS  ${e.panelsActivated}/${e.panelsRequired}`
     } else if (e.phase === 'victory') {
       hud.bannerHidden = false
       hud.bannerText = 'PAPER JAM: SYSTEM FAILURE - YOU WIN!'

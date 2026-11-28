@@ -9,18 +9,20 @@ import {
   Physics,
   PlayerIdentityData,
   TriggerArea,
+  VisibilityComponent,
   Transform
 } from '@dcl/sdk/ecs'
 import { inputSystem, triggerAreaEventsSystem } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { setupArenaEnvironment } from './arenaEnvironment'
+import { currentFloorAngle, currentFloorSpeed, currentWallAngle, fireWallsActive } from '../shared/arenaFloor'
+
+export { currentFloorAngle, currentWallAngle }
 
 const CENTER_X = 24
 const CENTER_Z = 24
 const FLOOR_RADIUS = 23
-const RING_ANGULAR_SPEED = 0.12 // rad/s, owner-approved Stage 2 trial speed
 const TWO_PI = Math.PI * 2
-const ROTATION_PERIOD_SECONDS = TWO_PI / RING_ANGULAR_SPEED
 const FIRE_WALL_COUNT = 3
 const FIRE_WALL_RADIUS = 12
 
@@ -47,12 +49,6 @@ const DEBUG_SYNC_LOG = false // two-player floor-position comparison, see setupS
 const DEBUG_LOG_SECONDS = 1
 
 type FireWall = { entity: Entity; trigger: Entity; baseAngle: number }
-
-/** Floor angle from wall-clock time, so every client shows the same phase
- *  regardless of when it loaded the scene. */
-export function currentFloorAngle(): number {
-  return ((Date.now() / 1000) % ROTATION_PERIOD_SECONDS) * RING_ANGULAR_SPEED
-}
 
 function yawFromAngle(angle: number): Quaternion {
   // Positive angle = anticlockwise as seen from above (x right, z up the screen).
@@ -104,8 +100,8 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
   })
   MeshRenderer.setCylinder(checkerSurface, 1, 1)
   Material.setPbrMaterial(checkerSurface, {
-    texture: Material.Texture.Common({ src: 'assets/Images/floor-checkerboard.png' }),
-    emissiveTexture: Material.Texture.Common({ src: 'assets/Images/floor-checkerboard.png' }),
+    texture: Material.Texture.Common({ src: 'assets/images/floor-checkerboard.png' }),
+    emissiveTexture: Material.Texture.Common({ src: 'assets/images/floor-checkerboard.png' }),
     albedoColor: Color4.create(1, 1, 1, 1),
     emissiveColor: Color3.create(0.7, 0.7, 0.7),
     emissiveIntensity: 0.35,
@@ -135,7 +131,7 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
     TriggerArea.setBox(trigger, ColliderLayer.CL_MAIN_PLAYER)
     // Damage itself is decided by the server (health module, 50 HP per GDD).
     triggerAreaEventsSystem.onTriggerEnter(trigger, (result) => {
-      if (result.trigger?.entity === engine.PlayerEntity) onFireWallContact?.()
+      if (result.trigger?.entity === engine.PlayerEntity && fireWallsActive()) onFireWallContact?.()
     })
 
     fireWalls.push({ entity: wall, trigger, baseAngle: angle })
@@ -153,28 +149,53 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
   let heldFloorAngle = 0
   let debugElapsed = 0
 
+  // Last written values, so a stopped assembly costs no Transform writes.
+  let lastFloorAngle = NaN
+  let lastWallAngle = NaN
+  let lastWallsActive: boolean | undefined
+
   engine.addSystem((dt: number) => {
     const floorAngle = currentFloorAngle()
-    Transform.getMutable(floorPivot).rotation = yawFromAngle(floorAngle)
+    const floorSpeed = currentFloorSpeed()
+    if (floorAngle !== lastFloorAngle) {
+      lastFloorAngle = floorAngle
+      Transform.getMutable(floorPivot).rotation = yawFromAngle(floorAngle)
+    }
 
-    for (const wall of fireWalls) {
-      const angle = wall.baseAngle - floorAngle
-      const position = Vector3.create(
-        CENTER_X + Math.cos(angle) * FIRE_WALL_RADIUS,
-        1.55,
-        CENTER_Z + Math.sin(angle) * FIRE_WALL_RADIUS
-      )
-      const rotation = yawFromAngle(angle)
-      const wallTransform = Transform.getMutable(wall.entity)
-      wallTransform.position = position
-      wallTransform.rotation = rotation
-      const triggerTransform = Transform.getMutable(wall.trigger)
-      triggerTransform.position = position
-      triggerTransform.rotation = rotation
+    // Fire walls exist only from Stage 2 (GDD §9.2/§9.4). While inactive they
+    // are hidden and their triggers parked under the floor.
+    const wallsActive = fireWallsActive()
+    const wallAngle = currentWallAngle()
+    if (wallsActive !== lastWallsActive || wallAngle !== lastWallAngle) {
+      lastWallsActive = wallsActive
+      lastWallAngle = wallAngle
+      for (const wall of fireWalls) {
+        const angle = wall.baseAngle + wallAngle
+        const position = Vector3.create(
+          CENTER_X + Math.cos(angle) * FIRE_WALL_RADIUS,
+          1.55,
+          CENTER_Z + Math.sin(angle) * FIRE_WALL_RADIUS
+        )
+        const rotation = yawFromAngle(angle)
+        VisibilityComponent.createOrReplace(wall.entity, { visible: wallsActive })
+        const wallTransform = Transform.getMutable(wall.entity)
+        wallTransform.position = position
+        wallTransform.rotation = rotation
+        const triggerTransform = Transform.getMutable(wall.trigger)
+        triggerTransform.position = wallsActive ? position : Vector3.create(position.x, -20, position.z)
+        triggerTransform.rotation = rotation
+      }
     }
 
     const player = Transform.getOrNull(engine.PlayerEntity)?.position
     if (!player || dt <= 0) return
+    if (floorSpeed === 0) {
+      // Floor is still: nothing to carry.
+      Physics.removeForceFromPlayer(carryForceSource)
+      heldRadius = undefined
+      previousPosition = undefined
+      return
+    }
 
     // Smoothed measured velocity of the avatar.
     if (previousPosition) {
@@ -199,8 +220,8 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
     const keyHeld = [InputAction.IA_FORWARD, InputAction.IA_BACKWARD, InputAction.IA_LEFT, InputAction.IA_RIGHT]
       .some((action) => inputSystem.isPressed(action))
     // Speed relative to the floor directly under the player.
-    const surfaceVX = RING_ANGULAR_SPEED * -dz
-    const surfaceVZ = RING_ANGULAR_SPEED * dx
+    const surfaceVX = floorSpeed * -dz
+    const surfaceVZ = floorSpeed * dx
     const speedOverFloor = Math.hypot(velocityX - surfaceVX, velocityZ - surfaceVZ)
     const isSteering = keyHeld || speedOverFloor > SELF_MOVE_SPEED
 
@@ -219,7 +240,7 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
       // the floor's own motion so their walking is relative to the floor.
       heldRadius = radius
       heldFloorAngle = worldAngle - floorAngle
-      const surfaceSpeed = RING_ANGULAR_SPEED * radius
+      const surfaceSpeed = floorSpeed * radius
       forceX = CARRY_DRAG * surfaceSpeed * (-dz / radius)
       forceZ = CARRY_DRAG * surfaceSpeed * (dx / radius)
     } else {
@@ -228,7 +249,7 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
       const targetAngle = heldFloorAngle + floorAngle
       const targetX = CENTER_X + Math.cos(targetAngle) * heldRadius
       const targetZ = CENTER_Z + Math.sin(targetAngle) * heldRadius
-      const targetSpeed = RING_ANGULAR_SPEED * heldRadius
+      const targetSpeed = floorSpeed * heldRadius
       const targetVX = targetSpeed * -Math.sin(targetAngle)
       const targetVZ = targetSpeed * Math.cos(targetAngle)
       let errorX = targetX - player.x
@@ -257,7 +278,7 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
       debugElapsed = 0
       console.log(
         `Carry: r=${radius.toFixed(2)} steering=${isSteering} key=${keyHeld} overFloor=${speedOverFloor.toFixed(2)} holdError=${holdError.toFixed(2)}m ` +
-          `speed=${Math.hypot(velocityX, velocityZ).toFixed(2)} target=${(RING_ANGULAR_SPEED * radius).toFixed(2)} ` +
+          `speed=${Math.hypot(velocityX, velocityZ).toFixed(2)} target=${(floorSpeed * radius).toFixed(2)} ` +
           `floorAngle=${floorAngle.toFixed(3)} t=${Date.now()}`
       )
     }
