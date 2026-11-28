@@ -22,8 +22,8 @@ export const STAGE_FLOOR_SPEEDS: number[] = DEBUG_FLOOR_HALTED ? [0, 0, 0] : [0,
 export function floorSpeedForStage(stage: number): number {
   return STAGE_FLOOR_SPEEDS[Math.min(Math.max(stage, 1), STAGE_FLOOR_SPEEDS.length) - 1]
 }
-/** Fire walls exist from Stage 2 on (GDD §8.1); Stage 1 and its activation have none. */
-export const FIRE_WALLS_FROM_STAGE = 2
+/** Fire walls exist from Stage 2 on (GDD §8.1); Stage 1 has none. */
+const FIRE_WALLS_FROM_STAGE = 2
 /** How quickly the floor slows to a stop / gets back up to speed, rad/s². PROVISIONAL (0.12 rad/s in 3 s). */
 export const FLOOR_ACCELERATION = 0.04
 const TWO_PI = Math.PI * 2
@@ -45,9 +45,15 @@ function motion(): FloorMotion | undefined {
   return { angle0: s.floorAngle0, speed0: s.floorSpeed0, target: s.floorTarget, accel: s.floorAccel || FLOOR_ACCELERATION, since: Number(s.floorSince) }
 }
 
-/** Current encounter stage (1..3); 1 until the encounter state has arrived. */
-export function currentStage(): number {
-  return motion() !== undefined && stateEntity !== undefined ? EncounterState.get(stateEntity).stage : 1
+/**
+ * Should the fire walls be up? Only while a stage is being played: they hide
+ * under the arena during activation (owner request 2026-11-28), and for results
+ * and resets. This matches the server, which only counts damage during a stage.
+ */
+export function fireWallsWanted(): boolean {
+  if (motion() === undefined || stateEntity === undefined) return false
+  const s = EncounterState.get(stateEntity)
+  return s.phase === 'stage' && s.stage >= FIRE_WALLS_FROM_STAGE
 }
 
 /** Seconds the floor needs to go from its anchored speed to its target. */

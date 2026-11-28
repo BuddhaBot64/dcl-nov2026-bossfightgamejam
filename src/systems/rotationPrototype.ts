@@ -16,7 +16,7 @@ import { inputSystem, triggerAreaEventsSystem } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
 import { setupArenaEnvironment } from './arenaEnvironment'
 import { setupCableSparks } from './cableSparks'
-import { currentFloorAngle, currentFloorSpeed, currentStage, FIRE_WALLS_FROM_STAGE } from '../shared/arenaFloor'
+import { currentFloorAngle, currentFloorSpeed, fireWallsWanted } from '../shared/arenaFloor'
 
 export { currentFloorAngle }
 
@@ -26,7 +26,7 @@ const FLOOR_RADIUS = 23
 const TWO_PI = Math.PI * 2
 const FIRE_WALL_COUNT = 3
 const FIRE_WALL_RADIUS = 12
-/** Fire walls rise out of the floor over this long when Stage 2 starts (and sink on reset). PROVISIONAL */
+/** Fire walls rise out of the floor over this long when Stage 2/3 starts or resumes, and sink for activation, results and resets. PROVISIONAL */
 const FIRE_WALL_RISE_SECONDS = 1.5
 
 // Floor-carry controller. The avatar's response to a continuous force is
@@ -124,8 +124,8 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
   // Fire walls: separate assembly rotating clockwise. Damage triggers only, no
   // physical collider (owner request).
   const fireWalls: FireWall[] = []
-  // 0 = sunk below the floor (Stage 1, resets), 1 = fully up and dangerous.
-  // They rise out of the floor when Stage 2 starts, so nobody is hit by a wall
+  // 0 = sunk below the floor (Stage 1, activation, results, resets), 1 = fully up and dangerous.
+  // They rise out of the floor when Stage 2/3 starts or resumes, so nobody is hit by a wall
   // popping up on top of them without warning.
   let wallRise = 0
   for (let i = 0; i < FIRE_WALL_COUNT; i++) {
@@ -166,7 +166,7 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
     const floorAngle = currentFloorAngle()
     Transform.getMutable(floorPivot).rotation = yawFromAngle(floorAngle)
 
-    const wallsWanted = currentStage() >= FIRE_WALLS_FROM_STAGE
+    const wallsWanted = fireWallsWanted()
     const previousRise = wallRise
     wallRise = Math.min(1, Math.max(0, wallRise + (wallsWanted ? 1 : -1) * (dt / FIRE_WALL_RISE_SECONDS)))
     const moving = wallRise > 0 || previousRise > 0
@@ -177,8 +177,9 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
       const z = CENTER_Z + Math.sin(angle) * FIRE_WALL_RADIUS
       const rotation = yawFromAngle(angle)
       // Rising: the wall slides up out of the floor (top starts at floor level).
+      // Fully sunk: parked far below so no part can show.
       const wallTransform = Transform.getMutable(wall.entity)
-      wallTransform.position = Vector3.create(x, 1.55 - (1 - wallRise) * 3.2, z)
+      wallTransform.position = Vector3.create(x, wallRise > 0 ? 1.55 - (1 - wallRise) * 3.2 : -20, z)
       wallTransform.rotation = rotation
       // The damage trigger stays far below the floor until the wall is fully up.
       const triggerTransform = Transform.getMutable(wall.trigger)
