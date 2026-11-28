@@ -64,7 +64,7 @@ function piece(floorPivot: Entity, spot: { x: number; z: number; yawDeg: number 
 
 /**
  * Maze, ammo dumps and panels ride the rotating floor (children of the floor
- * pivot). The perimeter wall and see-through ceiling are static. Their
+ * pivot). The perimeter wall and invisible ceiling are static. Their
  * `_collider` meshes are physics only: a pointer collider on the ceiling would
  * swallow the throw clicks that arrive on the root entity.
  */
@@ -94,13 +94,14 @@ export function setupArenaEnvironment(floorPivot: Entity, center: Vector3): void
     zone(panel, PANEL_ZONE, (on) => (on ? arenaPieces.onPanels.add(i) : arenaPieces.onPanels.delete(i)))
     // Flat glow plate over the inner square; the encounter client colours it.
     const glow = engine.addEntity()
+    // A thin box, not a plane: the rotated plane faced down and was culled
+    // from above (seen in Explorer 2026-11-28).
     Transform.create(glow, {
       parent: panel,
       position: Vector3.create(0, PANEL_GLOW_Y, 0),
-      rotation: Quaternion.fromEulerDegrees(90, 0, 0),
-      scale: Vector3.create(PANEL_GLOW_SIZE, PANEL_GLOW_SIZE, 1)
+      scale: Vector3.create(PANEL_GLOW_SIZE, 0.01, PANEL_GLOW_SIZE)
     })
-    MeshRenderer.setPlane(glow)
+    MeshRenderer.setBox(glow)
     arenaPieces.panels.push(panel)
     arenaPieces.panelGlows.push(glow)
   })

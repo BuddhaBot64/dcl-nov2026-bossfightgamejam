@@ -4,7 +4,7 @@
 #
 # Uses only the project's asset packs (Kenney Furniture Kit, KayKit Furniture Bits, the wooden
 # office desk, and a scaled-down printer_boss_body as the office photocopier). The only hand-made
-# geometry is the see-through ceiling glass and invisible collider boxes.
+# geometry is the invisible ceiling and collider boxes.
 #
 # Axes: Blender is Z-up; arena centre at the origin; +Y = north (DCL +Z), +X = east (DCL +X).
 # In the scene the arena centre is DCL (24, 0, 24).
@@ -13,7 +13,7 @@
 #   arena_maze.glb       Everything that rides the rotating floor. Origin = the floor pivot
 #                        (DCL (24, 0, 24)); furniture stands on FLOOR_Z (top of the floor collider).
 #                        Parent it to the floor pivot. Box colliders are in "Arena_Maze_collider".
-#   arena_enclosure.glb  Static perimeter wall + see-through ceiling, with colliders. Place at
+#   arena_enclosure.glb  Static perimeter wall + invisible ceiling (collider only), with colliders. Place at
 #                        DCL (24, 0, 24), not parented to the floor.
 #
 # Layout (radii in metres from the printer):
@@ -106,7 +106,6 @@ M_CUBE_BLUE = mat("M_Cubicle_Blue", (0.22, 0.40, 0.68))
 M_CUBE_GREY = mat("M_Cubicle_Grey", (0.58, 0.61, 0.66))
 M_CUBE_DARK = mat("M_Cubicle_Divider", (0.30, 0.33, 0.40))
 M_WALL = mat("M_Wall_Light", (0.90, 0.88, 0.82))
-M_GLASS = mat("M_Ceiling_Glass", (0.75, 0.90, 1.0), 0.05, 0.12)
 M_CHAIR = {
     "red": None,
     "blue": mat("M_Chair_Blue", (0.20, 0.45, 0.85)),
@@ -722,6 +721,386 @@ for o in C_MAZE.objects:
 for g in C_MARK.objects:
     if g["moved_m"] < 0 or clearance(g["proto"], g.location.x, g.location.y, math.degrees(g.rotation_euler.z)) < CLEARANCE:
         problems.append((g.name, "no clear spot near the requested position"))
+# ------------------------------------------------------------------ cables
+# Cables from every activation panel to a cable collar around the boss printer. The printer is a
+# static scene entity (it does not ride the floor), so the cables end in a low collar ring on the
+# floor around it, which turns with the floor like the rest of this GLB.
+#   - The DRAPED_PANELS panels furthest from the printer: cables thrown carelessly over desks and
+#     cubicle walls. Between supports they drop steeply to the floor (DRAPE_SLOPE), so no span is
+#     left hanging where a player could walk into it (checked below).
+#   - The rest: on the floor along the shortest walkable route, with slack wobble and a few loops.
+# Visual only: no collider, players walk over the floor cables.
+import heapq
+import random
+CABLE_R = 0.03
+CABLE_SIDES = 6
+COLLAR_R0, COLLAR_R1, COLLAR_H = 2.45, 2.95, 0.05
+CELL = 0.15
+GRID_HALF = 23.1
+GN = int(round(2 * GRID_HALF / CELL)) + 1
+FLOOR_CLEAR = 0.14        # floor cables keep this far from every piece's footprint
+DRAPE_MAX_H = 1.8         # draped cables may go over pieces up to this tall (desks, cubicle walls)
+DRAPE_SLOPE = 5.0         # metres of drop per metre: draped cable falls almost straight off an edge
+DRAPED_PANELS = 2
+AIR_REACH = 0.32          # a raised cable must stay this close to a support (narrower than a player)
+M_CABLES = [mat("M_Cable_Black", (0.03, 0.03, 0.035), 0.55), mat("M_Cable_Grey", (0.28, 0.29, 0.31), 0.55),
+            mat("M_Cable_Yellow", (0.95, 0.72, 0.08), 0.55)]
+M_COLLAR = M_PANEL_FRAME
+
+
+def dims(o):
+    p = P[o["proto"]]
+    return p["size"].x * o.scale.x / 2, p["size"].y / 2, o.location.z + p["size"].z
+
+
+def is_support(o):
+    return (o.users_collection[0] == C_MAZE and P[o["proto"]]["collide"]
+            and dims(o)[2] <= DRAPE_MAX_H + FLOOR_Z)
+
+
+BUCKET = 2.0
+_buckets = {}
+PIECES = list(C_MAZE.objects) + list(C_MARK.objects)
+for o in PIECES:
+    hx, hy, _ = dims(o)
+    rr = math.hypot(hx, hy) + 1.0
+    for bx in range(int(math.floor((o.location.x - rr) / BUCKET)), int(math.floor((o.location.x + rr) / BUCKET)) + 1):
+        for by in range(int(math.floor((o.location.y - rr) / BUCKET)), int(math.floor((o.location.y + rr) / BUCKET)) + 1):
+            _buckets.setdefault((bx, by), []).append(o)
+
+
+def near(x, y):
+    return _buckets.get((int(math.floor(x / BUCKET)), int(math.floor(y / BUCKET))), ())
+
+
+def gxy(c):
+    return -GRID_HALF + (c // GN) * CELL, -GRID_HALF + (c % GN) * CELL
+
+
+def gcell(x, y):
+    return int(round((x + GRID_HALF) / CELL)) * GN + int(round((y + GRID_HALF) / CELL))
+
+
+# Distance fields on the grid (capped at CAP): to any piece, and to anything a draped cable must not
+# cross (tall pieces, props without colliders such as screens and chairs, dumps and panels).
+CAP = 1.0
+d_all = [CAP] * (GN * GN)
+d_drape = [CAP] * (GN * GN)
+for o in PIECES:
+    hx, hy, _ = dims(o)
+    rr = math.hypot(hx, hy) + CAP
+    blocks_drape = not is_support(o)
+    i0, i1 = int((o.location.x - rr + GRID_HALF) / CELL), int((o.location.x + rr + GRID_HALF) / CELL) + 1
+    j0, j1 = int((o.location.y - rr + GRID_HALF) / CELL), int((o.location.y + rr + GRID_HALF) / CELL) + 1
+    for i in range(max(i0, 0), min(i1, GN - 1) + 1):
+        for j in range(max(j0, 0), min(j1, GN - 1) + 1):
+            c = i * GN + j
+            x, y = gxy(c)
+            d = rect_distance(x, y, o)
+            if d < d_all[c]:
+                d_all[c] = d
+            if blocks_drape and d < d_drape[c]:
+                d_drape[c] = d
+
+
+def field(f, x, y):
+    c = gcell(x, y)
+    return f[c] if 0 <= c < GN * GN else 0.0
+
+
+def astar(panel, draped):
+    """Grid route from the panel centre to the collar edge. Floor: around everything, slightly
+    preferring room to spare. Draped: straight over low supports, around everything else."""
+    def passable(c):
+        x, y = gxy(c)
+        if math.hypot(x, y) > FLOOR_R - 0.35:
+            return False
+        if rect_distance(x, y, panel) <= 0.2:
+            return True
+        return (d_drape[c] > 0.12) if draped else (d_all[c] > FLOOR_CLEAR)
+
+    def step_cost(c, length):
+        if draped:
+            return length
+        return length * (1.0 + 0.8 * max(0.0, 0.6 - d_all[c]))
+
+    start = gcell(panel.location.x, panel.location.y)
+    goal_r = COLLAR_R1 + 0.05
+    h = lambda c: max(0.0, math.hypot(*gxy(c)) - goal_r)
+    g = {start: 0.0}
+    came = {}
+    openh = [(h(start), start)]
+    nbrs = [(di, dj, math.hypot(di, dj) * CELL) for di in (-1, 0, 1) for dj in (-1, 0, 1) if di or dj]
+    while openh:
+        _, c = heapq.heappop(openh)
+        if math.hypot(*gxy(c)) <= goal_r:
+            out = [c]
+            while out[-1] in came:
+                out.append(came[out[-1]])
+            return [gxy(k) for k in reversed(out)]
+        ci, cj = divmod(c, GN)
+        for di, dj, ln in nbrs:
+            ni, nj = ci + di, cj + dj
+            if not (0 <= ni < GN and 0 <= nj < GN):
+                continue
+            n = ni * GN + nj
+            if not passable(n):
+                continue
+            ng = g[c] + step_cost(n, ln)
+            if ng < g.get(n, 1e18):
+                g[n] = ng
+                came[n] = c
+                heapq.heappush(openh, (ng + h(n), n))
+    return None
+
+
+def chaikin(pts, it=3):
+    for _ in range(it):
+        out = [pts[0]]
+        for a, b in zip(pts, pts[1:]):
+            out.append((0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]))
+            out.append((0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]))
+        out.append(pts[-1])
+        pts = out
+    return pts
+
+
+def resample(pts, step):
+    out = [pts[0]]
+    acc = 0.0
+    for a, b in zip(pts, pts[1:]):
+        seg = math.hypot(b[0] - a[0], b[1] - a[1])
+        if seg < 1e-9:
+            continue
+        t = step - acc
+        while t <= seg:
+            out.append((a[0] + (b[0] - a[0]) * t / seg, a[1] + (b[1] - a[1]) * t / seg))
+            t += step
+        acc = seg - (t - step)
+    if math.hypot(out[-1][0] - pts[-1][0], out[-1][1] - pts[-1][1]) > step * 0.3:
+        out.append(pts[-1])
+    return out
+
+
+def wobble(pts, amp, f, seed, margin):
+    """Lateral slack: offset along the normal by a two-wave noise, never more than the clearance
+    around the point allows (the distance field bounds how far it may move), tapered at both ends."""
+    rnd = random.Random(seed)
+    p1, p2 = rnd.uniform(0, 6.3), rnd.uniform(0, 6.3)
+    w1, w2 = rnd.uniform(3.5, 6.0), rnd.uniform(1.4, 2.2)
+    n = len(pts)
+    out = []
+    s = 0.0
+    for k in range(n):
+        if k:
+            s += math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])
+        a, b = pts[max(k - 1, 0)], pts[min(k + 1, n - 1)]
+        tx, ty = b[0] - a[0], b[1] - a[1]
+        tl = math.hypot(tx, ty) or 1.0
+        nx, ny = -ty / tl, tx / tl
+        taper = min(1.0, k / 12.0, (n - 1 - k) / 12.0)
+        off = amp * taper * (0.75 * math.sin(6.283 * s / w1 + p1) + 0.25 * math.sin(6.283 * s / w2 + p2))
+        lim = max(0.0, field(f, *pts[k]) - margin)
+        off = max(-lim, min(lim, off))
+        out.append((pts[k][0] + nx * off, pts[k][1] + ny * off))
+    return out
+
+
+def add_loops(pts, zs, count, seed):
+    """Coils of spare cable left on the floor where there is room (careless cable management)."""
+    rnd = random.Random(seed)
+    for _ in range(count):
+        cands = [k for k in range(15, len(pts) - 15)
+                 if field(d_all, *pts[k]) >= 0.95 and 3.6 < math.hypot(*pts[k]) < 9.0]
+        if not cands:
+            return pts, zs
+        k = rnd.choice(cands)
+        a, b = pts[k - 1], pts[k + 1]
+        tx, ty = b[0] - a[0], b[1] - a[1]
+        tl = math.hypot(tx, ty) or 1.0
+        tx, ty = tx / tl, ty / tl
+        side = rnd.choice((-1, 1))
+        rad = rnd.uniform(0.28, 0.4)
+        cx, cy = pts[k][0] - ty * side * rad, pts[k][1] + tx * side * rad
+        a0 = math.atan2(pts[k][1] - cy, pts[k][0] - cx)
+        loop, lz = [], []
+        steps = 18
+        for m in range(1, steps):
+            t = m / steps
+            ang = a0 + side * 6.283 * t   # turn the way the cable is already heading
+            loop.append((cx + rad * math.cos(ang) + tx * 0.25 * t, cy + rad * math.sin(ang) + ty * 0.25 * t))
+            # the coil rides over itself where it crosses the incoming cable
+            lz.append(zs[k] + 2.1 * CABLE_R * math.sin(math.pi * t) ** 2 * (1 if t > 0.5 else 0.25))
+        # the coil ends ~0.25 m further along: rejoin the route past that point, no backtrack
+        pts = pts[:k + 1] + loop + pts[k + 4:]
+        zs = zs[:k + 1] + lz + zs[k + 4:]
+    return pts, zs
+
+
+def support_z(x, y):
+    h = None
+    for o in near(x, y):
+        if is_support(o) and rect_distance(x, y, o) <= 0.0:
+            top = dims(o)[2]
+            h = top if h is None or top > h else h
+    return h
+
+
+def drape_profile(pts, base):
+    """Cable height along a draped route: resting on supports, falling at DRAPE_SLOPE off their
+    edges, on the floor everywhere else."""
+    n = len(pts)
+    s = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        s.append(s[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    sup = []
+    for x, y in pts:
+        h = support_z(x, y)
+        sup.append(base if h is None else h + CABLE_R)
+    z = list(sup)
+    for k in range(1, n):
+        z[k] = max(z[k], z[k - 1] - DRAPE_SLOPE * (s[k] - s[k - 1]))
+    for k in range(n - 2, -1, -1):
+        z[k] = max(z[k], z[k + 1] - DRAPE_SLOPE * (s[k + 1] - s[k]))
+    for _ in range(2):   # soften the kinks a little, never sinking into a support
+        z = [z[0]] + [max(sup[k], (z[k - 1] + 2 * z[k] + z[k + 1]) / 4) for k in range(1, n - 1)] + [z[-1]]
+    return z, sup
+
+
+def simplify(pts3, tol):
+    """Douglas-Peucker in 3D."""
+    if len(pts3) < 3:
+        return pts3
+    a, b = Vector(pts3[0]), Vector(pts3[-1])
+    ab = b - a
+    L2 = ab.length_squared or 1e-12
+    best, idx = 0.0, 0
+    for k in range(1, len(pts3) - 1):
+        p = Vector(pts3[k])
+        t = max(0.0, min(1.0, (p - a).dot(ab) / L2))
+        d = (p - (a + ab * t)).length
+        if d > best:
+            best, idx = d, k
+    if best <= tol:
+        return [pts3[0], pts3[-1]]
+    return simplify(pts3[:idx + 1], tol)[:-1] + simplify(pts3[idx:], tol)
+
+
+def tube(bm, pts3, radius, mat_index):
+    vs = [Vector(p) for p in pts3]
+    clean = [vs[0]]
+    for v in vs[1:]:
+        if (v - clean[-1]).length > 0.005:
+            clean.append(v)
+    vs = clean
+    n = len(vs)
+    T = [(vs[min(k + 1, n - 1)] - vs[max(k - 1, 0)]).normalized() for k in range(n)]
+    nrm = T[0].cross(Vector((0, 0, 1)))
+    if nrm.length < 1e-6:
+        nrm = Vector((1, 0, 0))
+    nrm.normalize()
+    rings = []
+    for k in range(n):
+        nrm = nrm - T[k] * nrm.dot(T[k])
+        if nrm.length < 1e-6:
+            nrm = T[k].orthogonal()
+        nrm.normalize()
+        bn = T[k].cross(nrm)
+        rings.append([bm.verts.new(vs[k] + radius * (math.cos(a) * nrm + math.sin(a) * bn))
+                      for a in (6.2832 * q / CABLE_SIDES for q in range(CABLE_SIDES))])
+    for r0, r1 in zip(rings, rings[1:]):
+        for q in range(CABLE_SIDES):
+            f = bm.faces.new((r0[q], r0[(q + 1) % CABLE_SIDES], r1[(q + 1) % CABLE_SIDES], r1[q]))
+            f.material_index = mat_index
+            f.smooth = True
+    for ring, rev in ((rings[0], True), (rings[-1], False)):
+        f = bm.faces.new(list(reversed(ring)) if rev else ring)
+        f.material_index = mat_index
+
+
+panels = sorted((g for g in C_MARK.objects if g["tag"] == "Panel"), key=lambda g: g.name)
+draped_names = {g.name for g in sorted(panels, key=lambda g: -g.location.length)[:DRAPED_PANELS]}
+cable_bm = bmesh.new()
+cable_info = {}
+BASE_Z = FLOOR_Z + CABLE_R
+for idx, panel in enumerate(panels):
+    draped = panel.name in draped_names
+    route = astar(panel, draped)
+    if route is None:
+        problems.append((panel.name, "no cable route to the printer"))
+        continue
+    pts = resample(chaikin(route, 3), 0.05 if draped else 0.1)
+    if draped:
+        pts = wobble(pts, 0.18, d_drape, idx, 0.12 + CABLE_R)
+    else:
+        pts = wobble(pts, 0.6, d_all, idx, FLOOR_CLEAR * 0.5 + CABLE_R)
+    # Start at the panel's rim (the cable plugs into its side), end on the collar.
+    inside = [k for k, p in enumerate(pts) if rect_distance(p[0], p[1], panel) < -0.04]
+    pts = pts[(inside[-1] + 1) if inside else 0:]
+    while len(pts) > 2 and math.hypot(*pts[-1]) < COLLAR_R1 + 0.02:
+        pts.pop()
+    ex, ey = pts[-1]
+    er = math.hypot(ex, ey)
+    lay = BASE_Z + 0.004 * idx
+    if draped:
+        zs, sup = drape_profile(pts, lay)
+    else:
+        zs = [lay] * len(pts)
+        pts, zs = add_loops(pts, zs, 1 + idx % 2, 100 + idx)
+    rim = pts[0]
+    dx, dy = rim[0] - panel.location.x, rim[1] - panel.location.y
+    dl = math.hypot(dx, dy) or 1.0
+    plug = (rim[0] - dx / dl * 0.08, rim[1] - dy / dl * 0.08)
+    pts3 = [(plug[0], plug[1], FLOOR_Z + 0.06)] + [(p[0], p[1], z) for p, z in zip(pts, zs)]
+    pts3.append((ex / er * (COLLAR_R1 - 0.12), ey / er * (COLLAR_R1 - 0.12), FLOOR_Z + COLLAR_H + 0.01))
+    pts3 = simplify(pts3, 0.006)
+    tube(cable_bm, pts3, CABLE_R, 2 if idx % 3 == 0 else (0 if draped else 1))
+    length = sum((Vector(b) - Vector(a)).length for a, b in zip(pts3, pts3[1:]))
+    info = {"draped": draped, "points": len(pts3), "length_m": round(length, 1)}
+    # Checks: floor cables clear of every footprint; draped cables never cross tall pieces or props,
+    # and wherever they are off the floor they stay within AIR_REACH of a support.
+    if any(math.hypot(*p) > FLOOR_R - 0.2 for p in pts):
+        problems.append((panel.name, "cable past the floor edge"))
+    if draped:
+        worst = 0.0
+        for p, z in zip(pts, zs):
+            if rect_distance(p[0], p[1], panel) <= 0:
+                continue
+            if any(not is_support(o) and o is not panel and rect_distance(p[0], p[1], o) < CABLE_R for o in near(*p)):
+                problems.append((panel.name, "draped cable crosses a tall piece or prop", [round(v, 2) for v in p]))
+                break
+            if z > lay + 0.05 and support_z(*p) is None:
+                d = min((rect_distance(p[0], p[1], o) for o in near(*p) if is_support(o)), default=9.0)
+                worst = max(worst, d)
+        info["max_air_reach_m"] = round(worst, 2)
+        info["max_height_m"] = round(max(zs) - FLOOR_Z, 2)
+        if worst > AIR_REACH:
+            problems.append((panel.name, "draped cable hangs in the open", round(worst, 2)))
+    else:
+        for p in pts:
+            if any(o is not panel and rect_distance(p[0], p[1], o) < CABLE_R for o in near(*p)):
+                problems.append((panel.name, "floor cable runs under a piece", [round(v, 2) for v in p]))
+                break
+    cable_info[panel.name] = info
+
+# Collar: low ring on the floor around the printer, where the cables plug in.
+segs = 72
+rings = []
+for rr, zz in ((COLLAR_R0, 0.0), (COLLAR_R0 + 0.03, COLLAR_H), (COLLAR_R1 - 0.03, COLLAR_H), (COLLAR_R1, 0.0)):
+    rings.append([cable_bm.verts.new((rr * math.cos(6.2832 * q / segs), rr * math.sin(6.2832 * q / segs), FLOOR_Z + zz))
+                  for q in range(segs)])
+for r0, r1 in zip(rings, rings[1:]):
+    for q in range(segs):
+        f = cable_bm.faces.new((r0[q], r1[q], r1[(q + 1) % segs], r0[(q + 1) % segs]))   # faces up/out
+        f.material_index = 3
+me = bpy.data.meshes.new("Arena_Cables")
+cable_bm.to_mesh(me)
+cable_bm.free()
+for m in M_CABLES + [M_COLLAR]:
+    me.materials.append(m)
+E_CABLES = bpy.data.objects.new("Arena_Cables", me)
+C_EXPORT.objects.link(E_CABLES)
+
 problems = sorted(set(problems))
 
 # ------------------------------------------------------------------ export meshes
@@ -792,7 +1171,7 @@ E_MAZE = join(maze_objs, "Arena_Maze", C_EXPORT)
 E_MAZE_COL = join(maze_objs, "Arena_Maze_collider", C_EXPORT, collider=True)
 E_WALL = join(encl_objs, "Arena_Enclosure_Wall", C_EXPORT)
 E_WALL_COL = join(encl_objs, "Arena_Enclosure_Wall_collider", C_EXPORT, collider=True)
-E_GLASS = disc("Arena_Ceiling_Glass", WALL_R, WALL_H, M_GLASS, C_EXPORT)
+# Ceiling: collider only. A visible glass sheet muted the scene colours (owner, 2026-11-28).
 E_GLASS_COL = disc("Arena_Ceiling_collider", WALL_R, WALL_H, None, C_EXPORT, segs=32, thick=0.2)
 for o in (E_MAZE_COL, E_WALL_COL, E_GLASS_COL):
     o.display_type = 'WIRE'
@@ -853,8 +1232,8 @@ if EXPORT and not problems:
     bpy.ops.wm.save_as_mainfile(filepath=ROOT + "blender/arena_environment.blend")
     with open(ROOT + "src/config/arenaLayout.ts", "w", encoding="utf-8", newline="\n") as fh:
         fh.write(spots_ts())
-    for fname, objs in (("arena_maze.glb", (E_MAZE, E_MAZE_COL)),
-                        ("arena_enclosure.glb", (E_WALL, E_WALL_COL, E_GLASS, E_GLASS_COL)),
+    for fname, objs in (("arena_maze.glb", (E_MAZE, E_MAZE_COL, E_CABLES)),
+                        ("arena_enclosure.glb", (E_WALL, E_WALL_COL, E_GLASS_COL)),
                         ("ammo_dump.glb", (E_AMMO,)),
                         ("activation_panel.glb", (E_PANEL,))):
         for o in scn.objects:
@@ -878,7 +1257,9 @@ result = {
     "spots_moved_m": {g.name: g["moved_m"] for g in C_MARK.objects if g["moved_m"]},
     "piece_tris": {k: P[k]["tris"] for k in ("ammo_dump", "activation_panel")},
     "maze_objects": len(maze_objs),
-    "tris": {o.name: tris(o) for o in (E_MAZE, E_MAZE_COL, E_WALL, E_WALL_COL, E_GLASS, E_GLASS_COL)},
+    "cables": cable_info,
+    "cable_tris": tris(E_CABLES),
+    "tris": {o.name: tris(o) for o in (E_MAZE, E_MAZE_COL, E_WALL, E_WALL_COL, E_GLASS_COL)},
     "maze_materials": [m.name for m in E_MAZE.data.materials],
     "wall_materials": [m.name for m in E_WALL.data.materials],
     "proto_sizes": {k: [round(x, 2) for x in v["size"]] + [v["tris"]] for k, v in P.items()},
