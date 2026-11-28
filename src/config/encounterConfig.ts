@@ -7,7 +7,7 @@ export const ENCOUNTER_CONFIG = {
   /** Doomsday Countdown for the whole encounter. GDD initial target: 5 minutes. PROVISIONAL */
   doomsdayMs: 5 * 60_000,
   /** Jam % added per successful hit. GDD: TBD. PROVISIONAL */
-  jamPerHit: 34, // TEMP DEBUG (was 4)
+  jamPerHit: 4,
   /** Jam meter thresholds that trigger Activation Phases (GDD §9.1: equal thirds). */
   stageThresholds: [100 / 3, (100 * 2) / 3],
   /** Panels lit (and needed) per Activation Phase: one per starting player.
@@ -38,7 +38,7 @@ export const AMMO_CONFIG = {
   /** GDD §5.3: each bundle gives three. */
   ammoPerBundle: 3,
   /** Paper each participant starts with. GDD: not specified. PROVISIONAL */
-  startingAmmo: 5, // TEMP DEBUG (was 3)
+  startingAmmo: 3,
   /** Firing cooldown. GDD §6.3: TBD. PROVISIONAL */
   throwCooldownMs: 400,
   /** A reported hit must match a server-approved throw this recent. */
