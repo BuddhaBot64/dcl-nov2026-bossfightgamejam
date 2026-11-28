@@ -14,6 +14,7 @@ export const EncounterState = engine.defineComponent('pjp:encounterState', {
   doomsdayEndsAt: Schemas.Int64, // server clock ms; 0 before the encounter starts
   panelsRequired: Schemas.Int,
   panelsActivated: Schemas.Int,
+  panelMask: Schemas.Int, // bit i set = panel i activated in the current Activation Phase
   startingPlayers: Schemas.Int,
   resultAt: Schemas.Int64 // when victory/failure happened
 })
@@ -31,7 +32,7 @@ export const PaperBundle = engine.defineComponent('pjp:paperBundle', {
   bundleId: Schemas.Int,
   available: Schemas.Boolean
 })
-export const BUNDLE_SYNC_BASE = 310 // 310..315
+export const BUNDLE_SYNC_BASE = 400 // 400..(400 + ammo dumps - 1); clear of 300/320
 
 /** One per player, created by the server (auto sync id); match on `address`. */
 export const PlayerHealth = engine.defineComponent('pjp:playerHealth', {

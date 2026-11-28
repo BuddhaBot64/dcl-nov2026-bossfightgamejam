@@ -3,6 +3,7 @@ import {
   Entity,
   engine,
   Material,
+  MeshCollider,
   MeshRenderer,
   Transform,
   TriggerArea,
@@ -10,26 +11,31 @@ import {
 } from '@dcl/sdk/ecs'
 import { isStateSyncronized } from '@dcl/sdk/network'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
-import {
-  BUNDLE_POSITIONS,
-  PLACEHOLDER_PANEL,
-  PRINTER_ENTITY_NAME,
-  PRINTER_HEAD_ENTITY_NAME
-} from '../config/encounterConfig'
+import { PRINTER_ENTITY_NAME, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
+import { AMMO_DUMPS, LAYOUT_WALL_HEIGHT, LAYOUT_WALL_THICKNESS, LAYOUT_WALLS, PANELS } from '../config/arenaLayout'
+import { getFloorPivot } from './rotationPrototype'
 import { encounterRoom, EncounterState, PaperBundle } from '../shared/encounterSchemas'
 
 // Client side of the encounter. Everything here only sends intent; the server
-// decides. Placeholders: the start button (until the lobby starts encounters in
-// Phase 4) and one static activation panel (until Phase 3's three panels).
+// decides. Layout placeholders (walls, ammo dumps, panels) come from
+// config/arenaLayout.ts and ride the rotating floor with the maze.
 
 export function currentEncounter() {
   for (const [, state] of engine.getEntitiesWith(EncounterState)) return state
   return undefined
 }
 
-function box(position: Vector3, scale: Vector3): Entity {
+const FLOOR_TOP = 0.18 // top of the floor surface the maze stands on
+
+/** A box riding the floor: `offset` is from the arena centre at floor angle 0. */
+function floorBox(offset: { x: number; z: number }, y: number, scale: Vector3, yaw = 0): Entity {
   const e = engine.addEntity()
-  Transform.create(e, { position, scale })
+  Transform.create(e, {
+    parent: getFloorPivot(),
+    position: Vector3.create(offset.x, y, offset.z),
+    rotation: Quaternion.fromEulerDegrees(0, (-yaw * 180) / Math.PI, 0),
+    scale
+  })
   MeshRenderer.setBox(e)
   return e
 }
@@ -38,35 +44,59 @@ function setGlow(e: Entity, color: Color4, intensity: number): void {
   Material.setPbrMaterial(e, { albedoColor: color, emissiveColor: color, emissiveIntensity: intensity })
 }
 
-/** Calls `inside(true/false)` as the local player enters/leaves a 2 m box. */
-function playerZone(x: number, z: number, inside: (on: boolean) => void): void {
+/** Calls `inside(true/false)` as the local player enters/leaves a 2 m box riding the floor. */
+function floorZone(offset: { x: number; z: number }, size: number, inside: (on: boolean) => void): void {
   const trigger = engine.addEntity()
-  Transform.create(trigger, { position: Vector3.create(x, 1, z), scale: Vector3.create(2, 2, 2) })
+  Transform.create(trigger, {
+    parent: getFloorPivot(),
+    position: Vector3.create(offset.x, 1, offset.z),
+    scale: Vector3.create(size, 2, size)
+  })
   TriggerArea.setBox(trigger, ColliderLayer.CL_MAIN_PLAYER)
   triggerAreaEventsSystem.onTriggerEnter(trigger, (e) => e.trigger?.entity === engine.PlayerEntity && inside(true))
   triggerAreaEventsSystem.onTriggerExit(trigger, (e) => e.trigger?.entity === engine.PlayerEntity && inside(false))
 }
 
+/** Placeholder walls from the owner's layout (red marks): solid, block players and paper spray. */
+function buildLayoutWalls(): void {
+  for (const w of LAYOUT_WALLS) {
+    const dx = w.b.x - w.a.x
+    const dz = w.b.z - w.a.z
+    const wall = floorBox(
+      { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 },
+      FLOOR_TOP + LAYOUT_WALL_HEIGHT / 2,
+      Vector3.create(Math.hypot(dx, dz) + 0.3, LAYOUT_WALL_HEIGHT, LAYOUT_WALL_THICKNESS),
+      Math.atan2(dz, dx)
+    )
+    Material.setPbrMaterial(wall, { albedoColor: Color4.create(0.55, 0.6, 0.7, 1), roughness: 0.9, metallic: 0 })
+    // Physics only: a pointer collider would swallow throw clicks aimed past it.
+    MeshCollider.setBox(wall, ColliderLayer.CL_PHYSICS)
+  }
+}
+
 export function setupEncounterClient(): void {
-  // Paper bundles: shown while available; standing on one keeps asking the
-  // server (whose copy of our position lags) until it is ours or gone.
-  const bundleBoxes = BUNDLE_POSITIONS.map((p) => {
-    const b = box(Vector3.create(p.x, 0.45, p.z), Vector3.create(0.7, 0.35, 0.5))
+  buildLayoutWalls()
+
+  // Paper bundles at the ammo dumps: shown while available; standing on one
+  // keeps asking the server (whose copy of our position lags) until it is ours
+  // or gone.
+  const bundleBoxes = AMMO_DUMPS.map((p) => {
+    const b = floorBox(p, FLOOR_TOP + 0.2, Vector3.create(0.7, 0.35, 0.5))
     setGlow(b, Color4.create(0.95, 0.95, 0.9, 1), 0.3)
     return b
   })
   const onBundle = new Set<number>()
-  BUNDLE_POSITIONS.forEach((p, i) => playerZone(p.x, p.z, (on) => (on ? onBundle.add(i) : onBundle.delete(i))))
+  AMMO_DUMPS.forEach((p, i) => floorZone(p, 2, (on) => (on ? onBundle.add(i) : onBundle.delete(i))))
 
-  // Placeholder activation panel.
-  const panel = box(Vector3.create(PLACEHOLDER_PANEL.x, 0.25, PLACEHOLDER_PANEL.z), Vector3.create(2, 0.1, 2))
-  let onPanel = false
-  playerZone(PLACEHOLDER_PANEL.x, PLACEHOLDER_PANEL.z, (on) => (onPanel = on))
+  // Activation panels from the layout (green marks).
+  const panels = PANELS.map((p) => floorBox(p, FLOOR_TOP + 0.05, Vector3.create(2.2, 0.08, 2.2)))
+  const onPanel = new Set<number>()
+  PANELS.forEach((p, i) => floorZone(p, 2.2, (on) => (on ? onPanel.add(i) : onPanel.delete(i))))
 
   encounterRoom.onMessage('encounterEvent', (data) => console.log(`[CLIENT] encounter ${data.kind}: ${data.detail}`))
 
   let lastRequest = 0
-  let lastPanelLook = ''
+  const panelLooks: string[] = PANELS.map(() => '')
   let head: Entity | null = null
   let printer: Entity | null = null
   let lastVictoryAt = 0
@@ -97,18 +127,34 @@ export function setupEncounterClient(): void {
           lastRequest = now
         }
       }
-      if (awaitingPanel && onPanel) {
-        encounterRoom.send('activatePanel', { panelId: 0 })
-        lastRequest = now
+      for (const i of onPanel) {
+        if (awaitingPanel && !(e!.panelMask & (1 << i))) {
+          encounterRoom.send('activatePanel', { panelId: i })
+          lastRequest = now
+        }
       }
     }
 
-    // Panel lit while it is needed.
-    const panelLook = awaitingPanel ? 'lit' : 'dim'
-    if (panelLook !== lastPanelLook) {
-      lastPanelLook = panelLook
-      setGlow(panel, awaitingPanel ? Color4.create(1, 0.85, 0.1, 1) : Color4.create(0.35, 0.32, 0.2, 1), awaitingPanel ? 1.2 : 0.1)
-    }
+    // Panels (GDD §10.2): during an Activation Phase the not-yet-activated
+    // panels blink one after another to guide players; activated ones stay lit.
+    const mask = e?.panelMask ?? 0
+    const waiting = PANELS.map((_, i) => i).filter((i) => !(mask & (1 << i)))
+    const focus = waiting.length > 0 ? waiting[Math.floor(now / 600) % waiting.length] : -1
+    panels.forEach((panel, i) => {
+      const look = !(e?.phase === 'activation')
+        ? 'idle'
+        : mask & (1 << i)
+          ? 'done'
+          : awaitingPanel && i === focus
+            ? 'focus'
+            : 'waiting'
+      if (look === panelLooks[i]) return
+      panelLooks[i] = look
+      if (look === 'idle') setGlow(panel, Color4.create(0.2, 0.45, 0.25, 1), 0.15)
+      if (look === 'waiting') setGlow(panel, Color4.create(0.35, 0.8, 0.3, 1), 0.5)
+      if (look === 'focus') setGlow(panel, Color4.create(0.75, 1, 0.2, 1), 2)
+      if (look === 'done') setGlow(panel, Color4.create(0.2, 0.9, 1, 1), 1.5)
+    })
 
     // The printer's head swivels to face the camera (model notes).
     if (!head) head = engine.getEntityOrNullByName(PRINTER_HEAD_ENTITY_NAME)
