@@ -2,6 +2,8 @@ import { engine, MainCamera, Transform, VirtualCamera } from '@dcl/sdk/ecs'
 import { Quaternion, Vector3 } from '@dcl/sdk/math'
 
 const ARENA_CENTER = Vector3.create(24, 0.6, 24)
+/** Extra pull of the camera aim toward the player at the far south edge (owner request). */
+const SOUTH_EXTRA_FOCUS = 0.25
 
 function clampToParcel(value: number): number {
   return Math.max(0.5, Math.min(47.5, value))
@@ -34,11 +36,17 @@ export function setupCameraPrototype(): void {
     const dx = player ? player.position.x - ARENA_CENTER.x : 0
     const dz = player ? player.position.z - ARENA_CENTER.z : 0
     const separation = Math.sqrt(dx * dx + dz * dz)
+    // The camera can't go south of the scene edge, so near the south edge it
+    // would sit almost above the player while looking north and lose them.
+    // South of the printer only, aim progressively closer to the player
+    // (halfway -> 75% of the way at the edge), tilting the view down.
+    const southness = Math.max(0, Math.min(1, -dz / 23))
+    const toPlayer = 0.5 + SOUTH_EXTRA_FOCUS * southness
     const focus = player
       ? Vector3.create(
-          (player.position.x + ARENA_CENTER.x) / 2,
-          (player.position.y + ARENA_CENTER.y) / 2,
-          (player.position.z + ARENA_CENTER.z) / 2
+          ARENA_CENTER.x + (player.position.x - ARENA_CENTER.x) * toPlayer,
+          ARENA_CENTER.y + (player.position.y - ARENA_CENTER.y) * toPlayer,
+          ARENA_CENTER.z + (player.position.z - ARENA_CENTER.z) * toPlayer
         )
       : ARENA_CENTER
     const zoomOffset = 5 + separation * 0.25
