@@ -3,7 +3,7 @@ import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
 import { ARENA_PANELS } from '../config/arenaLayout'
-import { ARENA_CENTER_X, ARENA_CENTER_Z, distanceToFloorSpot, FloorMotion, floorSettlesAt, reanchorFloor, RING_ANGULAR_SPEED } from '../shared/arenaFloor'
+import { ARENA_CENTER_X, ARENA_CENTER_Z, distanceToFloorSpot, FloorMotion, floorSettlesAt, reanchorFloor, floorSpeedForStage } from '../shared/arenaFloor'
 import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from '../shared/encounterSchemas'
 
 // Server-authoritative encounter state machine:
@@ -84,9 +84,10 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
   function enter(phase: EncounterPhase, detail: string): void {
     EncounterState.getMutable(entity).phase = phase
     // The floor (and the fire walls, which follow it) turns only during a
-    // stage: it speeds up when the battle starts or resumes and slows to a stop
-    // for activation, results and resets, always with the same ramp.
-    steerFloor(phase === 'stage' ? RING_ANGULAR_SPEED : 0)
+    // stage, at that stage's speed (Stage 1 still): it speeds up when Stage 2/3
+    // starts or resumes and slows to a stop for activation, results and resets,
+    // always with the same ramp. Callers set the stage before enter('stage').
+    steerFloor(phase === 'stage' ? floorSpeedForStage(EncounterState.get(entity).stage) : 0)
     event(phase, detail)
   }
 

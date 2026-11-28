@@ -13,7 +13,17 @@ export const ARENA_CENTER_X = 24
 export const ARENA_CENTER_Z = 24
 /** TEST ONLY: hold the floor (and fire walls) still so panels stay put for photos. Must be false in normal play. */
 const DEBUG_FLOOR_HALTED = false
-export const RING_ANGULAR_SPEED = DEBUG_FLOOR_HALTED ? 0 : 0.12 // rad/s, owner-approved Stage 2 trial speed (the "designated" speed)
+/**
+ * Floor speed per stage, rad/s anticlockwise (GDD §8.4 / §9): Stage 1 still,
+ * Stage 2 slow (0.12, the owner-approved trial speed), Stage 3 faster (0.16, PROVISIONAL).
+ * The fire walls follow the floor, so they turn at the same rate the other way.
+ */
+export const STAGE_FLOOR_SPEEDS: number[] = DEBUG_FLOOR_HALTED ? [0, 0, 0] : [0, 0.12, 0.16]
+export function floorSpeedForStage(stage: number): number {
+  return STAGE_FLOOR_SPEEDS[Math.min(Math.max(stage, 1), STAGE_FLOOR_SPEEDS.length) - 1]
+}
+/** Fire walls exist from Stage 2 on (GDD §8.1); Stage 1 and its activation have none. */
+export const FIRE_WALLS_FROM_STAGE = 2
 /** How quickly the floor slows to a stop / gets back up to speed, rad/s². PROVISIONAL (0.12 rad/s in 3 s). */
 export const FLOOR_ACCELERATION = 0.04
 const TWO_PI = Math.PI * 2
@@ -32,6 +42,11 @@ function motion(): FloorMotion | undefined {
   if (stateEntity === undefined) return undefined
   const s = EncounterState.get(stateEntity)
   return { angle0: s.floorAngle0, speed0: s.floorSpeed0, target: s.floorTarget, since: Number(s.floorSince) }
+}
+
+/** Current encounter stage (1..3); 1 until the encounter state has arrived. */
+export function currentStage(): number {
+  return motion() !== undefined && stateEntity !== undefined ? EncounterState.get(stateEntity).stage : 1
 }
 
 /** Seconds the floor needs to go from its anchored speed to its target. */

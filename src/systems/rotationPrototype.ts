@@ -14,7 +14,7 @@ import {
 import { inputSystem, triggerAreaEventsSystem } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { setupArenaEnvironment } from './arenaEnvironment'
-import { currentFloorAngle, currentFloorSpeed } from '../shared/arenaFloor'
+import { currentFloorAngle, currentFloorSpeed, currentStage, FIRE_WALLS_FROM_STAGE } from '../shared/arenaFloor'
 
 export { currentFloorAngle }
 
@@ -24,6 +24,8 @@ const FLOOR_RADIUS = 23
 const TWO_PI = Math.PI * 2
 const FIRE_WALL_COUNT = 3
 const FIRE_WALL_RADIUS = 12
+/** Fire walls rise out of the floor over this long when Stage 2 starts (and sink on reset). PROVISIONAL */
+const FIRE_WALL_RISE_SECONDS = 1.5
 
 // Floor-carry controller. The avatar's response to a continuous force is
 // roughly "speed = force / CARRY_DRAG"; CARRY_DRAG comes from the earlier hand
@@ -114,10 +116,14 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
   // Fire walls: separate assembly rotating clockwise. Damage triggers only, no
   // physical collider (owner request).
   const fireWalls: FireWall[] = []
+  // 0 = sunk below the floor (Stage 1, resets), 1 = fully up and dangerous.
+  // They rise out of the floor when Stage 2 starts, so nobody is hit by a wall
+  // popping up on top of them without warning.
+  let wallRise = 0
   for (let i = 0; i < FIRE_WALL_COUNT; i++) {
     const angle = (i * TWO_PI) / FIRE_WALL_COUNT
     const wall = engine.addEntity()
-    Transform.create(wall, { scale: Vector3.create(24, 3, 0.45) })
+    Transform.create(wall, { position: Vector3.create(CENTER_X, -20, CENTER_Z), scale: Vector3.create(24, 3, 0.45) })
     MeshRenderer.setBox(wall)
     Material.setPbrMaterial(wall, {
       albedoColor: Color4.create(1, 0.16, 0.04, 1),
@@ -126,11 +132,11 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
     })
 
     const trigger = engine.addEntity()
-    Transform.create(trigger, { scale: Vector3.create(24, 3, 0.8) })
+    Transform.create(trigger, { position: Vector3.create(CENTER_X, -20, CENTER_Z), scale: Vector3.create(24, 3, 0.8) })
     TriggerArea.setBox(trigger, ColliderLayer.CL_MAIN_PLAYER)
     // Damage itself is decided by the server (health module, 50 HP per GDD).
     triggerAreaEventsSystem.onTriggerEnter(trigger, (result) => {
-      if (result.trigger?.entity === engine.PlayerEntity) onFireWallContact?.()
+      if (wallRise >= 1 && result.trigger?.entity === engine.PlayerEntity) onFireWallContact?.()
     })
 
     fireWalls.push({ entity: wall, trigger, baseAngle: angle })
@@ -152,19 +158,23 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
     const floorAngle = currentFloorAngle()
     Transform.getMutable(floorPivot).rotation = yawFromAngle(floorAngle)
 
+    const wallsWanted = currentStage() >= FIRE_WALLS_FROM_STAGE
+    const previousRise = wallRise
+    wallRise = Math.min(1, Math.max(0, wallRise + (wallsWanted ? 1 : -1) * (dt / FIRE_WALL_RISE_SECONDS)))
+    const moving = wallRise > 0 || previousRise > 0
     for (const wall of fireWalls) {
+      if (!moving) break
       const angle = wall.baseAngle - floorAngle
-      const position = Vector3.create(
-        CENTER_X + Math.cos(angle) * FIRE_WALL_RADIUS,
-        1.55,
-        CENTER_Z + Math.sin(angle) * FIRE_WALL_RADIUS
-      )
+      const x = CENTER_X + Math.cos(angle) * FIRE_WALL_RADIUS
+      const z = CENTER_Z + Math.sin(angle) * FIRE_WALL_RADIUS
       const rotation = yawFromAngle(angle)
+      // Rising: the wall slides up out of the floor (top starts at floor level).
       const wallTransform = Transform.getMutable(wall.entity)
-      wallTransform.position = position
+      wallTransform.position = Vector3.create(x, 1.55 - (1 - wallRise) * 3.2, z)
       wallTransform.rotation = rotation
+      // The damage trigger stays far below the floor until the wall is fully up.
       const triggerTransform = Transform.getMutable(wall.trigger)
-      triggerTransform.position = position
+      triggerTransform.position = Vector3.create(x, wallRise >= 1 ? 1.55 : -20, z)
       triggerTransform.rotation = rotation
     }
 
