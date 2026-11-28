@@ -56,7 +56,7 @@ export function floorSettlesAt(m: FloorMotion): number {
 
 /** The motion to store when the floor should now head for `target`, starting from where it is. */
 export function reanchorFloor(current: FloorMotion | undefined, target: number, now: number): FloorMotion {
-  const { angle, speed } = current ? floorStateAt(current, now) : { angle: 0, speed: RING_ANGULAR_SPEED }
+  const { angle, speed } = current ? floorStateAt(current, now) : { angle: 0, speed: 0 }
   return { angle0: ((angle % TWO_PI) + TWO_PI) % TWO_PI, speed0: speed, target, since: now }
 }
 

@@ -68,7 +68,8 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
   EncounterState.validateBeforeChange((change) => change.senderAddress === AUTH_SERVER_PEER_ID)
 
   const entity = engine.addEntity()
-  EncounterState.create(entity, { ...initialState(), ...floorFields(reanchorFloor(undefined, RING_ANGULAR_SPEED, Date.now())) })
+  // The floor starts still; it only turns while a battle stage is running.
+  EncounterState.create(entity, { ...initialState(), ...floorFields({ angle0: 0, speed0: 0, target: 0, since: Date.now() }) })
   syncEntity(entity, [EncounterState.componentId], ENCOUNTER_SYNC_ID)
 
   function event(kind: string, detail: string): void {
@@ -90,11 +91,26 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
 
   function enter(phase: EncounterPhase, detail: string): void {
     EncounterState.getMutable(entity).phase = phase
-    // The floor (and the fire walls, which follow it) slows to a stop for an
-    // activation phase and speeds back up to the designated speed afterwards.
-    steerFloor(phase === 'activation' ? 0 : RING_ANGULAR_SPEED)
+    // The floor (and the fire walls, which follow it) turns only during a
+    // stage: it speeds up when the battle starts or resumes and slows to a stop
+    // for activation, results and resets, always with the same ramp.
+    steerFloor(phase === 'stage' ? RING_ANGULAR_SPEED : 0)
     event(phase, detail)
   }
+
+  /** Back to 'ready' with everything cleared; the floor slows to a stop from where it is. */
+  function resetEncounter(kind: string, detail: string): void {
+    const floor = reanchorFloor(floorMotion(), 0, Date.now())
+    EncounterState.createOrReplace(entity, { ...initialState(), ...floorFields(floor) })
+    emptySince = 0
+    event(kind, detail)
+  }
+
+  // Battle with nobody in the arena (everyone reloaded or left): stop it once
+  // the arena has stayed empty for emptyArenaGraceMs (the server's copy of
+  // player positions lags, and deploy/respawn teleports take a moment).
+  let emptySince = 0
+  let lastEmptyCheck = 0
 
   function clearPanels(): void {
     const s = EncounterState.getMutable(entity)
@@ -174,6 +190,17 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
   engine.addSystem(safe('encounterSystem', () => {
     const s = EncounterState.get(entity)
     const now = Date.now()
+    const inBattle = s.phase === 'stage' || s.phase === 'activation'
+    if (!inBattle) emptySince = 0
+    else if (now - lastEmptyCheck >= 500) {
+      lastEmptyCheck = now
+      if (playersInArena().length > 0) emptySince = 0
+      else if (emptySince === 0) emptySince = now
+      else if (now - emptySince >= ENCOUNTER_CONFIG.emptyArenaGraceMs) {
+        resetEncounter('abandoned', `no players left in the arena at jam ${s.jam.toFixed(1)}%; battle stopped`)
+        return
+      }
+    }
     if (s.phase === 'countdown' && now >= Number(s.countdownEndsAt)) {
       const m = EncounterState.getMutable(entity)
       m.stage = 1
@@ -211,9 +238,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
       shufflePanels(now)
       event('panelsMoved', `mask ${EncounterState.get(entity).panelsLitMask.toString(2)}`)
     } else if ((s.phase === 'victory' || s.phase === 'failure') && now - Number(s.resultAt) >= ENCOUNTER_CONFIG.resultShowMs) {
-      // Full reset; the floor carries on from where it is.
-      EncounterState.createOrReplace(entity, { ...initialState(), ...floorFields(floorMotion()) })
-      event('ready', 'encounter reset')
+      resetEncounter('ready', 'encounter reset')
     }
   }))
 

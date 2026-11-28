@@ -78,6 +78,10 @@ function respawnSpot(): Vector3 {
   )
 }
 
+/** Arena extent: inside the perimeter wall, below the lounge (matches the server's participant check). */
+const ARENA_RADIUS = 23.5
+const ARENA_MAX_Y = 6
+
 export function setupHealth(): void {
   let frozen = false
   let lastRespawnCount = -1
@@ -91,8 +95,14 @@ export function setupHealth(): void {
       lastHp = h.hp
     }
 
+    // Knockout, pins and respawns only apply to a player in the arena. Someone
+    // who reloaded mid-knockout is in the lounge now and must stay there (seen
+    // in the 2-player test 2026-11-28: the respawn teleported them back in).
+    const p = Transform.getOrNull(engine.PlayerEntity)?.position
+    const inArena = !!p && p.y < ARENA_MAX_Y && Math.hypot(p.x - ARENA_CENTER.x, p.z - ARENA_CENTER.z) < ARENA_RADIUS
+
     // Freeze while knocked out or pinned (gravity and the floor still carry the avatar).
-    const shouldFreeze = Number(h.knockedOutUntil) > serverNow() || isPinned()
+    const shouldFreeze = inArena && (Number(h.knockedOutUntil) > serverNow() || isPinned())
     if (shouldFreeze !== frozen) {
       frozen = shouldFreeze
       if (shouldFreeze) InputModifier.createOrReplace(engine.PlayerEntity, { mode: InputModifier.Mode.Standard({ disableAll: true }) })
@@ -100,7 +110,7 @@ export function setupHealth(): void {
     }
 
     // Respawn: the server bumped respawnCount -> move to a safe spot.
-    if (lastRespawnCount >= 0 && h.respawnCount !== lastRespawnCount) {
+    if (lastRespawnCount >= 0 && h.respawnCount !== lastRespawnCount && inArena) {
       const spot = respawnSpot()
       console.log(`[CLIENT] respawning at (${spot.x.toFixed(1)}, ${spot.z.toFixed(1)})`)
       void movePlayerTo({ newRelativePosition: spot, cameraTarget: Vector3.create(ARENA_CENTER.x, 1, ARENA_CENTER.z) })

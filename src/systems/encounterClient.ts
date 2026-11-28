@@ -26,10 +26,11 @@ function setGlow(e: Entity, color: Color4, intensity: number): void {
 const PANEL_IDLE = Color4.create(0.07, 0.09, 0.1, 1)
 /** Lit panels pulse neon green so players can find them (owner request, replaces blinking). */
 // The base colour pulses too: in sunlight the albedo dominates, so a glow-only pulse barely shows.
-const PANEL_NEON_DIM = Color4.create(0.01, 0.18, 0.02, 1)
+const PANEL_NEON_DIM = PANEL_IDLE // "off" end of the pulse looks like an unlit panel
 const PANEL_NEON = Color4.create(0.1, 0.9, 0.12, 1)
-const PANEL_PULSE_MS = 900
-const PANEL_PULSE_MIN = 0.15
+/** One full pulse, off -> fully lit -> off (owner request 2026-11-28). */
+const PANEL_PULSE_MS = 2_500
+const PANEL_PULSE_MIN = 0
 const PANEL_PULSE_MAX = 0.9
 /** Activated: steady softer green, not pulsing. */
 const PANEL_DONE = Color4.create(0.15, 0.45, 0.2, 1)

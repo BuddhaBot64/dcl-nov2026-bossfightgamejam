@@ -17,6 +17,8 @@ export const ENCOUNTER_CONFIG = {
   panelShuffleMs: 7_000,
   /** Activation fails this long after the panels light; jam reverts to the start of the stage just played. Owner decision 2026-11-28. */
   activationTimeoutMs: 14_000,
+  /** The battle stops (full reset) once the arena has had no players for this long. Owner rule 2026-11-28. */
+  emptyArenaGraceMs: 3_000,
   /** How long the victory/failure result stays up before the encounter resets. PROVISIONAL */
   resultShowMs: 8_000,
   /** Minimum gap between one player's accepted hits (server-side guard). */
