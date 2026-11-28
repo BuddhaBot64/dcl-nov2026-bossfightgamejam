@@ -19,6 +19,13 @@ export const ENCOUNTER_CONFIG = {
   activationTimeoutMs: 14_000,
   /** The battle stops (full reset) once the arena has had no players for this long. Owner rule 2026-11-28. */
   emptyArenaGraceMs: 3_000,
+  /** Stage 3: the floor (and so the fire walls) reverses direction at random moments.
+   *  Owner request 2026-11-28. The gap is measured from the end of the previous reversal; one reversal
+   *  is a single ramp from full speed one way to full speed the other at reversalAccel rad/s²
+   *  (normal stops/starts use 0.04). Owner 2026-11-28: twice as fast as the first try (0.12), so 0.24 takes
+   *  0.16 rad/s to 0 in ~0.67 s and back up in ~0.67 s. The printer screen shows FLOOR REVERSING from
+   *  warningMs before the reversal until the floor is back to full speed. */
+  stage3Reversal: { minGapMs: 6_000, maxGapMs: 12_000, reversalAccel: 0.24, warningMs: 1_500 },
   /** How long the victory/failure result stays up before the encounter resets. PROVISIONAL */
   resultShowMs: 8_000,
   /** Minimum gap between one player's accepted hits (server-side guard). */

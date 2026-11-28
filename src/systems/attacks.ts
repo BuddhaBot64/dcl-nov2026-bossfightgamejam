@@ -12,7 +12,8 @@ import {
   Transform
 } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
-import { ARENA_CENTER, ATTACK_CONFIG, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
+import { ARENA_CENTER, ATTACK_CONFIG, ENCOUNTER_CONFIG, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
+import { floorReversingNow } from '../shared/arenaFloor'
 import { sprayFanAngles, stapleLineAngles } from '../shared/attackPatterns'
 import { AttackState } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
@@ -27,6 +28,7 @@ const SCREEN_TEXT: Record<string, string> = {
   paperSpray: 'PAPER FEED\nERROR',
   stapleBurst: 'STAPLE\nOVERLOAD',
   toner: 'TONER LEVELS\nCRITICAL',
+  floorReverse: 'FLOOR\nREVERSING',
   victory: 'PAPER JAM\nSYSTEM FAILURE',
   failure: 'DOOMSDAY\nCOMPLETE'
 }
@@ -34,6 +36,7 @@ const SCREEN_COLOR: Record<string, Color4> = {
   paperSpray: Color4.create(1, 1, 1, 1),
   stapleBurst: Color4.create(1, 0.75, 0.1, 1),
   toner: Color4.create(0.6, 0.2, 1, 1),
+  floorReverse: Color4.create(1, 0.45, 0.05, 1),
   victory: Color4.create(1, 0.2, 0.15, 1),
   failure: Color4.create(0.2, 1, 0.4, 1)
 }
@@ -158,9 +161,16 @@ export function setupAttacks(): void {
 
     // Screen: warning text during telegraph and attack.
     // The result takes over the screen; otherwise show the current attack's warning.
-    const phase = currentEncounter()?.phase
+    // A Stage 3 floor reversal warning outranks the attack warning: it shows
+    // warningMs before the reversal and until the floor is back to full speed.
+    const encounter = currentEncounter()
+    const phase = encounter?.phase
+    const reverseAt = Number(encounter?.floorReverseAt ?? 0)
+    const reversing = phase === 'stage' &&
+      ((reverseAt > 0 && now >= reverseAt - ENCOUNTER_CONFIG.stage3Reversal.warningMs) || floorReversingNow(now))
     const showing = phase === 'victory' || phase === 'failure'
       ? phase
+      : reversing ? 'floorReverse'
       : active && now >= active.telegraphAt && now <= active.endsAt ? active.kind : ''
     if (screen && screenText && showing !== lastScreen) {
       lastScreen = showing

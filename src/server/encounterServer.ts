@@ -3,7 +3,7 @@ import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
 import { ARENA_PANELS } from '../config/arenaLayout'
-import { ARENA_CENTER_X, ARENA_CENTER_Z, distanceToFloorSpot, FloorMotion, floorSettlesAt, reanchorFloor, floorSpeedForStage } from '../shared/arenaFloor'
+import { ARENA_CENTER_X, ARENA_CENTER_Z, distanceToFloorSpot, FloorMotion, floorSettlesAt, reanchorFloor, floorSpeedForStage, FLOOR_ACCELERATION } from '../shared/arenaFloor'
 import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from '../shared/encounterSchemas'
 
 // Server-authoritative encounter state machine:
@@ -61,7 +61,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
 
   const entity = engine.addEntity()
   // The floor starts still; it only turns while a battle stage is running.
-  EncounterState.create(entity, { ...initialState(), ...floorFields({ angle0: 0, speed0: 0, target: 0, since: Date.now() }) })
+  EncounterState.create(entity, { ...initialState(), ...floorFields({ angle0: 0, speed0: 0, target: 0, accel: FLOOR_ACCELERATION, since: Date.now() }) })
   syncEntity(entity, [EncounterState.componentId], ENCOUNTER_SYNC_ID)
 
   function event(kind: string, detail: string): void {
@@ -71,14 +71,35 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
 
   function floorMotion(): FloorMotion {
     const s = EncounterState.get(entity)
-    return { angle0: s.floorAngle0, speed0: s.floorSpeed0, target: s.floorTarget, since: Number(s.floorSince) }
+    return { angle0: s.floorAngle0, speed0: s.floorSpeed0, target: s.floorTarget, accel: s.floorAccel || FLOOR_ACCELERATION, since: Number(s.floorSince) }
   }
 
   /** The floor heads for `target` from wherever it is now (no jump). */
-  function steerFloor(target: number): void {
+  function steerFloor(target: number, accel = FLOOR_ACCELERATION): void {
     const current = floorMotion()
     if (current.target === target) return
-    Object.assign(EncounterState.getMutable(entity), floorFields(reanchorFloor(current, target, Date.now())))
+    Object.assign(EncounterState.getMutable(entity), floorFields(reanchorFloor(current, target, Date.now(), accel)))
+  }
+
+  // Stage 3 direction changes (server-local schedule; clients only see the
+  // resulting floor ramp). 0 = none scheduled.
+  // Synced as floorReverseAt so clients can warn on the printer screen.
+  let nextReversalAt = 0
+  function setNextReversal(at: number): void {
+    nextReversalAt = Math.round(at)
+    EncounterState.getMutable(entity).floorReverseAt = nextReversalAt
+  }
+  function scheduleReversal(after: number): void {
+    const { minGapMs, maxGapMs } = ENCOUNTER_CONFIG.stage3Reversal
+    setNextReversal(after + minGapMs + Math.random() * (maxGapMs - minGapMs))
+  }
+  /** Turn the floor round: one fast ramp through a stop to the same speed the other way. */
+  function reverseFloor(now: number): void {
+    const current = floorMotion()
+    steerFloor(-current.target, ENCOUNTER_CONFIG.stage3Reversal.reversalAccel)
+    const settles = floorSettlesAt(floorMotion())
+    scheduleReversal(settles)
+    event('floorReversed', `floor now heading for ${(-current.target).toFixed(2)} rad/s; settles in ${((settles - now) / 1000).toFixed(1)} s`)
   }
 
   function enter(phase: EncounterPhase, detail: string): void {
@@ -87,7 +108,11 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     // stage, at that stage's speed (Stage 1 still): it speeds up when Stage 2/3
     // starts or resumes and slows to a stop for activation, results and resets,
     // always with the same ramp. Callers set the stage before enter('stage').
-    steerFloor(phase === 'stage' ? floorSpeedForStage(EncounterState.get(entity).stage) : 0)
+    const stage = EncounterState.get(entity).stage
+    steerFloor(phase === 'stage' ? floorSpeedForStage(stage) : 0)
+    // Stage 3 reverses at random moments, counted from when it is up to speed.
+    if (phase === 'stage' && stage >= 3) scheduleReversal(floorSettlesAt(floorMotion()))
+    else setNextReversal(0)
     event(phase, detail)
   }
 
@@ -96,6 +121,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     const floor = reanchorFloor(floorMotion(), 0, Date.now())
     EncounterState.createOrReplace(entity, { ...initialState(), ...floorFields(floor) })
     emptySince = 0
+    nextReversalAt = 0 // initialState() already cleared floorReverseAt
     event(kind, detail)
   }
 
@@ -221,6 +247,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     }
     // Lit panels: track who stands on them; completes the activation when all are held.
     if (s.phase === 'activation' && Number(s.panelsLitAt) > 0 && now < Number(s.activationEndsAt) && updatePanelOccupancy(now)) return
+    if (s.phase === 'stage' && nextReversalAt > 0 && now >= nextReversalAt) reverseFloor(now)
     if (s.phase === 'countdown' && now >= Number(s.countdownEndsAt)) {
       const m = EncounterState.getMutable(entity)
       m.stage = 1
@@ -284,12 +311,13 @@ function shuffled<T>(items: T[]): T[] {
 
 /** Int64 fields must be whole numbers (a fraction crashes the Multiplayer Server). */
 function floorFields(m: FloorMotion) {
-  return { floorAngle0: m.angle0, floorSpeed0: m.speed0, floorTarget: m.target, floorSince: Math.round(m.since) }
+  return { floorAngle0: m.angle0, floorSpeed0: m.speed0, floorTarget: m.target, floorAccel: m.accel, floorSince: Math.round(m.since) }
 }
 
 function initialState() {
   return {
     phase: 'ready',
+    floorReverseAt: 0,
     stage: 1,
     jam: 0,
     countdownEndsAt: 0,

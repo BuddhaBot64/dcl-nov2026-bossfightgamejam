@@ -23,11 +23,13 @@ export const EncounterState = engine.defineComponent('pjp:encounterState', {
   startingPlayers: Schemas.Int,
   resultAt: Schemas.Int64, // when victory/failure happened
   // Floor motion (see shared/arenaFloor.ts): angle and speed at floorSince,
-  // then constant acceleration toward floorTarget. All Int64s are whole ms.
+  // then constant acceleration (floorAccel) toward floorTarget. All Int64s are whole ms.
   floorAngle0: Schemas.Number,
   floorSpeed0: Schemas.Number,
   floorTarget: Schemas.Number,
-  floorSince: Schemas.Int64
+  floorAccel: Schemas.Number, // rad/s² for this ramp (0 = FLOOR_ACCELERATION); Stage 3 reversals ramp faster
+  floorSince: Schemas.Int64,
+  floorReverseAt: Schemas.Int64 // Stage 3: next scheduled direction change (server time), 0 = none; drives the printer-screen warning
 })
 
 export const ENCOUNTER_SYNC_ID = 300

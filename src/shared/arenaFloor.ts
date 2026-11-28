@@ -28,7 +28,8 @@ export const FIRE_WALLS_FROM_STAGE = 2
 export const FLOOR_ACCELERATION = 0.04
 const TWO_PI = Math.PI * 2
 
-export type FloorMotion = { angle0: number; speed0: number; target: number; since: number }
+/** accel: rad/s² used for this ramp (normal stops/starts use FLOOR_ACCELERATION, Stage 3 reversals are faster). */
+export type FloorMotion = { angle0: number; speed0: number; target: number; accel: number; since: number }
 
 let stateEntity: Entity | undefined
 function motion(): FloorMotion | undefined {
@@ -41,7 +42,7 @@ function motion(): FloorMotion | undefined {
   }
   if (stateEntity === undefined) return undefined
   const s = EncounterState.get(stateEntity)
-  return { angle0: s.floorAngle0, speed0: s.floorSpeed0, target: s.floorTarget, since: Number(s.floorSince) }
+  return { angle0: s.floorAngle0, speed0: s.floorSpeed0, target: s.floorTarget, accel: s.floorAccel || FLOOR_ACCELERATION, since: Number(s.floorSince) }
 }
 
 /** Current encounter stage (1..3); 1 until the encounter state has arrived. */
@@ -51,14 +52,14 @@ export function currentStage(): number {
 
 /** Seconds the floor needs to go from its anchored speed to its target. */
 function rampSeconds(m: FloorMotion): number {
-  return Math.abs(m.target - m.speed0) / FLOOR_ACCELERATION
+  return Math.abs(m.target - m.speed0) / m.accel
 }
 
 /** Floor angle (radians, anticlockwise positive) and speed at server time `now`. */
 export function floorStateAt(m: FloorMotion, now: number): { angle: number; speed: number } {
   const t = Math.max(0, (now - m.since) / 1000)
   const ramp = rampSeconds(m)
-  const accel = m.target >= m.speed0 ? FLOOR_ACCELERATION : -FLOOR_ACCELERATION
+  const accel = m.target >= m.speed0 ? m.accel : -m.accel
   if (t < ramp) return { angle: m.angle0 + m.speed0 * t + 0.5 * accel * t * t, speed: m.speed0 + accel * t }
   const rampAngle = m.speed0 * ramp + 0.5 * accel * ramp * ramp
   return { angle: m.angle0 + rampAngle + m.target * (t - ramp), speed: m.target }
@@ -69,10 +70,16 @@ export function floorSettlesAt(m: FloorMotion): number {
   return m.since + Math.ceil(rampSeconds(m) * 1000)
 }
 
-/** The motion to store when the floor should now head for `target`, starting from where it is. */
-export function reanchorFloor(current: FloorMotion | undefined, target: number, now: number): FloorMotion {
+/** The motion to store when the floor should now head for `target` (at `accel`), starting from where it is. A target of the opposite sign is one continuous ramp: slow down, stop, speed up the other way. */
+export function reanchorFloor(current: FloorMotion | undefined, target: number, now: number, accel = FLOOR_ACCELERATION): FloorMotion {
   const { angle, speed } = current ? floorStateAt(current, now) : { angle: 0, speed: 0 }
-  return { angle0: ((angle % TWO_PI) + TWO_PI) % TWO_PI, speed0: speed, target, since: now }
+  return { angle0: ((angle % TWO_PI) + TWO_PI) % TWO_PI, speed0: speed, target, accel, since: now }
+}
+
+/** True while the floor is in a Stage 3 reversal ramp (faster than a normal stop/start). */
+export function floorReversingNow(now = serverNow()): boolean {
+  const m = motion()
+  return !!m && m.accel > FLOOR_ACCELERATION && now < floorSettlesAt(m)
 }
 
 /** Floor angle in radians; positive = anticlockwise seen from above. */

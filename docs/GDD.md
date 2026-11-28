@@ -400,7 +400,7 @@ There is no damage-over-time effect.
 
 Stage 2 introduces slow rotation.
 
-Stage 3 increases the rotation speed of both the floor and fire walls.
+Stage 3 increases the rotation speed of both the floor and fire walls, and the floor randomly reverses direction (the fire walls reverse with it; see §9.6).
 
 The fire walls stop during Activation Phases.
 
@@ -471,6 +471,7 @@ All attacks and rotating hazards stop.
 
 - Floor rotation increases.
 - Fire-wall rotation increases.
+- The floor reverses direction at random moments (owner decision 2026-11-28): a short, quick slowdown to a stop, then a quick build-up to full speed the other way, much faster than the normal stop/start ramp (about 1.3 s in all). The printer screen warns "FLOOR REVERSING" just before. The fire walls reverse with it, so they always turn opposite to the floor.
 - More trash cans become burning hazards.
 - Existing attacks become more frequent.
 - Attack patterns become more hectic.
