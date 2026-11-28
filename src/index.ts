@@ -16,6 +16,7 @@ import { reportDamage, setupHealth } from './systems/health'
 import { setupAttacks } from './systems/attacks'
 import { setupHudDriver } from './hud-driver'
 import { setupUi } from './ui'
+import { setupCrosshair } from './ui/crosshair'
 import { setupSceneLighting } from './systems/sceneLighting'
 
 export function main() {
@@ -40,6 +41,7 @@ export function main() {
     setupAttacks()
     setupHudDriver()
     setupUi()
+    setupCrosshair()
 
     // Phase 1 prototypes still used for camera, rotating floor/walls and lobby.
     setupCameraPrototype()

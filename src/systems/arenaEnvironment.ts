@@ -31,6 +31,13 @@ const PANEL_GLOW_SIZE = 0.98
 /** Walk-on zones: a dump's footprint plus a step, and the 1.8 m panel. */
 const DUMP_ZONE = Vector3.create(2.2, 2, 2.2)
 const PANEL_ZONE = Vector3.create(1.8, 2, 1.8)
+/** Ammo pick-ups hover above the floor, bobbing and spinning (owner request 2026-11-28). */
+const DUMP_HOVER_Y = 0.65 // bottom of the paper stack, mid-bob
+const DUMP_BOB = 0.15
+const DUMP_BOB_SECONDS = 2.4
+const DUMP_SPIN_DEG_PER_SECOND = 75
+/** Puts the model's visual centre (off its origin) on the spin axis. */
+const DUMP_MODEL_OFFSET = Vector3.create(0.046, 0, -0.112)
 
 /** Floor-mounted gameplay pieces, filled in by setupArenaEnvironment (client only). */
 export const arenaPieces = {
@@ -50,16 +57,35 @@ function zone(parent: Entity, size: Vector3, inside: (on: boolean) => void): voi
   triggerAreaEventsSystem.onTriggerExit(trigger, (e) => e.trigger?.entity === engine.PlayerEntity && inside(false))
 }
 
-function piece(floorPivot: Entity, spot: { x: number; z: number; yawDeg: number }, src: string): Entity {
+function anchor(floorPivot: Entity, spot: { x: number; z: number; yawDeg: number }): Entity {
   const e = engine.addEntity()
   Transform.create(e, {
     parent: floorPivot,
     position: Vector3.create(spot.x, ARENA_FLOOR_Y, spot.z),
     rotation: Quaternion.fromEulerDegrees(0, spot.yawDeg, 0)
   })
-  // No collider: players walk onto both pieces.
-  GltfContainer.create(e, { src, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
   return e
+}
+
+/** No collider: players walk onto both pieces. */
+function addModel(e: Entity, src: string): void {
+  GltfContainer.create(e, { src, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
+}
+
+/** Bob and spin the visible ammo pick-ups. Visual only: zones stay on the anchors. */
+function dumpHoverSystem(spinners: Entity[]): (dt: number) => void {
+  let time = 0
+  return (dt) => {
+    time += dt
+    spinners.forEach((spinner, i) => {
+      // Taken dumps are scaled to zero (encounterClient.ts).
+      if (!(Transform.get(arenaPieces.dumps[i]).scale.x > 0)) return
+      const phase = i * 2.4 // neighbours out of step
+      const t = Transform.getMutable(spinner)
+      t.position.y = DUMP_HOVER_Y + DUMP_BOB * Math.sin((time / DUMP_BOB_SECONDS) * Math.PI * 2 + phase)
+      t.rotation = Quaternion.fromEulerDegrees(0, (time * DUMP_SPIN_DEG_PER_SECOND + i * 67) % 360, 0)
+    })
+  }
 }
 
 /**
@@ -83,14 +109,24 @@ export function setupArenaEnvironment(floorPivot: Entity, center: Vector3): void
     invisibleMeshesCollisionMask: ColliderLayer.CL_PHYSICS
   })
 
+  const spinners: Entity[] = []
   ARENA_AMMO_DUMPS.forEach((spot, i) => {
-    const dump = piece(floorPivot, spot, AMMO_DUMP_MODEL)
+    // anchor (shown/hidden, holds the zone) > spinner (bob + spin) > centred model
+    const dump = anchor(floorPivot, spot)
+    const spinner = engine.addEntity()
+    Transform.create(spinner, { parent: dump, position: Vector3.create(0, DUMP_HOVER_Y, 0) })
+    const model = engine.addEntity()
+    Transform.create(model, { parent: spinner, position: DUMP_MODEL_OFFSET })
+    addModel(model, AMMO_DUMP_MODEL)
+    spinners.push(spinner)
     zone(dump, DUMP_ZONE, (on) => (on ? arenaPieces.onDumps.add(i) : arenaPieces.onDumps.delete(i)))
     arenaPieces.dumps.push(dump)
   })
+  engine.addSystem(dumpHoverSystem(spinners))
 
   ARENA_PANELS.forEach((spot, i) => {
-    const panel = piece(floorPivot, spot, ACTIVATION_PANEL_MODEL)
+    const panel = anchor(floorPivot, spot)
+    addModel(panel, ACTIVATION_PANEL_MODEL)
     zone(panel, PANEL_ZONE, (on) => (on ? arenaPieces.onPanels.add(i) : arenaPieces.onPanels.delete(i)))
     // Flat glow plate over the inner square; the encounter client colours it.
     const glow = engine.addEntity()

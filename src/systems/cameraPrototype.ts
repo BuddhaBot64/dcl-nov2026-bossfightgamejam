@@ -1,4 +1,4 @@
-import { engine, MainCamera, Transform, VirtualCamera } from '@dcl/sdk/ecs'
+import { engine, MainCamera, PointerLock, Transform, VirtualCamera } from '@dcl/sdk/ecs'
 import { Quaternion, Vector3 } from '@dcl/sdk/math'
 
 const ARENA_CENTER = Vector3.create(24, 0.6, 24)
@@ -33,6 +33,12 @@ export function setupCameraPrototype(): void {
       MainCamera.createOrReplace(engine.CameraEntity, inArena ? { virtualCameraEntity: camera } : {})
     }
     if (!inArena) return
+    // Keep the mouse cursor free and visible in the arena: throwing is aimed
+    // with it and the camera doesn't follow the mouse. (Clicking in the lounge
+    // captures the cursor, which hides it.)
+    if (player && PointerLock.getOrNull(engine.CameraEntity)?.isPointerLocked) {
+      PointerLock.createOrReplace(engine.CameraEntity, { isPointerLocked: false })
+    }
     const dx = player ? player.position.x - ARENA_CENTER.x : 0
     const dz = player ? player.position.z - ARENA_CENTER.z : 0
     const separation = Math.sqrt(dx * dx + dz * dz)
