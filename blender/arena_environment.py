@@ -320,20 +320,31 @@ def filing_block(f):
     f.put("box_open", 0.7, -0.1, -20, z=FLOOR_Z + P["cabinet"]["size"].z)
 
 
-def meeting_room(f):
-    """Glass-walled meeting room with doors on the printer side and one flank (walk-through)."""
-    for u in (-2.0, 0.0, 2.0):
-        f.put("glass_wall", u, 1.7, 180)            # back wall
-    for u in (-2.0, 2.0):
-        f.put("glass_wall", u, -1.7, 0)             # front wall, door in the middle
-    for v in (-0.85, 0.85):
-        f.put("glass_wall", -3.0, v, -90, sx=0.85)  # solid flank
-    f.put("glass_wall", 3.0, 0.85, 90, sx=0.85)     # door at (3, -0.85)
+MEET_A0, MEET_A1 = -14.0, 10.0      # room span, degrees from the Meeting section centre
+MEET_R0 = 12.6                       # curved glass front; ring B (15.5) is the back wall
+MEET_DOOR_W = 1.4
+
+
+def meeting_room_arc():
+    """Glass meeting room shaped to the rings: curved glass front (door in the middle), radial glass
+    flanks (door on the side facing the route to the centre), ring B as its back wall. A walkway runs
+    between the front glass and ring A."""
+    a0, a1 = ang("Meeting", MEET_A0), ang("Meeting", MEET_A1)
+    r_back = RING_B - 0.04
+    arc_wall(MEET_R0, a0, a1, [(a0 + a1) / 2], "glass_wall", "Meeting", max_len=1.6, open_w=MEET_DOOR_W)
+    depth = r_back - MEET_R0
+    for k in range(2):                                   # solid flank, two panes
+        radial_wall(a0, MEET_R0 + depth * k / 2, MEET_R0 + depth * (k + 1) / 2, "glass_wall", "Meeting")
+    radial_wall(a1, MEET_R0 + MEET_DOOR_W, r_back, "glass_wall", "Meeting")   # door at the front end
+    mid = (a0 + a1) / 2
+    rc = (MEET_R0 + r_back) / 2
+    f = Frame(rc, mid, "Meeting")
     f.put("meeting_table", 0, 0, 0)
     for u in (-0.8, 0.0, 0.8):
-        f.put("chair_wood", u, -1.05, 180)
-        f.put("chair_wood", u, 1.05, 0)
-    f.put("plant", -2.5, 1.3, 0)
+        f.put("chair_wood", u, -1.0, 180)
+        f.put("chair_wood", u, 1.0, 0)
+    Frame(r_back - 0.45, a0 + 2.6, "Meeting").put("plant", 0, 0, 0)
+    Frame(r_back - 0.45, a1 - 2.6, "Meeting").put("plant", 0, 0, 0)
 
 
 def copier_station(f):
@@ -360,7 +371,9 @@ RING_A, RING_B, RING_C = 11.5, 15.5, 18.0
 OPENINGS = {
     "Desks":   {"A": (-42, 0, 42), "B": (-50, -15, 15, 50), "C": (-32, 0, 32)},
     "Admin":   {"A": (-42, 0, 42), "B": (-50, -15, 15, 50), "C": (-32, 0, 32)},
-    "Meeting": {"A": (-42, 0, 42), "B": (-50, -20, 20, 50), "C": (-32, 0, 32)},
+    # Meeting ring A: the middle opening sits at +18 (not 0) so the route from ring B's +20 opening
+    # runs straight to the centre, clear of the meeting room (owner markup 2026-11-28).
+    "Meeting": {"A": (-42, 18, 42), "B": (-50, -20, 20, 50), "C": (-32, 0, 32)},
 }
 CROSS_BAND1 = (-28, 28)   # radial cubicle walls between rings A and B
 CROSS_BAND2 = (-16, 16)   # radial cubicle walls from ring C to r = 20.8 (perimeter walkway stays open)
@@ -374,10 +387,10 @@ def sec(name, off, r):
     return Frame(r, ang(name, off), name)
 
 
-def arc_wall(r, a0, a1, openings=(), pname="panel_grey", tag="Ring", max_len=1.7):
-    """Cubicle wall along a circle from angle a0 to a1 (degrees), leaving OPEN_W gaps."""
+def arc_wall(r, a0, a1, openings=(), pname="panel_grey", tag="Ring", max_len=1.7, open_w=OPEN_W):
+    """Cubicle wall along a circle from angle a0 to a1 (degrees), leaving open_w gaps."""
     spans = [(a0, a1)]
-    half = math.degrees(OPEN_W / 2 / r)
+    half = math.degrees(open_w / 2 / r)
     for oc in openings:
         nxt = []
         for s0, s1 in spans:
@@ -398,13 +411,13 @@ def arc_wall(r, a0, a1, openings=(), pname="panel_grey", tag="Ring", max_len=1.7
             mid = math.radians((t0 + t1) / 2)
             rc = r * math.cos(dt / 2)
             put(C_MAZE, pname, rc * math.cos(mid), rc * math.sin(mid), math.degrees(mid) + 90,
-                sx=2 * r * math.sin(dt / 2) + 0.03, tag=tag)
+                sx=(2 * r * math.sin(dt / 2) + 0.03) / P[pname]["size"].x, tag=tag)
 
 
 def radial_wall(a, r0, r1, pname="panel_grey", tag="Cross"):
     t = math.radians(a)
     rm = (r0 + r1) / 2
-    put(C_MAZE, pname, rm * math.cos(t), rm * math.sin(t), a, sx=r1 - r0, tag=tag)
+    put(C_MAZE, pname, rm * math.cos(t), rm * math.sin(t), a, sx=(r1 - r0) / P[pname]["size"].x, tag=tag)
 
 
 def fit(r, a0, a1, width):
@@ -489,7 +502,7 @@ for x, u, v in ((-47.5, 0, -1.2), (47.5, 0, 0.9), (-28, 0, 1.3), (28, 0, -1.0)):
 sec("Admin", 0, 22.3).put("cactus_big", 0, 0)
 
 # South-West: Meeting and Support - glass meeting room, copier and coffee point, workstations outside.
-meeting_room(Frame(13.4, ang("Meeting", 0), "Meeting"))
+meeting_room_arc()
 copier_station(Frame(14.15, ang("Meeting", -37), "Meeting"))
 coffee_point(Frame(14.15, ang("Meeting", 37), "Meeting"))
 desk_row("Meeting", RING_C, -58, -36.5, False, skip=(1,))
