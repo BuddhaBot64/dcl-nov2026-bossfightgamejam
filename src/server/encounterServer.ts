@@ -1,9 +1,7 @@
 import { engine, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
-import { ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
-import { PANELS } from '../config/arenaLayout'
-import { floorToWorld } from '../shared/floor'
+import { ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS, PLACEHOLDER_PANEL } from '../config/encounterConfig'
 import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from '../shared/encounterSchemas'
 
 // Server-authoritative encounter state machine:
@@ -14,7 +12,7 @@ import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from
 // messages cannot start a stage twice.
 
 const short = (a: string) => a.slice(0, 6)
-const PANELS_AVAILABLE = PANELS.length
+const PANELS_AVAILABLE = 1
 
 function safe<T extends unknown[]>(name: string, fn: (...args: T) => void): (...args: T) => void {
   return (...args: T) => {
@@ -92,7 +90,6 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     const threshold = ENCOUNTER_CONFIG.stageThresholds[s.stage - 1]
     if (threshold !== undefined && s.jam >= threshold) {
       s.panelsActivated = 0
-      s.panelMask = 0
       panelActivatedBy.clear()
       enter('activation', `stage ${s.stage} cleared at jam ${s.jam.toFixed(1)}%; activate ${s.panelsRequired} panel(s)`)
     }
@@ -102,13 +99,12 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     if (!context) return
     const s = EncounterState.getMutable(entity)
     if (s.phase !== 'activation') return
-    // Any of the layout panels counts; each only once per Activation Phase.
-    if (!PANELS[data.panelId] || panelActivatedBy.has(`${data.panelId}`)) return
-    const distance = distanceTo(context.from, floorToWorld(PANELS[data.panelId])) // panels ride the floor
+    // Phase 2 placeholder: one panel (id 0). Phase 3 adds three distinct panels.
+    if (data.panelId !== 0 || panelActivatedBy.has(`${data.panelId}`)) return
+    const distance = distanceTo(context.from, PLACEHOLDER_PANEL)
     if (distance !== null && distance > PANEL_CLAIM_RADIUS) return // client retries while standing on it
     panelActivatedBy.add(`${data.panelId}`)
     s.panelsActivated += 1
-    s.panelMask |= 1 << data.panelId
     event('panel', `panel ${data.panelId} activated by ${short(context.from)} (${s.panelsActivated}/${s.panelsRequired})`)
     if (s.panelsActivated >= s.panelsRequired) {
       s.stage += 1
@@ -148,7 +144,6 @@ function initialState() {
     doomsdayEndsAt: 0,
     panelsRequired: 1,
     panelsActivated: 0,
-    panelMask: 0,
     startingPlayers: 0,
     resultAt: 0
   }

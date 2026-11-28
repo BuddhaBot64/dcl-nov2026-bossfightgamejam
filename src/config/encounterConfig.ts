@@ -69,7 +69,15 @@ export const ATTACK_CONFIG = {
   toner: { startR: 2.5, endR: 24, durationMs: 2_600, thickness: 0.9, knockback: 30 } // knockback: owner-tuned (was 9)
 }
 
-/** Paper-bundle (ammo dump) spots live in config/arenaLayout.ts (AMMO_DUMPS) and ride the floor. */
+/** Predefined paper-bundle spots (GDD §5.3). Static until Phase 3 puts them on the rotating floor. */
+export const BUNDLE_POSITIONS = [
+  { x: 33, z: 24 },
+  { x: 15, z: 24 },
+  { x: 24, z: 33 },
+  { x: 24, z: 14.6 }, // r 9.4: inside ring corridor 1, clear of the divider stubs (r 6.5-8.5)
+  { x: 31, z: 31 },
+  { x: 17, z: 17 }
+]
 export const BUNDLE_CLAIM_RADIUS = 3.5
 
 /** Printer hit box in the printer's own space (from the body + head models), metres. */
@@ -78,5 +86,6 @@ export const PRINTER_ENTITY_NAME = 'Arena_Boss_Printer'
 export const PRINTER_HEAD_ENTITY_NAME = 'Arena_Boss_PrinterHead'
 
 export const ARENA_CENTER = { x: 24, z: 24 }
-/** Activation panel spots live in config/arenaLayout.ts (PANELS) and ride the floor. */
+/** Placeholder activation panel until Phase 3 adds the three bottleneck panels. */
+export const PLACEHOLDER_PANEL = { x: 24, z: 15 }
 export const PANEL_CLAIM_RADIUS = 3.5

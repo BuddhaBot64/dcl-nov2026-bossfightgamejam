@@ -14,14 +14,13 @@ import {
 import { inputSystem, triggerAreaEventsSystem } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { setupArenaEnvironment } from './arenaEnvironment'
-import { currentFloorAngle, RING_ANGULAR_SPEED } from '../shared/floor'
-
-export { currentFloorAngle }
 
 const CENTER_X = 24
 const CENTER_Z = 24
 const FLOOR_RADIUS = 23
+const RING_ANGULAR_SPEED = 0.12 // rad/s, owner-approved Stage 2 trial speed
 const TWO_PI = Math.PI * 2
+const ROTATION_PERIOD_SECONDS = TWO_PI / RING_ANGULAR_SPEED
 const FIRE_WALL_COUNT = 3
 const FIRE_WALL_RADIUS = 12
 
@@ -49,15 +48,10 @@ const DEBUG_LOG_SECONDS = 1
 
 type FireWall = { entity: Entity; trigger: Entity; baseAngle: number }
 
-let floorPivotEntity: Entity | null = null
-
-/** The entity everything riding the floor is parented to (created on first use). */
-export function getFloorPivot(): Entity {
-  if (!floorPivotEntity) {
-    floorPivotEntity = engine.addEntity()
-    Transform.create(floorPivotEntity, { position: Vector3.create(CENTER_X, 0, CENTER_Z) })
-  }
-  return floorPivotEntity
+/** Floor angle from wall-clock time, so every client shows the same phase
+ *  regardless of when it loaded the scene. */
+export function currentFloorAngle(): number {
+  return ((Date.now() / 1000) % ROTATION_PERIOD_SECONDS) * RING_ANGULAR_SPEED
 }
 
 function yawFromAngle(angle: number): Quaternion {
@@ -99,7 +93,8 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
 
   // Everything that rides on the floor is parented to this pivot, so turning
   // the arena is one Transform write per frame however many props it carries.
-  const floorPivot = getFloorPivot()
+  const floorPivot = engine.addEntity()
+  Transform.create(floorPivot, { position: Vector3.create(CENTER_X, 0, CENTER_Z) })
 
   const checkerSurface = engine.addEntity()
   Transform.create(checkerSurface, {
