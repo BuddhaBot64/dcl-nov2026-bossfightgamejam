@@ -13,8 +13,11 @@ You and your co-workers are dropped into a chaotic open-plan office to face **PO
 1. **Join:** use the participation station in the Executive Lounge, or stay up there and watch.
 2. **Collect paper:** each bundle gives three paper balls, and you can carry up to five.
 3. **Fill the Jam Meter:** hit the printer with paper balls until the meter reaches 100%.
-4. **Survive:** take cover, dodge attacks and stay out of the fire walls. If you are knocked out, you respawn after three seconds.
-5. **Beat the clock:** you have five minutes.
+4. **Stand on the lit panels:** when the attacks stop, every player holds one, all at the same time.
+5. **Survive:** keep moving, dodge attacks and stay out of the fire walls. Furniture won't protect you. If you are knocked out, you respawn after three seconds.
+6. **Beat the clock:** you have five minutes.
+
+New here? Read the [workplace safety briefing](docs/TUTORIAL.md).
 
 | Input      | Action             |
 | ---------- | ------------------ |
@@ -37,7 +40,7 @@ You and your co-workers are dropped into a chaotic open-plan office to face **PO
 - **Paper Spray:** bursts of red-edged sheets that fly through furniture. Slip between them.
 - **Staple Burst:** staples fired into the air like mortar shells, aimed at every player. Red crosshairs mark where they land, and a hit pins you in place.
 - **Toner Blast:** an expanding wave that knocks you back. Get too close to the printer and it launches you over the maze.
-- **Fire walls:** 50 damage from your 100 health. They also set the waste baskets alight: throw paper through the flames to land a burning hit.
+- **Fire walls:** 50 damage from your 100 health. They also set the waste baskets alight: throw paper over a burning basket and the hit counts 1.5 times.
 
 ## Screenshots
 
@@ -68,8 +71,8 @@ The [Game Design Document](docs/GDD.md) covers the full design, including ideas 
 | `src/ui/`, `src/themes/` | HUD and crosshair |
 | `assets/` | Models, images, fonts, sounds and asset packs |
 | `blender/` | Blender sources and the scripts that build the arena and printer |
-| `tools/` | Scripts that generate textures, models and sound clips |
-| `docs/` | Game Design Document and README images |
+| `tools/` | Scripts that generate textures, models, sound clips and the tutorial signs |
+| `docs/` | Design documents, tutorial and images |
 
 ## Running locally
 
@@ -106,7 +109,7 @@ The printer boss, activation panels, ammo piles, cables and other custom props w
 | [Win Jingle](https://opengameart.org/content/win-jingle) | Fupi | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Victory jingle |
 | [Decentraland SDK7](https://github.com/decentraland/js-sdk-toolchain) | Decentraland Foundation | Apache 2.0 | Scene runtime |
 
-The CC0 sounds were trimmed and levelled for the game. Credits for the remaining sound effects (paper, staples, fire walls, participation station button, and the printer's break, activation, wind-down, paper-ejection and haywire sounds) will be added.
+The CC0 sounds were trimmed and levelled for the game.
 
 Icons made by Lorc, Delapouite and contributors. Available on https://game-icons.net (CC BY 3.0).
 

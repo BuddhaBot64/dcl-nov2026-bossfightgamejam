@@ -255,6 +255,28 @@
       }
     },
     {
+      "name": "inspector::TransformConfig",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "porportionalScaling": {
+            "type": "boolean",
+            "serializationType": "optional",
+            "optionalJsonSchema": {
+              "type": "boolean",
+              "serializationType": "boolean"
+            }
+          }
+        },
+        "serializationType": "map"
+      },
+      "data": {
+        "513": {
+          "json": {}
+        }
+      }
+    },
+    {
       "name": "inspector::SceneMetadata-v6",
       "jsonSchema": {
         "type": "object",
@@ -618,21 +640,15 @@
           "json": {
             "name": "Paper Jam Panic",
             "description": "November 2026 Decentraland Game Jam ",
-            "thumbnail": "assets/creator-hub-thumbnail-1920x1080.png",
+            "thumbnail": "assets/cover-1920x1080.png",
             "ageRating": "A",
             "categories": [
               "game"
             ],
             "author": "BuddhaBot",
             "email": "",
-            "tags": [
-              ""
-            ],
+            "tags": [],
             "layout": {
-              "base": {
-                "x": 0,
-                "y": 0
-              },
               "parcels": [
                 {
                   "x": 0,
@@ -670,7 +686,11 @@
                   "x": 2,
                   "y": 2
                 }
-              ]
+              ],
+              "base": {
+                "x": 0,
+                "y": 0
+              }
             },
             "silenceVoiceChat": false,
             "disablePortableExperiences": false,
