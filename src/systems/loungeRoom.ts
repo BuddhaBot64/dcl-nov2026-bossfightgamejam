@@ -32,7 +32,8 @@ const STATION_POSITION = Vector3.create(24, LOUNGE_FLOOR_Y, 27)
 const ROOM_AREA = Vector3.create(26, 6, 26)
 const ROOM_AREA_CENTER = Vector3.create(24, LOUNGE_FLOOR_Y + 2, 36)
 
-const STATION_SOLID = ColliderLayer.CL_PHYSICS | ColliderLayer.CL_POINTER
+/** Physics plus pointer: the third-person camera is only stopped by colliders on both. */
+const SOLID = ColliderLayer.CL_PHYSICS | ColliderLayer.CL_POINTER
 
 type Clip = 'Ready' | 'Press' | 'Joined' | 'Release'
 /** Seconds the one-off clips take (0: loops). */
@@ -66,7 +67,7 @@ export function buildLounge(): Station {
   GltfContainer.create(room, {
     src: ROOM_MODEL,
     visibleMeshesCollisionMask: 0,
-    invisibleMeshesCollisionMask: ColliderLayer.CL_PHYSICS
+    invisibleMeshesCollisionMask: SOLID
   })
 
   const amber = Color4.create(1, 0.7, 0.25, 1)
@@ -96,7 +97,7 @@ export function buildLounge(): Station {
   GltfContainer.create(station, {
     src: STATION_MODEL,
     visibleMeshesCollisionMask: 0,
-    invisibleMeshesCollisionMask: STATION_SOLID
+    invisibleMeshesCollisionMask: SOLID
   })
   let clip: Clip = 'Ready'
   Animator.create(station, {
@@ -139,8 +140,8 @@ export function buildLounge(): Station {
     if (hide === hidden) return
     hidden = hide
     for (const e of shown) VisibilityComponent.createOrReplace(e, { visible: !hide })
-    // The battle camera passes within reach of the button: no clicks or hover text.
-    GltfContainer.getMutable(station).invisibleMeshesCollisionMask = hide ? ColliderLayer.CL_PHYSICS : STATION_SOLID
+    // In the arena the room must not catch throws, clicks or hover text: the battle camera is up there.
+    for (const e of [room, station]) GltfContainer.getMutable(e).invisibleMeshesCollisionMask = hide ? ColliderLayer.CL_PHYSICS : SOLID
     if (hide) {
       AvatarModifierArea.createOrReplace(avatarHider, {
         area: ROOM_AREA,

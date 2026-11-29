@@ -163,20 +163,19 @@ for s in (-1, 1):
     box(FLOOR, s * (G + W) / 2, D / 2, -0.3, W - G, D, 0.3)
     box(BRASS, s * (G + 0.06), D / 2, 0.0, 0.12, D, 0.012, skip="b")
     box(CREAM, s * (G + W) / 2, D / 2, H, W - G, D, 0.2)
-    box(WOOD, s * (G + 0.12), D / 2, H - 0.22, 0.24, D, 0.22)
     for k in range(5):
         if s < 0 or 2.4 + k * 4.6 < OY:
             box(LIGHT, s * 9, 2.4 + k * 4.6, H - 0.03, 2.2, 0.5, 0.03, skip="t")
 box(LIGHT, 9.3, 20.2, H - 0.03, 2.2, 0.5, 0.03, skip="t")
-for k in range(6):                                    # beams under the glass floor, and the skylight's
+for k in range(6):                                    # beams under the glass floor, and the skylight's (flush, so the camera can't get in among them)
     y = 0.06 + k * (D - 0.12) / 5
     box(STEEL, 0, y, -0.3, 2 * G, 0.12, 0.28, skip="b")
-    box(WOOD, 0, y, H - 0.12, 2 * G, 0.16, 0.22)
+    box(WOOD, 0, y, H, 2 * G, 0.16, 0.1)
 for x in (-2, 2):
     box(STEEL, x, D / 2, -0.3, 0.10, D, 0.28, skip="b")
-    box(WOOD, x, D / 2, H - 0.06, 0.12, D, 0.14)
+    box(WOOD, x, D / 2, H, 0.12, D, 0.1)
 pane("Floor_Glass", [(-G, 0, 0), (G, 0, 0), (G, D, 0), (-G, D, 0)])
-pane("Skylight_Glass", [(-G, 0, H + 0.1), (-G, D, H + 0.1), (G, D, H + 0.1), (G, 0, H + 0.1)])
+pane("Skylight_Glass", [(-G, 0, H + 0.01), (-G, D, H + 0.01), (G, D, H + 0.01), (G, 0, H + 0.01)])
 solid(0, D / 2, -0.3, 2 * W, D, 0.3)
 solid(0, D / 2, H, 2 * W, D, 0.2)
 
