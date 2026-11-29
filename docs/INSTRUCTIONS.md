@@ -18,7 +18,7 @@ Working draft in bullet points. Numbers match the current build.
 
 **How to win**
 
-- **Join** at the terminal in the Executive Lounge.
+- **Join** at the Participation Station in the Executive Lounge.
 - **Grab** paper from the piles: 3 balls a pile, 5 max. (Budget cuts.)
 - **Throw** it at the printer until the Jam Meter hits **100%**.
 - **Stand on the lit panels** when the attacks stop: one per co-worker, all at once. Teamwork! Miss your chance and you repeat the stage.

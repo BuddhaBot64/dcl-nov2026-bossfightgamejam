@@ -10,7 +10,7 @@ You and your co-workers are dropped into a chaotic open-plan office to face **PO
 
 ## How to play
 
-1. **Join:** use the participation terminal in the Executive Lounge, or stay up there and watch.
+1. **Join:** use the participation station in the Executive Lounge, or stay up there and watch.
 2. **Collect paper:** each bundle gives three paper balls, and you can carry up to five.
 3. **Fill the Jam Meter:** hit the printer with paper balls until the meter reaches 100%.
 4. **Survive:** take cover, dodge attacks and stay out of the fire walls. If you are knocked out, you respawn after three seconds.
@@ -106,7 +106,7 @@ The printer boss, activation panels, ammo piles, cables and other custom props w
 | [Win Jingle](https://opengameart.org/content/win-jingle) | Fupi | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Victory jingle |
 | [Decentraland SDK7](https://github.com/decentraland/js-sdk-toolchain) | Decentraland Foundation | Apache 2.0 | Scene runtime |
 
-The CC0 sounds were trimmed and levelled for the game. Credits for the remaining sound effects (paper, staples, fire walls, terminal button, and the printer's break, activation, wind-down, paper-ejection and haywire sounds) will be added.
+The CC0 sounds were trimmed and levelled for the game. Credits for the remaining sound effects (paper, staples, fire walls, participation station button, and the printer's break, activation, wind-down, paper-ejection and haywire sounds) will be added.
 
 Icons made by Lorc, Delapouite and contributors. Available on https://game-icons.net (CC BY 3.0).
 

@@ -62,11 +62,12 @@ export class BannerLayer extends Layer {
 	}
 
 	protected body() {
-		const theme = getTheme()
+		const theme   = getTheme()
+		const compact = hudState.bannerCompact
 
 		return (
 			<Column
-				width           = {1000}
+				width           = {compact ? 150 : 1000}
 				alignItems      = "center"
 				padding         = {{ top: 20, right: 24, bottom: 20, left: 24 }}
 				backgroundColor = {theme.colors.body}
@@ -75,8 +76,8 @@ export class BannerLayer extends Layer {
 				borderRadius    = {theme.border.radiusDefault}
 				spacing         = {0}
 			>
-				<Aligned width={950} align="center">
-					<Text value={hudState.bannerText} fontSize={32} textWrap="nowrap" uiTransform={{ width: 'auto' }} />
+				<Aligned width={compact ? 100 : 950} align="center">
+					<Text value={hudState.bannerText} fontSize={compact ? 56 : 32} textWrap="nowrap" uiTransform={{ width: 'auto' }} />
 				</Aligned>
 				{hudState.panelSlots.length > 0 ? <PanelSlots /> : <Row width={1} height={0} />}
 			</Column>

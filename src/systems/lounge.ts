@@ -1,17 +1,17 @@
-import { Billboard, BillboardMode, engine, InputAction, PointerEvents, pointerEventsSystem, TextShape, Transform } from '@dcl/sdk/ecs'
+import { engine, InputAction, PointerEvents, pointerEventsSystem, Transform } from '@dcl/sdk/ecs'
 import { isStateSyncronized } from '@dcl/sdk/network'
-import { Color4, Vector3 } from '@dcl/sdk/math'
+import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import { ARENA_CENTER, ARENA_SAFE_RADIUS } from '../config/encounterConfig'
 import { encounterRoom } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
 import { playButton } from './audio'
 import { currentEncounter, isFighting, myParticipantIndex } from './encounterClient'
-import { buildLounge, LOUNGE_FLOOR_Y, LOUNGE_MIN_Z } from './lobbyPrototype'
+import { buildLounge, LOUNGE_FLOOR_Y } from './loungeRoom'
 import { currentFloorAngle } from './rotationPrototype'
 
 // Executive Lounge flow (GDD §12-13):
-// - joining at the participation terminal opens a join window (joinCountdownMs);
+// - joining at the participation station opens a join window (joinCountdownMs);
 //   anyone can join or withdraw there until it ends, then the list locks
 // - every participant deploys at the same moment, spread over the gaps between
 //   the fire-wall paths; a short get-ready runs in the arena before Stage 1
@@ -36,19 +36,14 @@ function deploySpot(index: number, count: number): Vector3 {
 }
 
 function loungeSpot(): Vector3 {
-  return Vector3.create(22 + Math.random() * 4, LOUNGE_FLOOR_Y + 0.3, 45)
+  return Vector3.create(22 + Math.random() * 4, LOUNGE_FLOOR_Y + 0.3, 42.5)
 }
 
 export function setupLounge(): void {
-  const terminal = buildLounge()
-
-  const label = engine.addEntity()
-  Transform.create(label, { position: Vector3.create(24, LOUNGE_FLOOR_Y + 2.3, LOUNGE_MIN_Z + 1.2) })
-  TextShape.create(label, { text: '', fontSize: 2.2, textColor: Color4.create(1, 1, 1, 1) })
-  Billboard.create(label, { billboardMode: BillboardMode.BM_Y })
+  const station = buildLounge()
 
   pointerEventsSystem.onPointerDown(
-    { entity: terminal, opts: { button: InputAction.IA_POINTER, hoverText: 'Join the encounter', maxDistance: 8 } },
+    { entity: station.entity, opts: { button: InputAction.IA_POINTER, hoverText: 'Join the encounter', maxDistance: 8 } },
     () => {
       const phase = currentEncounter()?.phase
       if (!isStateSyncronized() || (phase !== 'ready' && phase !== 'joining')) return
@@ -58,15 +53,14 @@ export function setupLounge(): void {
   )
 
   let lastPhase = ''
-  let lastText = ''
   let lastHover = ''
   // Set whenever the encounter (re)enters 'ready' — after a result, on first
   // sync after a scene reload, or after a server restart mid-fight. Resolved
   // once the player's position is known, so nobody is left stranded on the
-  // arena floor with no way back up to the terminal.
+  // arena floor with no way back up to the station.
   let returnPending = false
   let strandedSince = 0
-  engine.addSystem(() => {
+  engine.addSystem((dt) => {
     const e = currentEncounter()
     if (!e) return
     const phase = e.phase
@@ -106,28 +100,31 @@ export function setupLounge(): void {
     if (returnPending && player) {
       returnPending = false
       if (inArena) {
-        void movePlayerTo({ newRelativePosition: loungeSpot(), cameraTarget: Vector3.create(ARENA_CENTER.x, 0, ARENA_CENTER.z) })
+        void movePlayerTo({ newRelativePosition: loungeSpot(), cameraTarget: Vector3.create(ARENA_CENTER.x, LOUNGE_FLOOR_Y + 0.5, ARENA_CENTER.z) })
       }
     }
 
     const joined = myParticipantIndex() >= 0
     const secsLeft = Math.max(0, Math.ceil((Number(e.countdownEndsAt) - serverNow()) / 1000))
-    const text =
-      phase === 'ready'
-        ? 'PARTICIPATION TERMINAL\nclick to join the encounter'
-        : phase === 'joining'
-          ? '' // the HUD banner shows the join countdown and would cover this label
-          : phase === 'countdown'
-          ? `ENCOUNTER STARTING  ${Math.max(1, secsLeft)}`
+    const count = e.participants.length
+    station.update(dt, joined, count)
+    if (phase === 'joining')
+      station.setScreen(
+        joined ? "YOU'RE IN - STARTS IN" : 'ENCOUNTER STARTS IN',
+        secsLeft,
+        `${count} joined - press ${joined ? 'again to withdraw' : 'to join'}`
+      )
+    else if (phase === 'countdown') station.setScreen('ENCOUNTER STARTING', Math.max(1, secsLeft))
+    else
+      station.setScreen(
+        phase === 'ready'
+          ? 'PARTICIPATION STATION\nPress the button to volunteer'
           : phase === 'victory'
             ? 'PRINTER JAMMED\nreturning soon'
             : phase === 'failure'
               ? 'INVOLUNTARY REDUNDANCY\nreturning soon'
-              : 'ENCOUNTER IN PROGRESS\nwatch from the windows'
-    if (text !== lastText) {
-      TextShape.getMutable(label).text = text
-      lastText = text
-    }
+              : 'ENCOUNTER IN PROGRESS\nWatch from the windows'
+      )
 
     const hover =
       phase === 'ready' || (phase === 'joining' && !joined)
@@ -136,7 +133,7 @@ export function setupLounge(): void {
           ? 'Withdraw'
           : 'Encounter in progress'
     if (hover !== lastHover) {
-      const info = PointerEvents.getMutableOrNull(terminal)?.pointerEvents[0]?.eventInfo
+      const info = PointerEvents.getMutableOrNull(station.entity)?.pointerEvents[0]?.eventInfo
       if (info) {
         info.hoverText = hover
         lastHover = hover

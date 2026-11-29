@@ -11,6 +11,8 @@ export interface HudState {
   timerUrgent: boolean
   bannerHidden: boolean
   bannerText: string
+  /** Small banner with just a number in it (the join countdown). */
+  bannerCompact: boolean
   /** Activation panel slots under the banner: one per required panel, true = activated. Empty = hidden. */
   panelSlots: boolean[]
   /** Set briefly after a panel is pressed, so the newest slot can be highlighted. */
@@ -34,6 +36,7 @@ export const hudState: HudState = {
   timerUrgent: false,
   bannerHidden: true,
   bannerText: '',
+  bannerCompact: false,
   panelSlots: [],
   panelFlash: false,
   healthHidden: true,

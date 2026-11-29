@@ -81,7 +81,7 @@ let paper: Clip | null = null
 let paperHit: Clip | null = null
 let button: Clip | null = null
 
-/** The local player pressed the participation terminal. */
+/** The local player pressed the participation station. */
 export function playButton(): void {
   if (button) play(button, 1, 1, 0)
 }

@@ -3,7 +3,7 @@ import { AMMO_CONFIG, ENCOUNTER_CONFIG, HEALTH_CONFIG } from './config/encounter
 import { healthView } from './systems/health'
 import { displayedAmmo } from './systems/throwing'
 import { serverNow } from './shared/serverHeartbeat'
-import { currentEncounter, isFighting, myParticipantIndex } from './systems/encounterClient'
+import { currentEncounter, isFighting } from './systems/encounterClient'
 import { hudState as hud } from './ui/hudState'
 
 // Drives the HUD state (read by the UI Component Kit layers) from the server's
@@ -38,13 +38,12 @@ export function setupHudDriver(): void {
     const e = currentEncounter()
     if (!e || e.phase === 'ready' || e.phase === 'joining') {
       hud.hudHidden = true
-      // Join window: only the banner shows, for everyone in the lounge.
+      // Join window: everyone in the lounge sees only the seconds left; the
+      // participation station's screen has the rest.
       hud.bannerHidden = e?.phase !== 'joining'
       if (e?.phase === 'joining') {
-        const secs = Math.max(0, Math.ceil((Number(e.countdownEndsAt) - serverNow()) / 1000))
-        hud.bannerText = myParticipantIndex() >= 0
-          ? `YOU'RE IN - STARTS IN ${secs}  (${e.participants.length} JOINED)`
-          : `JOIN AT THE TERMINAL - STARTS IN ${secs}  (${e.participants.length} JOINED)`
+        hud.bannerCompact = true
+        hud.bannerText = `${Math.max(0, Math.ceil((Number(e.countdownEndsAt) - serverNow()) / 1000))}`
       }
       hud.panelSlots = []
       lastPhase = e?.phase ?? ''
@@ -62,6 +61,7 @@ export function setupHudDriver(): void {
       lastPhase = e.phase
       return
     }
+    hud.bannerCompact = false
     const health = healthView()
     hud.healthHidden = health === null || e.phase === 'countdown'
     if (health) {

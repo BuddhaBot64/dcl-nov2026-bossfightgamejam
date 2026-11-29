@@ -90,9 +90,9 @@ The arena should remain visually clear, prioritising gameplay readability over d
 
 The lounge is an elevated observation room with large windows overlooking the arena. It retains a luxurious executive-lounge aesthetic, with polished fittings, a corporate message board and humorous notices, posters and internal memos. Most environmental humour will be concentrated here rather than scattered throughout the arena.
 
-**Confirmed layout:** The room has solid flooring along both sides, forming a conference-room area around a full-length central glass viewing strip. The glass is transparent, not frosted, and creates a large platform for looking down into the arena. The solid side areas contain a long conference table, comfortable executive chairs, a small self-service bar and plants. These furnishings are spaced to keep the room comfortable and uncluttered. Large observation windows remain part of the room.
+**Confirmed layout:** The room has solid flooring along both sides, forming a conference-room area around a full-length central glass viewing strip. The glass is transparent, not frosted, and creates a large platform for looking down into the arena. The solid side areas contain a long conference table, comfortable executive chairs, a small self-service bar and plants. These furnishings are spaced to keep the room comfortable and uncluttered. The room is enclosed and reaches halfway over the arena; the solid sides are half the width of the glass. From the spawn, with closed elevators behind it, the conference table and a closed corner executive office are on the left, the bar and lounging chairs on the right, and telescopes stand at the far window so executives can keep an eye on their employees. Large observation windows remain part of the room.
 
-At the far end of the lounge, toward the windows, sits the central participation terminal. It is clearly visible at a glance and large enough for the group to use, while remaining proportionate to the room and not dominating it.
+At the far end of the lounge, toward the windows, sits the central participation station. It is clearly visible at a glance and large enough for the group to use, while remaining proportionate to the room and not dominating it.
 
 ---
 
@@ -611,7 +611,7 @@ Failure sequence:
 5. All participants return to the Executive Lounge.
 6. Encounter resets.
 
-There is no restart button on the failure screen. Players can opt into a new encounter from the lobby terminal.
+There is no restart button on the failure screen. Players can opt into a new encounter at the participation station.
 
 The printer's actual Involuntary Redundancy objective and narrative explanation remain open for future design.
 
@@ -631,15 +631,15 @@ They can:
 - Join the next encounter.
 - Remain as spectators.
 
-## 13.2 Participation Terminal
+## 13.2 Participation Station
 
-The central participation terminal sits at the far end of the lounge toward the windows. It is easy to spot from across the room without dominating the space, and invites players to participate in the next encounter.
+The central participation station, a small machine in the printer's style with a big red button, sits at the far end of the lounge toward the windows. It is easy to spot from across the room without dominating the space, and invites players to participate in the next encounter.
 
 Participation is voluntary.
 
 Entering the lounge does not automatically enrol a player.
 
-When the arena is ready, a central pop-up appears.
+Once somebody joins, the station's screen shows who is in and the countdown ("You're in - starts in 10" to a player who has joined); on the HUD only the seconds left appear.
 
 Players can opt in or withdraw during the pre-start countdown.
 
@@ -744,7 +744,7 @@ The music becomes progressively more frantic in Stages 2 and 3.
 - Paper collection.
 - Panel activation.
 - Countdown warnings.
-- Participation terminal.
+- Participation station.
 - Award notifications.
 
 ## 15.5 Victory and Failure
@@ -885,7 +885,7 @@ The initial build should prioritise a playable and reliable core experience.
 ## Minimum Viable Product
 
 1. Executive Lounge layout, transparent full-length glass viewing platform, solid-sided conference area and observation windows.
-2. Participation terminal and deployment.
+2. Participation station and deployment.
 3. Basic arena layout and central printer.
 4. Player movement and camera.
 5. Paper collection and throwing.
