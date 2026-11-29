@@ -1,6 +1,7 @@
 import { Entity, engine, Material, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
 import { isStateSyncronized } from '@dcl/sdk/network'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { printerHeadShake } from './printerMood'
 import { PRINTER_ENTITY_NAME, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
 import { arenaPieces } from './arenaEnvironment'
 import { encounterRoom, EncounterState, PaperBundle } from '../shared/encounterSchemas'
@@ -130,7 +131,8 @@ export function setupEncounterClient(): void {
       // Final malfunction: the head shudders for a moment when the printer jams (GDD §12.2).
       const jammedFor = e?.phase === 'victory' ? now - lastVictoryAt : Infinity
       const shake = jammedFor < 2500 ? Math.sin(jammedFor / 25) * 12 * (1 - jammedFor / 2500) : 0
-      Transform.getMutable(head).rotation = Quaternion.fromEulerDegrees(shake * 0.6, worldYaw - bodyYaw + shake, shake * 0.4)
+      const facing = Quaternion.fromEulerDegrees(shake * 0.6, worldYaw - bodyYaw + shake, shake * 0.4)
+      Transform.getMutable(head).rotation = Quaternion.multiply(facing, printerHeadShake())
     }
   })
 }

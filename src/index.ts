@@ -12,6 +12,7 @@ import { setupAttackServer } from './server/attackServer'
 import { setupBasketServer } from './server/basketServer'
 import { setupPlayerPositions } from './server/playerPositions'
 import { setupEncounterClient } from './systems/encounterClient'
+import { setupPrinterMood } from './systems/printerMood'
 import { setupFireEffects } from './systems/fireEffects'
 import { setupThrowing } from './systems/throwing'
 import { reportDamage, setupHealth } from './systems/health'
@@ -41,6 +42,7 @@ export function main() {
     setupEncounterClient()
     setupThrowing()
     setupFireEffects()
+    setupPrinterMood()
     setupHealth()
     setupAttacks()
     setupHudDriver()

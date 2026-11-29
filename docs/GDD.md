@@ -465,6 +465,7 @@ The floor and fire walls stop rotating.
 - Both begin slowly.
 - Trash cans ignite as fire walls pass over them.
 - Toner Blast is introduced.
+- Printer looks annoyed on its screen and shakes a little (owner decision, 29 Nov 2026).
 - Paper reams drop at predefined points, creating additional obstacles in a grid formation.
 
 ## 9.5 Activation Phase 2
@@ -478,10 +479,10 @@ All attacks and rotating hazards stop.
 - Floor rotation increases.
 - Fire-wall rotation increases.
 - The floor reverses direction at random moments (owner decision 2026-11-28): a short, quick slowdown to a stop, then a quick build-up to full speed the other way, much faster than the normal stop/start ramp (about 1.3 s in all). The printer screen warns "FLOOR REVERSING" just before. The fire walls reverse with it, so they always turn opposite to the floor.
-- More trash cans become burning hazards.
+- Trash cans lit in Stage 2 stay lit, so the burning hazards add up.
 - Existing attacks become more frequent.
 - Attack patterns become more hectic.
-- Printer screen displays its most aggressive expressions and warning messages.
+- Printer looks angry on its screen, fumes (steam from both sides of its head) and shakes violently (owner decision, 29 Nov 2026).
 
 The exact additional Stage 3 mechanics remain open, with a preference for increasing the intensity of existing mechanics rather than adding entirely new systems.
 

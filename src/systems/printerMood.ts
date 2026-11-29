@@ -1,0 +1,139 @@
+import { Entity, engine, Material, MeshRenderer, ParticleSystem, PBParticleSystem_BlendMode, PBParticleSystem_SimulationSpace, TextureFilterMode, Transform, VisibilityComponent } from '@dcl/sdk/ecs'
+import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { PRINTER_ENTITY_NAME, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
+import { PRINTER_SCREEN } from '../config/printerScreen'
+import { currentEncounter } from './encounterClient'
+
+// How the printer looks in each stage (owner 2026-11-29). Stage 1: as modelled.
+// Stage 2: annoyed face, a little shaking. Stage 3: angry face, steam from its
+// head, violent shaking. The face stays through activation and the result; the
+// shaking and steam only run during a stage, like the attacks. Local visuals
+// only: nothing here is synced.
+
+type Shake = { move: number; tilt: number; head: number; hz: number }
+/** Per stage: metres, degrees, extra head degrees, cycles per second. */
+const SHAKE: Shake[] = [
+  { move: 0, tilt: 0, head: 0, hz: 0 },
+  { move: 0.025, tilt: 0.5, head: 1.5, hz: 7 },
+  { move: 0.1, tilt: 2.2, head: 7, hz: 11 }
+]
+/** Steam comes in puffs. */
+const PUFF_PERIOD_S = 0.9
+const PUFF_ON_S = 0.55
+
+const FACES = [undefined, 'assets/images/printer-face-annoyed.png', 'assets/images/printer-face-angry.png']
+
+let headShake = Quaternion.Identity()
+
+/** Extra head rotation for this frame (applied by the code that turns the head to the camera). */
+export function printerHeadShake(): Quaternion {
+  return headShake
+}
+
+/** A face over the one in the head model: behind the warning card, in front of the screen. */
+function createFace(head: Entity, src: string): Entity {
+  const { center, tiltDeg, width, height } = PRINTER_SCREEN
+  const tilt = Quaternion.fromEulerDegrees(tiltDeg, 0, 0)
+  const out = Vector3.rotate(Vector3.create(0, 0, 0.008), tilt)
+  const e = engine.addEntity()
+  Transform.create(e, {
+    parent: head,
+    position: Vector3.create(center.x + out.x, center.y + out.y, center.z + out.z),
+    rotation: Quaternion.multiply(tilt, Quaternion.fromEulerDegrees(0, 180, 0)),
+    scale: Vector3.create(width, height, 1)
+  })
+  MeshRenderer.setPlane(e)
+  const texture = Material.Texture.Common({ src, filterMode: TextureFilterMode.TFM_POINT })
+  Material.setPbrMaterial(e, { texture, emissiveTexture: texture, emissiveColor: Color3.White(), emissiveIntensity: 1, roughness: 0.3, metallic: 0 })
+  VisibilityComponent.create(e, { visible: false })
+  return e
+}
+
+/** Steam from one side of the head. */
+function createJet(head: Entity, side: 1 | -1): Entity {
+  const e = engine.addEntity()
+  Transform.create(e, { parent: head, position: Vector3.create(side, 0.85, 0), rotation: Quaternion.fromEulerDegrees(-30, side * 90, 0) })
+  ParticleSystem.create(e, {
+    active: false,
+    rate: 110,
+    maxParticles: 110,
+    lifetime: 1.1,
+    texture: { src: 'assets/images/fire-puff.png' },
+    initialSize: { start: 0.8, end: 1.3 },
+    sizeOverTime: { start: 0.5, end: 2 },
+    initialVelocitySpeed: { start: 2.2, end: 3.4 },
+    initialColor: { start: Color4.create(1, 1, 1, 1), end: Color4.create(0.85, 0.85, 0.85, 1) },
+    colorOverTime: { start: Color4.create(1, 1, 1, 1), end: Color4.create(1, 1, 1, 0) },
+    blendMode: PBParticleSystem_BlendMode.PSB_ALPHA,
+    simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD,
+    shape: ParticleSystem.Shape.Cone({ angle: 14, radius: 0.12 })
+  })
+  return e
+}
+
+export function setupPrinterMood(): void {
+  let body: Entity | null = null
+  let head: Entity | null = null
+  let base: { position: Vector3; rotation: Quaternion } | null = null
+  let faces: (Entity | undefined)[] = []
+  let jets: Entity[] = []
+  let shownStage = 0
+  let clock = 0
+  let shaking = false
+
+  engine.addSystem((dt: number) => {
+    clock += dt
+    if (!body) body = engine.getEntityOrNullByName(PRINTER_ENTITY_NAME)
+    if (!head) {
+      const found = engine.getEntityOrNullByName(PRINTER_HEAD_ENTITY_NAME)
+      if (found) {
+        head = found
+        faces = FACES.map((src) => (src ? createFace(found, src) : undefined))
+        jets = [createJet(found, 1), createJet(found, -1)]
+      }
+    }
+    const t = body ? Transform.getOrNull(body) : null
+    if (!body || !head || !t) return
+    if (!base) base = { position: { ...t.position }, rotation: { ...t.rotation } }
+
+    const e = currentEncounter()
+    const stage = e ? Math.max(1, Math.min(3, e.stage)) : 1
+    const fighting = e?.phase === 'stage'
+
+    if (stage !== shownStage) {
+      shownStage = stage
+      faces.forEach((f, i) => {
+        if (f !== undefined) VisibilityComponent.getMutable(f).visible = i === stage - 1
+      })
+    }
+
+    const puffing = fighting && stage === 3 && clock % PUFF_PERIOD_S < PUFF_ON_S
+    for (const j of jets) if (ParticleSystem.get(j).active !== puffing) ParticleSystem.getMutable(j).active = puffing
+
+    const s = SHAKE[stage - 1]
+    if (!fighting || s.hz === 0) {
+      if (shaking) {
+        shaking = false
+        headShake = Quaternion.Identity()
+        const m = Transform.getMutable(body)
+        m.position = { ...base.position }
+        m.rotation = { ...base.rotation }
+      }
+      return
+    }
+    // Sines at unrelated speeds, so it rattles instead of swaying.
+    shaking = true
+    const w = clock * s.hz * Math.PI * 2
+    const m = Transform.getMutable(body)
+    m.position = Vector3.create(
+      base.position.x + Math.sin(w) * s.move,
+      base.position.y + Math.abs(Math.sin(w * 0.83)) * s.move * 0.5,
+      base.position.z + Math.sin(w * 1.27 + 1) * s.move
+    )
+    m.rotation = Quaternion.multiply(
+      base.rotation,
+      Quaternion.fromEulerDegrees(Math.sin(w * 1.13 + 2) * s.tilt, Math.sin(w * 0.71) * s.tilt, Math.sin(w * 0.91 + 4) * s.tilt)
+    )
+    headShake = Quaternion.fromEulerDegrees(Math.sin(w * 1.07) * s.head * 0.5, Math.sin(w * 1.31 + 3) * s.head, Math.sin(w * 0.87 + 1) * s.head * 0.6)
+  })
+}
