@@ -77,6 +77,9 @@ export function jamForHit(players: number, failedActivations: number, burning: b
   return ((c.jamPerHit + bonus) * (burning ? BURNING_CONFIG.jamMultiplier : 1)) / scale
 }
 
+/** Ring walls of the maze (blender/arena_environment.py RING_A, RING_B, RING_C). */
+export const RING_WALLS = [11.5, 15.5, 18] as const
+
 /** Purple circle around the printer (owner markup Notes/layout.png; not drawn in the scene): a player inside it
  *  sets off a Toner Blast. All ammo dumps and panels lie outside it. */
 export const TONER_ZONE_RADIUS = 10.4
@@ -127,13 +130,24 @@ export const ATTACK_CONFIG = {
    *  stand in on the line: 0.8 m (between two) to 1.3 m sideways gets clear of it. Players within mergeWithin of a line
    *  share it. lingerMs: how long the landed staples stay up. Values PROVISIONAL. */
   stapleBurst: { perLine: 10, minR: 3.6, maxR: 22.05, hitRadius: 1.3, stepMs: 100, apexY: 6.2, mergeWithin: 0.4, ringLines: 12, pinMs: 2_000, lingerMs: 600 },
-  /** Single expanding ring (GDD §7.3). */
-  toner: { startR: 2.5, endR: 24, durationMs: 2_600, thickness: 0.9, knockback: 30 }, // knockback: owner-tuned (was 9)
+  /** Single expanding ring (GDD §7.3). It stops at the third ring wall and weakens on the way (owner 2026-11-29): players
+   *  it reaches are launched through the maze walls to tonerLandRadius(): from anywhere inside the first ring wall to
+   *  landNear, just short of the third; from the second ring wall only to landFar, just past the third. Same speed as
+   *  before (8.3 m/s). */
+  toner: { startR: 2.5, endR: 17.8, durationMs: 1_850, thickness: 0.9, landNear: 17.3, landFar: 18.9 },
   /** Toner Blast set off by a player inside the purple circle, in any stage, on top of the scheduled attacks (owner
    *  request 2026-11-29). The wave ends at the circle; players it reaches are launched through the air (physics
    *  impulse, launchUp upward and as hard outward as needed to come down at landRadius, between the second and third
    *  ring walls at 15.5 and 18), through the maze walls, controls off until they land. Keep the arc under the invisible ceiling (3.8 m). Values PROVISIONAL. */
   tonerBlast: { telegraphMs: 400, waveSpeed: 8.3, cooldownMs: 1_000, landRadius: 16.75, launchUp: 7.5 }
+}
+
+/** Where a player the scheduled toner wave hits at radius r comes down: 14.8 m further out at the printer (r 2.5), 5.8 at
+ *  the first ring wall, 3.4 at the second, 1.9 at the third. */
+export function tonerLandRadius(r: number): number {
+  const { landNear, landFar } = ATTACK_CONFIG.toner
+  const [first, second] = RING_WALLS
+  return landNear + (Math.max(0, r - first) / (second - first)) * (landFar - landNear)
 }
 
 // Paper-bundle (ammo dump) and activation-panel spots ride the rotating floor:

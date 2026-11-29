@@ -1,11 +1,10 @@
 import {
   Entity,
   engine,
-  Physics,
   Transform
 } from '@dcl/sdk/ecs'
 import { Color4, Vector3 } from '@dcl/sdk/math'
-import { ARENA_CENTER, ATTACK_CONFIG, ENCOUNTER_CONFIG, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
+import { ARENA_CENTER, ATTACK_CONFIG, ENCOUNTER_CONFIG, PRINTER_HEAD_ENTITY_NAME, RING_WALLS, tonerLandRadius } from '../config/encounterConfig'
 import { floorReversingNow } from '../shared/arenaFloor'
 import { spraySheets } from '../shared/attackPatterns'
 import { AttackState } from '../shared/encounterSchemas'
@@ -15,7 +14,7 @@ import { currentEncounter } from './encounterClient'
 import { paperSheet, yawToward } from './attackShapes'
 import { createPrinterScreen, PrinterScreen } from './printerScreen'
 import { setupStaples } from './staples'
-import { createTonerRing, isLaunched, placeTonerRing, setupTonerBlast, tonerBlastActive } from './tonerBlast'
+import { createTonerRing, isLaunched, launchPlayer, placeTonerRing, setupTonerBlast, tonerBlastActive } from './tonerBlast'
 
 // Client side of the printer's attacks (GDD §7). The server picks the attack,
 // its timing and a seed; this file draws the identical pattern on every client
@@ -193,16 +192,20 @@ export function setupAttacks(): void {
     if (!active) return
 
     if (active.kind === 'toner' && now >= active.executeAt) {
-      // One expanding ring; touching it knocks the player outward (GDD §7.3).
+      // One expanding ring, up to the third ring wall; touching it launches the player outward (GDD §7.3).
+      if (now > active.endsAt) {
+        clear()
+        return
+      }
       const tn = ATTACK_CONFIG.toner
+      const distance = Math.hypot(px, pz)
       const progress = Math.min(1, (now - active.executeAt) / tn.durationMs)
       const ringR = tn.startR + (tn.endR - tn.startR) * progress
       placeTonerRing(active.entities, ringR)
-      if (!active.tonerHit && !isLaunched() && onFloor && vulnerable && Math.abs(Math.hypot(px, pz) - ringR) < tn.thickness) {
+      if (!active.tonerHit && !isLaunched() && onFloor && vulnerable && distance < RING_WALLS[2] &&
+        Math.abs(Math.max(distance, tn.startR) - ringR) < tn.thickness) {
         active.tonerHit = true
-        Physics.applyKnockbackToPlayer(Vector3.create(ARENA_CENTER.x, 0, ARENA_CENTER.z), tn.knockback)
-        reportDamage('toner')
-        console.log('[CLIENT] hit by toner wave: knocked back')
+        launchPlayer(tonerLandRadius(distance), 'toner')
       }
     }
   })

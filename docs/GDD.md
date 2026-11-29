@@ -355,7 +355,7 @@ Introduced in Stage 2.
 
 The printer displays a toner warning before releasing a single expanding circular wave.
 
-Players caught by the wave are knocked backwards.
+Players caught by the wave are thrown backwards through the maze walls, less far the further out the wave reaches them (owner decision 2026-11-29): from inside the first ring wall to about the third, from the second only to just past the third. The wave stops at the third ring wall.
 
 There are no persistent toner puddles or slowing effects in the initial version.
 

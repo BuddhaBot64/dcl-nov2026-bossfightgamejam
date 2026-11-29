@@ -3,7 +3,7 @@ import { isStateSyncronized } from '@dcl/sdk/network'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import { CLEAR_CELL, CLEAR_ROWS, CLEAR_SIZE } from '../config/clearFloor'
-import { ARENA_CENTER, ATTACK_CONFIG, TONER_ZONE_RADIUS } from '../config/encounterConfig'
+import { ARENA_CENTER, ATTACK_CONFIG, RING_WALLS, TONER_ZONE_RADIUS } from '../config/encounterConfig'
 import { currentFloorAngle, floorToWorld } from '../shared/arenaFloor'
 import { encounterRoom, TonerBlastState } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
@@ -35,9 +35,9 @@ const CLEAR_SEARCH_M = 3
 const FLOOR_Y = 0.25
 /** Metres flown outward per unit of outward impulse, at launchUp 7.5 (measured in Explorer: 33 -> 16 m). */
 const FLIGHT_PER_IMPULSE = 0.485
-/** Landing corridor between the second and third ring walls (15.5 and 18), less player clearance. */
-const LAND_MIN_R = 15.9
-const LAND_MAX_R = 17.6
+/** Landing areas less player clearance: the corridor between the second and third ring walls, and outside the third. */
+const LAND_CORRIDOR = { minR: RING_WALLS[1] + 0.4, maxR: RING_WALLS[2] - 0.4 }
+const LAND_OUTSIDE = { minR: RING_WALLS[2] + 0.4, maxR: 22.5 }
 
 // ---- toner wave (also used by the scheduled Toner Blast in attacks.ts) ----
 
@@ -58,7 +58,7 @@ export function placeTonerRing(ring: Entity[], radius: number): void {
 
 // ---- launch ----
 
-type Flight = { startedAt: number; from: Vector3; apex: number; lowSince: number }
+type Flight = { startedAt: number; from: Vector3; apex: number; lowSince: number; area: { minR: number; maxR: number } }
 let flight: Flight | null = null
 
 /** True while the local player is in the air from a blast. */
@@ -66,23 +66,24 @@ export function isLaunched(): boolean {
   return flight !== null
 }
 
-function launch(): void {
+/** Throw the local player outward, through the maze walls, to come down at landRadius. */
+export function launchPlayer(landRadius: number, source: 'toner' | 'tonerBlast'): void {
   const p = Transform.getOrNull(engine.PlayerEntity)?.position
   if (flight || !p) return
   const a = Math.atan2(p.z - ARENA_CENTER.z, p.x - ARENA_CENTER.x)
-  const { landRadius, launchUp } = ATTACK_CONFIG.tonerBlast
+  const { launchUp } = ATTACK_CONFIG.tonerBlast
   const launchOut = (landRadius - Math.hypot(p.x - ARENA_CENTER.x, p.z - ARENA_CENTER.z)) / FLIGHT_PER_IMPULSE
-  flight = { startedAt: Date.now(), from: Vector3.create(p.x, p.y, p.z), apex: p.y, lowSince: 0 }
+  flight = { startedAt: Date.now(), from: Vector3.create(p.x, p.y, p.z), apex: p.y, lowSince: 0, area: landRadius < RING_WALLS[2] ? LAND_CORRIDOR : LAND_OUTSIDE }
   setMazeSolid(false)
   setBasketsSolid(false)
   pinPlayer(FLIGHT_MAX_MS)
   Physics.applyImpulseToPlayer(Vector3.create(Math.cos(a) * launchOut, launchUp, Math.sin(a) * launchOut))
-  reportDamage('tonerBlast')
-  console.log('[CLIENT] hit by toner blast: launched')
+  reportDamage(source)
+  console.log(`[CLIENT] hit by ${source}: launched to r ${landRadius.toFixed(1)}`)
 }
 
-/** Nearest clear floor spot in the landing corridor to a world point: not inside a wall or furniture, and possible to walk out of. */
-function nearestClearSpot(x: number, z: number): { x: number; z: number } {
+/** Nearest clear floor spot in the landing area to a world point: not inside a wall or furniture, and possible to walk out of. */
+function nearestClearSpot(x: number, z: number, area: { minR: number; maxR: number }): { x: number; z: number } {
   const angle = currentFloorAngle()
   const c = Math.cos(angle)
   const s = Math.sin(angle)
@@ -99,7 +100,7 @@ function nearestClearSpot(x: number, z: number): { x: number; z: number } {
     for (let col = Math.max(0, Math.round(u) - reach); col <= Math.min(CLEAR_SIZE - 1, Math.round(u) + reach); col++) {
       if (!((parseInt(CLEAR_ROWS[row][col >> 2], 16) >> (col & 3)) & 1)) continue
       const r = Math.hypot(col - half, row - half) * CLEAR_CELL
-      if (r < LAND_MIN_R || r > LAND_MAX_R) continue
+      if (r < area.minR || r > area.maxR) continue
       const d = Math.hypot(col - u, row - v)
       if (d >= best) continue
       best = d
@@ -123,7 +124,7 @@ function updateFlight(): void {
   const landed = now - flight.lowSince >= LANDED_MS
   if (p && !landed && elapsed < FLIGHT_MAX_MS) return
   if (p) {
-    const spot = nearestClearSpot(p.x, p.z)
+    const spot = nearestClearSpot(p.x, p.z, flight.area)
     const off = Math.hypot(spot.x - p.x, spot.z - p.z)
     if (p.y < 3 && off > CLEAR_CELL) void movePlayerTo({ newRelativePosition: Vector3.create(spot.x, FLOOR_Y + 0.15, spot.z) })
     const r = (q: Vector3) => Math.hypot(q.x - ARENA_CENTER.x, q.z - ARENA_CENTER.z).toFixed(1)
@@ -188,7 +189,7 @@ export function setupTonerBlast(): void {
     // Closer than the wave's start (hugging the printer) counts as caught too.
     if (hitSeq !== s.seq && inside && Math.abs(Math.max(distance, tn.startR) - ringR) < tn.thickness) {
       hitSeq = s.seq
-      launch()
+      launchPlayer(ATTACK_CONFIG.tonerBlast.landRadius, 'tonerBlast')
     }
   })
 }
