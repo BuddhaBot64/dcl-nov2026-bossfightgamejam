@@ -4,7 +4,7 @@ import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { ENCOUNTER_CONFIG, jamForHit, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
 import { ARENA_PANELS } from '../config/arenaLayout'
 import { ARENA_CENTER_X, ARENA_CENTER_Z, distanceToFloorSpot, FloorMotion, floorSettlesAt, reanchorFloor, floorSpeedForStage, FLOOR_ACCELERATION } from '../shared/arenaFloor'
-import { SPARK_TRAVEL_MS } from '../shared/cableTiming'
+import { longestTravelMs } from '../shared/cableTiming'
 import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from '../shared/encounterSchemas'
 import { anyBasketLit } from './basketServer'
 import { isParticipant } from './participants'
@@ -16,9 +16,9 @@ import { clientWentQuiet, playerPositions, positionRoster } from './playerPositi
 //   any stage/activation -> failure when the Involuntary Redundancy countdown expires
 //   victory/failure -> ready after resultShowMs (full reset)
 // Activation: the floor slows to a stop, then one random panel per starting
-// player lights and stays lit (no moves). Stepping on a lit panel
-// sends electricity along its cable to the printer. Once all are held at once the
-// activation is locked in, and the next stage starts (and the floor speeds back
+// player lights and stays lit (no moves). Clients show
+// charge running from the printer to every lit panel. Once all are held at once the
+// electricity runs back to the printer, the activation is locked in, and the next stage starts (and the floor speeds back
 // up) when the last electricity arrives. If activationTimeoutMs passes first, the jam reverts to the start of the stage just played and that
 // stage runs again.
 // Every transition checks the current phase first, so duplicate or late
@@ -211,15 +211,13 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     }
     if (occupied !== m.panelsMask) {
       m.panelsMask = occupied
-      // Newly held panels start their electricity now; a released one loses it.
       m.panelsHeldSince = ARENA_PANELS.map((_, i) => (occupied & (1 << i) ? Number(m.panelsHeldSince[i]) || now : 0))
       m.panelsActivated = bitCount(occupied)
       event('panelsHeld', `${m.panelsActivated}/${m.panelsRequired} lit panel(s) occupied (mask ${occupied.toString(2)})`)
     }
     if (m.panelsActivated < m.panelsRequired) return
-    m.activationDoneAt = Math.max(
-      ...ARENA_PANELS.map((_, i) => (occupied & (1 << i) ? Number(m.panelsHeldSince[i]) + SPARK_TRAVEL_MS[i] : now))
-    )
+    // The electricity leaves all the panels now (owner 2026-11-29).
+    m.activationDoneAt = now + longestTravelMs(occupied)
     event('panelsPowered', `all ${m.panelsRequired} lit panel(s) occupied at once; electricity reaches the printer in ${((Number(m.activationDoneAt) - now) / 1000).toFixed(2)} s`)
   }
 

@@ -16,3 +16,8 @@ function pathLength(flat: number[]): number {
 
 /** Per panel (same order as ARENA_PANELS), whole ms. */
 export const SPARK_TRAVEL_MS: number[] = CABLE_PATHS.map((p) => Math.round((pathLength(p) / SPARK_SPEED) * 1000))
+
+/** Longest of these panels' travel times (bit i = panel i). */
+export function longestTravelMs(panelsMask: number): number {
+  return Math.max(0, ...SPARK_TRAVEL_MS.filter((_, i) => panelsMask & (1 << i)))
+}
