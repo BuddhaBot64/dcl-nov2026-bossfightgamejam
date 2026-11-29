@@ -25,3 +25,5 @@ cursorignore
 blender
 # Blender source models (CGTrader Royalty Free, no AI): raw files must not be published
 assets/LPOP_LITE_CGT
+docs
+Notes
