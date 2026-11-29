@@ -87,13 +87,39 @@ function respawnSpot(): Vector3 {
 const ARENA_RADIUS = 23.5
 const ARENA_MAX_Y = 6
 
+type InputLock = 'none' | 'noJump' | 'frozen'
+let inputLock: InputLock = 'none'
+
+/** The only place that writes the player's InputModifier, so the locks can't clobber each other. */
+function setInputLock(lock: InputLock): void {
+  if (lock === inputLock) return
+  inputLock = lock
+  if (lock === 'none') {
+    InputModifier.deleteFrom(engine.PlayerEntity)
+    return
+  }
+  InputModifier.createOrReplace(engine.PlayerEntity, {
+    mode: InputModifier.Mode.Standard(
+      lock === 'frozen' ? { disableAll: true } : { disableJump: true, disableDoubleJump: true, disableGliding: true }
+    )
+  })
+}
+
 export function setupHealth(): void {
-  let frozen = false
   let lastRespawnCount = -1
   let lastHp = -1
   engine.addSystem(() => {
+    const p = Transform.getOrNull(engine.PlayerEntity)?.position
+    // No jumping on the arena level (GDD 4.1). Height alone decides it, so it
+    // also holds right up against the perimeter wall and before the server has
+    // a health record for us.
+    const onArenaLevel = !!p && p.y < ARENA_MAX_Y
+
     const h = myHealth()
-    if (!h) return
+    if (!h) {
+      setInputLock(onArenaLevel ? 'noJump' : 'none')
+      return
+    }
 
     if (h.hp !== lastHp) {
       if (lastHp >= 0) console.log(`[CLIENT] health ${lastHp} -> ${h.hp}`)
@@ -103,16 +129,11 @@ export function setupHealth(): void {
     // Knockout, pins and respawns only apply to a player in the arena. Someone
     // who reloaded mid-knockout is in the lounge now and must stay there (seen
     // in the 2-player test 2026-11-28: the respawn teleported them back in).
-    const p = Transform.getOrNull(engine.PlayerEntity)?.position
-    const inArena = !!p && p.y < ARENA_MAX_Y && Math.hypot(p.x - ARENA_CENTER.x, p.z - ARENA_CENTER.z) < ARENA_RADIUS
+    const inArena = onArenaLevel && Math.hypot(p.x - ARENA_CENTER.x, p.z - ARENA_CENTER.z) < ARENA_RADIUS
 
     // Freeze while knocked out or pinned (gravity and the floor still carry the avatar).
     const shouldFreeze = inArena && (Number(h.knockedOutUntil) > serverNow() || isPinned())
-    if (shouldFreeze !== frozen) {
-      frozen = shouldFreeze
-      if (shouldFreeze) InputModifier.createOrReplace(engine.PlayerEntity, { mode: InputModifier.Mode.Standard({ disableAll: true }) })
-      else InputModifier.deleteFrom(engine.PlayerEntity)
-    }
+    setInputLock(shouldFreeze ? 'frozen' : onArenaLevel ? 'noJump' : 'none')
 
     // Respawn: the server bumped respawnCount -> move to a safe spot.
     if (lastRespawnCount >= 0 && h.respawnCount !== lastRespawnCount && inArena) {

@@ -54,20 +54,20 @@ Keep gameplay rules independent of presentation. The encounter model owns phase,
 
 ### Player input restrictions
 
-The GDD forbids jumping (section 4.1). Enforce it with the SDK7 `InputModifier` component on `engine.PlayerEntity`, set once from `main()` (or the module it initializes):
+The GDD forbids jumping (section 4.1). Enforce it with the SDK7 `InputModifier` component on `engine.PlayerEntity`. `setInputLock` in `src/systems/health.ts` is the only writer, because the knockout/pin freeze uses the same component. On the arena level (player y < 6) it applies the following; in the lounge the modifier is removed, so players can jump there (owner request 2026-11-29):
 
 ```ts
 import { engine, InputModifier } from '@dcl/sdk/ecs'
 
 InputModifier.createOrReplace(engine.PlayerEntity, {
-  mode: InputModifier.Mode.Standard({ disableJump: true })
+  mode: InputModifier.Mode.Standard({ disableJump: true, disableDoubleJump: true, disableGliding: true })
 })
 ```
 
-- Disable only jump. Leave walk, jog and run enabled until the constant-speed rule (no sprint) is implemented and tested, then decide whether `disableRun` is needed.
+- Disable only jump, double jump and gliding. Leave walk, jog and run enabled until the constant-speed rule (no sprint) is implemented and tested, then decide whether `disableRun` is needed.
 - `InputModifier` only affects the local player, and only while they are inside the scene's parcels. Every client applies it to itself; it is not a synchronized or server-enforced rule.
 - Support depends on the Explorer. Verify in the target desktop and mobile Explorers that Space no longer jumps before relying on it; do not treat a passing type check as proof. If an Explorer ignores it, record that here, and make sure no route or cover layout can be exploited by jumping.
-- Do not clear the modifier on reset or between stages. If a future cutscene or respawn flow replaces it, the replacement must keep `disableJump: true`.
+- Do not clear the modifier on reset or between stages while the player is in the arena. If a future cutscene or respawn flow replaces it, the replacement must keep `disableJump: true`.
 
 ### Multiplayer approach: Multiplayer Server — ENABLED (2026-11-26)
 
@@ -277,7 +277,7 @@ Prefer small modules with clear inputs over a monolithic `index.ts`. Avoid per-f
 - Players collect paper up to five, throw one per click, and shots add jam only on a boss hit.
 - Timer and jam progress persist across all stages and activation phases.
 - Stage 1 attacks, Stage 2 toner/rotation, Stage 3 escalation, and both panel transitions work.
-- Players cannot jump anywhere in the scene, verified in the target Explorers.
+- Players cannot jump in the arena, verified in the target Explorers.
 - Player health, knockout, respawn, and short invulnerability work; the fire wall applies the GDD's confirmed 50 HP hit.
 - Win/loss outcomes stop attacks, show the correct result, return participants, and reset all encounter state.
 - Multiplayer clients agree on phase, timer, jam meter, pickups, panels, and outcome; spectators receive no combat HUD.
