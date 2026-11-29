@@ -2,6 +2,7 @@ import { Entity, engine, PlayerIdentityData } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { HEALTH_CONFIG } from '../config/encounterConfig'
+import { anyBasketLit } from './basketServer'
 import { encounterRoom, EncounterState, PlayerHealth } from '../shared/encounterSchemas'
 
 // Server-owned player health (GDD §11):
@@ -67,6 +68,7 @@ export function setupHealthServer(): void {
     if (currentPhase() !== 'stage') return
     const amount = HEALTH_CONFIG.damage[data.source]
     if (amount === undefined || amount <= 0) return
+    if (data.source === 'burningBin' && !anyBasketLit()) return
     const now = Date.now()
     const h = PlayerHealth.getMutable(record(context.from))
     if (Number(h.knockedOutUntil) > now || Number(h.invulnerableUntil) > now) return

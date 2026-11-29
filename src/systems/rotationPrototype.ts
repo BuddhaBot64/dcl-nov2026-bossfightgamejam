@@ -15,8 +15,9 @@ import {
 import { inputSystem, triggerAreaEventsSystem } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
 import { setupArenaEnvironment } from './arenaEnvironment'
+import { setupBaskets } from './baskets'
 import { setupCableSparks } from './cableSparks'
-import { currentFloorAngle, currentFloorSpeed, fireWallsWanted } from '../shared/arenaFloor'
+import { currentFloorAngle, currentFloorSpeed, FIRE_WALL_COUNT, FIRE_WALL_RISE_MS, fireWallAngle, fireWallsWanted } from '../shared/arenaFloor'
 
 export { currentFloorAngle }
 
@@ -24,10 +25,7 @@ const CENTER_X = 24
 const CENTER_Z = 24
 const FLOOR_RADIUS = 23
 const TWO_PI = Math.PI * 2
-const FIRE_WALL_COUNT = 3
 const FIRE_WALL_RADIUS = 12
-/** Fire walls rise out of the floor over this long when Stage 2/3 starts or resumes, and sink for activation, results and resets. PROVISIONAL */
-const FIRE_WALL_RISE_SECONDS = 1.5
 
 // Floor-carry controller. The avatar's response to a continuous force is
 // roughly "speed = force / CARRY_DRAG"; CARRY_DRAG comes from the earlier hand
@@ -51,7 +49,7 @@ const DEBUG_CARRY_LOG = false // set true to log carry accuracy once a second
 const DEBUG_SYNC_LOG = false // two-player floor-position comparison, see setupSyncDiagnostic
 const DEBUG_LOG_SECONDS = 1
 
-type FireWall = { entity: Entity; trigger: Entity; baseAngle: number }
+type FireWall = { entity: Entity; trigger: Entity; index: number }
 
 function yawFromAngle(angle: number): Quaternion {
   // Positive angle = anticlockwise as seen from above (x right, z up the screen).
@@ -120,6 +118,7 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
   // Office maze rides the pivot; perimeter wall and glass ceiling are static.
   setupArenaEnvironment(floorPivot, Vector3.create(CENTER_X, 0, CENTER_Z))
   setupCableSparks(floorPivot)
+  setupBaskets(floorPivot)
 
   // Fire walls: separate assembly rotating clockwise. Damage triggers only, no
   // physical collider (owner request).
@@ -129,7 +128,6 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
   // popping up on top of them without warning.
   let wallRise = 0
   for (let i = 0; i < FIRE_WALL_COUNT; i++) {
-    const angle = (i * TWO_PI) / FIRE_WALL_COUNT
     const wall = engine.addEntity()
     Transform.create(wall, { position: Vector3.create(CENTER_X, -20, CENTER_Z), scale: Vector3.create(24, 3, 0.45) })
     MeshRenderer.setBox(wall)
@@ -147,7 +145,7 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
       if (wallRise >= 1 && result.trigger?.entity === engine.PlayerEntity) onFireWallContact?.()
     })
 
-    fireWalls.push({ entity: wall, trigger, baseAngle: angle })
+    fireWalls.push({ entity: wall, trigger, index: i })
   }
 
   if (DEBUG_SYNC_LOG) setupSyncDiagnostic()
@@ -168,11 +166,11 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
 
     const wallsWanted = fireWallsWanted()
     const previousRise = wallRise
-    wallRise = Math.min(1, Math.max(0, wallRise + (wallsWanted ? 1 : -1) * (dt / FIRE_WALL_RISE_SECONDS)))
+    wallRise = Math.min(1, Math.max(0, wallRise + (wallsWanted ? 1 : -1) * ((dt * 1000) / FIRE_WALL_RISE_MS)))
     const moving = wallRise > 0 || previousRise > 0
     for (const wall of fireWalls) {
       if (!moving) break
-      const angle = wall.baseAngle - floorAngle
+      const angle = fireWallAngle(wall.index, floorAngle)
       const x = CENTER_X + Math.cos(angle) * FIRE_WALL_RADIUS
       const z = CENTER_Z + Math.sin(angle) * FIRE_WALL_RADIUS
       const rotation = yawFromAngle(angle)

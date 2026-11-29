@@ -8,6 +8,7 @@ import { currentFloorAngle, floorToWorld } from '../shared/arenaFloor'
 import { encounterRoom, TonerBlastState } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
 import { setMazeSolid } from './arenaEnvironment'
+import { setBasketsSolid } from './baskets'
 import { box, yawToward } from './attackShapes'
 import { currentEncounter } from './encounterClient'
 import { healthView, pinPlayer, reportDamage, unpinPlayer } from './health'
@@ -73,6 +74,7 @@ function launch(): void {
   const launchOut = (landRadius - Math.hypot(p.x - ARENA_CENTER.x, p.z - ARENA_CENTER.z)) / FLIGHT_PER_IMPULSE
   flight = { startedAt: Date.now(), from: Vector3.create(p.x, p.y, p.z), apex: p.y, lowSince: 0 }
   setMazeSolid(false)
+  setBasketsSolid(false)
   pinPlayer(FLIGHT_MAX_MS)
   Physics.applyImpulseToPlayer(Vector3.create(Math.cos(a) * launchOut, launchUp, Math.sin(a) * launchOut))
   reportDamage('toner')
@@ -129,6 +131,7 @@ function updateFlight(): void {
   }
   flight = null
   setMazeSolid(true)
+  setBasketsSolid(true)
   unpinPlayer()
 }
 

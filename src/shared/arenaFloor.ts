@@ -56,6 +56,22 @@ export function fireWallsWanted(): boolean {
   return s.phase === 'stage' && s.stage >= FIRE_WALLS_FROM_STAGE
 }
 
+/** Fire walls rise out of the floor over this long when Stage 2/3 starts or resumes, and sink for activation, results and resets. PROVISIONAL */
+export const FIRE_WALL_RISE_MS = 1_500
+export const FIRE_WALL_COUNT = 3
+
+/** World angle (radians) of fire wall i: the walls turn against the floor. */
+export function fireWallAngle(i: number, floorAngle: number): number {
+  return (i * TWO_PI) / FIRE_WALL_COUNT - floorAngle
+}
+
+/** Signed angle (radians) from a floor-mounted piece at floor-local `localAngle` to its nearest fire wall. */
+export function fireWallPhase(localAngle: number, floorAngle: number): number {
+  const gap = TWO_PI / FIRE_WALL_COUNT
+  const a = fireWallAngle(0, floorAngle) - (localAngle + floorAngle)
+  return a - gap * Math.round(a / gap)
+}
+
 /** Seconds the floor needs to go from its anchored speed to its target. */
 function rampSeconds(m: FloorMotion): number {
   return Math.abs(m.target - m.speed0) / m.accel

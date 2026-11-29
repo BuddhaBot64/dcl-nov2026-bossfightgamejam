@@ -9,6 +9,7 @@ import { setupEncounterServer } from './server/encounterServer'
 import { setupCombatServer } from './server/combatServer'
 import { setupHealthServer } from './server/healthServer'
 import { setupAttackServer } from './server/attackServer'
+import { setupBasketServer } from './server/basketServer'
 import { setupPlayerPositions } from './server/playerPositions'
 import { setupEncounterClient } from './systems/encounterClient'
 import { setupThrowing } from './systems/throwing'
@@ -29,6 +30,7 @@ export function main() {
         const combat = setupCombatServer()
         setupEncounterServer({ consumeThrowForHit: combat.consumeThrowForHit })
         setupAttackServer()
+        setupBasketServer()
         return
     }
 

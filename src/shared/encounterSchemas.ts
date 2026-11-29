@@ -81,6 +81,12 @@ export const TonerBlastState = engine.defineComponent('pjp:tonerBlast', {
 })
 export const TONER_BLAST_SYNC_ID = 321
 
+/** Waste baskets. Written only by the server. */
+export const BasketState = engine.defineComponent('pjp:basketState', {
+  litAt: Schemas.Array(Schemas.Int64) // per ARENA_BASKETS entry: server clock ms when a fire wall lit it; 0 = unlit
+})
+export const BASKET_SYNC_ID = 322
+
 export const encounterRoom = registerMessages({
   // Client -> server (intent only)
   setParticipation: Schemas.Map({ join: Schemas.Boolean }),
