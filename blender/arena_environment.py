@@ -1,4 +1,5 @@
 # Builds the arena environment (office maze + enclosure) in the "Arena_Environment" scene.
+# After running this, run blender/cull_hidden.py: it strips the exported GLBs' never-seen triangles.
 # Run inside Blender (Text Editor > Run Script, or through the Blender MCP bridge). Rerunnable:
 # it deletes and rebuilds the scene each time.
 #

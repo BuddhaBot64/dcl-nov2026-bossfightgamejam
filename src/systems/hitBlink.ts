@@ -3,14 +3,12 @@ import {
   AvatarModifierType,
   engine,
   Entity,
-  Material,
-  MaterialTransparencyMode,
-  MeshRenderer,
+  GltfContainer,
   PlayerIdentityData,
   Transform,
   VisibilityComponent
 } from '@dcl/sdk/ecs'
-import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { Quaternion, Vector3 } from '@dcl/sdk/math'
 import { ARENA_CENTER, HIT_BLINK_CONFIG } from '../config/encounterConfig'
 import { PlayerHealth } from '../shared/encounterSchemas'
 
@@ -21,23 +19,16 @@ import { PlayerHealth } from '../shared/encounterSchemas'
 // of each blink the avatar is hidden (AvatarModifierArea over the arena that
 // excludes everyone else) and a see-through figure stands in its place.
 
-const { blinks, translucentMs, opaqueMs, alpha } = HIT_BLINK_CONFIG
+const { blinks, translucentMs, opaqueMs } = HIT_BLINK_CONFIG
 const CYCLE_MS = translucentMs + opaqueMs
 /** Covers the arena floor and stays below the lounge. */
 const AREA_SIZE = Vector3.create(48, 7, 48)
 const AREA_CENTER_Y = 2.5
 
-/** Stand-in figure, metres above the feet: [shape, centre, size, tilt in degrees]. */
-const PARTS: ['sphere' | 'cylinder', Vector3, Vector3, number][] = [
-  ['sphere', Vector3.create(0, 1.58, 0), Vector3.create(0.32, 0.38, 0.32), 0],
-  ['cylinder', Vector3.create(0, 1.1, 0), Vector3.create(0.4, 0.58, 0.24), 0],
-  ['cylinder', Vector3.create(-0.11, 0.4, 0), Vector3.create(0.16, 0.8, 0.16), 0],
-  ['cylinder', Vector3.create(0.11, 0.4, 0), Vector3.create(0.16, 0.8, 0.16), 0],
-  ['cylinder', Vector3.create(-0.27, 1.08, 0), Vector3.create(0.1, 0.6, 0.1), -10],
-  ['cylinder', Vector3.create(0.27, 1.08, 0), Vector3.create(0.1, 0.6, 0.1), 10]
-]
+/** See-through stand-in figure, origin at the feet (blender/blink_figure.py; its opacity is set there). */
+const FIGURE_MODEL = 'assets/models/arena/blink_figure.glb'
 
-type Ghost = { root: Entity; parts: Entity[]; visible: boolean }
+type Ghost = { root: Entity; visible: boolean }
 /** Figures are reused: one per player blinking at the same time, at most. */
 const ghosts: Ghost[] = []
 const ghostOf = new Map<string, Ghost>()
@@ -45,22 +36,9 @@ const ghostOf = new Map<string, Ghost>()
 function createGhost(): Ghost {
   const root = engine.addEntity()
   Transform.create(root)
-  const parts = PARTS.map(([shape, position, scale, tilt]) => {
-    const part = engine.addEntity()
-    Transform.create(part, { parent: root, position, scale, rotation: Quaternion.fromEulerDegrees(0, 0, tilt) })
-    if (shape === 'sphere') MeshRenderer.setSphere(part)
-    else MeshRenderer.setCylinder(part)
-    Material.setPbrMaterial(part, {
-      albedoColor: Color4.create(1, 1, 1, alpha),
-      transparencyMode: MaterialTransparencyMode.MTM_ALPHA_BLEND,
-      metallic: 0,
-      roughness: 1,
-      castShadows: false
-    })
-    VisibilityComponent.create(part, { visible: false })
-    return part
-  })
-  const ghost = { root, parts, visible: false }
+  GltfContainer.create(root, { src: FIGURE_MODEL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
+  VisibilityComponent.create(root, { visible: false })
+  const ghost: Ghost = { root, visible: false }
   ghosts.push(ghost)
   return ghost
 }
@@ -68,7 +46,7 @@ function createGhost(): Ghost {
 function showGhost(ghost: Ghost, visible: boolean): void {
   if (ghost.visible === visible) return
   ghost.visible = visible
-  for (const part of ghost.parts) VisibilityComponent.getMutable(part).visible = visible
+  VisibilityComponent.getMutable(ghost.root).visible = visible
 }
 
 /** Put the figure where the avatar is: parented for the local player (no lag), copied for the others. */
@@ -96,6 +74,7 @@ function players(): Map<string, Entity> {
 }
 
 export function setupHitBlink(): void {
+  createGhost() // loads the model before the first hit needs it
   const lastHp = new Map<string, number>()
   const blinkStart = new Map<string, number>()
   let area: Entity | undefined

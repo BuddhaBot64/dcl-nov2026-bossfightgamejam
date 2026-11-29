@@ -1,7 +1,9 @@
 import {
+  Animator,
   Entity,
   engine,
   ColliderLayer,
+  GltfContainer,
   InputAction,
   Material,
   MeshCollider,
@@ -14,6 +16,7 @@ import {
 } from '@dcl/sdk/ecs'
 import { inputSystem, triggerAreaEventsSystem } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector2, Vector3 } from '@dcl/sdk/math'
+import { ARENA_FLOOR_Y } from '../config/arenaLayout'
 import { setupArenaEnvironment } from './arenaEnvironment'
 import { setupBaskets } from './baskets'
 import { setupCableSparks } from './cableSparks'
@@ -25,7 +28,9 @@ const CENTER_X = 24
 const CENTER_Z = 24
 const FLOOR_RADIUS = 23
 const TWO_PI = Math.PI * 2
-const FIRE_WALL_RADIUS = 12
+const FIRE_WALL_RADIUS = 12 // centre of the 24 m damage box
+/** Row of cartoon flames (blender/fire_wall.py): origin at the arena centre, running along local -x, clip Burn. */
+const FIRE_WALL_MODEL = 'assets/models/arena/fire_wall.glb'
 
 // Floor-carry controller. The avatar's response to a continuous force is
 // roughly "speed = force / CARRY_DRAG"; CARRY_DRAG comes from the earlier hand
@@ -129,13 +134,9 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
   let wallRise = 0
   for (let i = 0; i < FIRE_WALL_COUNT; i++) {
     const wall = engine.addEntity()
-    Transform.create(wall, { position: Vector3.create(CENTER_X, -20, CENTER_Z), scale: Vector3.create(24, 3, 0.45) })
-    MeshRenderer.setBox(wall)
-    Material.setPbrMaterial(wall, {
-      albedoColor: Color4.create(1, 0.16, 0.04, 1),
-      emissiveColor: Color3.create(0.8, 0.06, 0.01),
-      emissiveIntensity: 1.5
-    })
+    Transform.create(wall, { position: Vector3.create(CENTER_X, -20, CENTER_Z) })
+    GltfContainer.create(wall, { src: FIRE_WALL_MODEL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
+    Animator.create(wall, { states: [{ clip: 'Burn', playing: true, loop: true, weight: 1, speed: 1 }] })
 
     const trigger = engine.addEntity()
     Transform.create(trigger, { position: Vector3.create(CENTER_X, -20, CENTER_Z), scale: Vector3.create(24, 3, 0.8) })
@@ -174,11 +175,12 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
       const x = CENTER_X + Math.cos(angle) * FIRE_WALL_RADIUS
       const z = CENTER_Z + Math.sin(angle) * FIRE_WALL_RADIUS
       const rotation = yawFromAngle(angle)
-      // Rising: the wall slides up out of the floor (top starts at floor level).
-      // Fully sunk: parked far below so no part can show.
+      // Rising: the flames grow out of the floor, flaring a little past full height on the way.
+      // Out: parked far below so no part can show.
       const wallTransform = Transform.getMutable(wall.entity)
-      wallTransform.position = Vector3.create(x, wallRise > 0 ? 1.55 - (1 - wallRise) * 3.2 : -20, z)
-      wallTransform.rotation = rotation
+      wallTransform.position = Vector3.create(CENTER_X, wallRise > 0 ? ARENA_FLOOR_Y : -20, CENTER_Z)
+      wallTransform.scale = Vector3.create(1, Math.max(0.01, wallRise + 0.25 * Math.sin(Math.PI * wallRise * wallRise)), 1)
+      wallTransform.rotation = yawFromAngle(angle + Math.PI)
       // The damage trigger stays far below the floor until the wall is fully up.
       const triggerTransform = Transform.getMutable(wall.trigger)
       triggerTransform.position = Vector3.create(x, wallRise >= 1 ? 1.55 : -20, z)
