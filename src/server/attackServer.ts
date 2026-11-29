@@ -10,7 +10,8 @@ import { isParticipant } from './participants'
 import { aimPositions } from './playerPositions'
 
 // Printer attack scheduler (GDD §7): predetermined patterns, of which only
-// Staple Burst is aimed at players (owner 2026-11-29); telegraph 1.5 s -> attack -> recovery; never overlapping. Runs only
+// Staple Burst is aimed at players (owner 2026-11-29); telegraph 1.5 s -> attack; one at a time,
+// though Paper Spray's sheets may still be flying when the next one lands. Runs only
 // during a stage: activation, victory and failure stop attacks immediately.
 
 function encounter() {
@@ -85,7 +86,7 @@ export function setupAttackServer(): void {
   setupTonerBlast()
 
   let nextAt = 0
-  let lastKind = ''
+  let sprayNext = true
   let wasInStage = false
 
   engine.addSystem(() => {
@@ -107,20 +108,22 @@ export function setupAttackServer(): void {
       }
       if (!wasInStage) {
         wasInStage = true
+        sprayNext = true
         nextAt = now + ATTACK_CONFIG.firstAttackDelayMs
       }
       if (now < nextAt || (a.kind !== '' && now < Number(a.endsAt))) return
 
-      // Pick the next attack: random from this stage's pool, avoiding an
-      // immediate repeat so patterns stay varied.
+      // Paper Spray at a steady rhythm, and halfway between two of them a
+      // random other attack from this stage's pool.
       const stage = Math.max(1, Math.min(3, e!.stage))
+      nextAt = now + ATTACK_CONFIG.sprayEveryMs[stage - 1] / 2
+      const spray = sprayNext
+      sprayNext = !sprayNext
       // Staple Burst needs somebody to aim at.
       const targets = stapleTargets(now)
-      const usable = ATTACK_CONFIG.pool[stage - 1].filter((k) => k !== 'stapleBurst' || targets.length > 0)
-      const fresh = usable.filter((k) => k !== lastKind)
-      const pool = fresh.length > 0 ? fresh : usable
+      const pool = spray ? ['paperSpray'] : ATTACK_CONFIG.pool[stage - 1].filter((k) => k !== 'paperSpray' && (k !== 'stapleBurst' || targets.length > 0))
+      if (pool.length === 0) return
       const kind = pool[Math.floor(Math.random() * pool.length)]
-      lastKind = kind
       const m = AttackState.getMutable(entity)
       m.seq += 1
       m.kind = kind
@@ -130,7 +133,6 @@ export function setupAttackServer(): void {
       m.telegraphAt = now
       m.executeAt = now + ATTACK_CONFIG.telegraphMs
       m.endsAt = Math.round(Number(m.executeAt) + attackDurationMs(kind))
-      nextAt = Number(m.endsAt) + ATTACK_CONFIG.recoveryMs[stage - 1]
       console.log(`[SERVER] attack #${m.seq} ${kind} (stage ${stage})${kind === 'stapleBurst' ? `, ${targets.length} line(s)` : ''}`)
     } catch (error) {
       console.log(`[SERVER] attack error: ${(error as Error)?.stack ?? error}`)

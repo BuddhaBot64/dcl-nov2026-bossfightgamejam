@@ -366,9 +366,9 @@ Damage, if any, remains provisional.
 
 ## 7.4 Attack Recovery
 
-Every attack has a short recovery period.
+Paper Spray comes every 9 / 8.5 / 8 s in Stages 1 / 2 / 3, with one other attack starting halfway between two of them (owner decision 2026-11-29; replaces the recovery period).
 
-Attacks do not overlap in the initial version.
+Attacks start one at a time, but Paper Spray's last sheets may still be flying when the next attack lands.
 
 More aggressive combinations may be considered as a future enhancement if testing shows that the fight is too easy.
 

@@ -100,8 +100,9 @@ export const HEALTH_CONFIG = {
 export const ATTACK_CONFIG = {
   /** GDD §7: every attack is telegraphed on the printer's screen for 1.5 s. */
   telegraphMs: 1_500,
-  /** Pause after an attack before the next telegraph, per stage. PROVISIONAL (Stage 3 = more frequent, GDD §9.6). */
-  recoveryMs: [3_500, 2_800, 1_800] as number[],
+  /** Paper Spray comes this often, warning to warning, per stage (owner 2026-11-29: about every 8-9 s); one other attack
+   *  from the stage's pool starts halfway between two of them. */
+  sprayEveryMs: [9_000, 8_500, 8_000] as number[],
   /** First attack this long after a stage starts. */
   firstAttackDelayMs: 3_000,
   /** Attacks available per stage (Toner Blast from Stage 2, GDD §7.3). */
@@ -111,10 +112,10 @@ export const ATTACK_CONFIG = {
   /** Paper Spray (owner 2026-11-29): slow sheets that pass through everything, no cover. Three bursts in different
    *  directions, gapMs apart; each burst is arcs[stage - 1] arcs, arcGapMs apart, every other one turned by half a sheet
    *  spacing. Sheets are 10 degrees apart: 1.8 m at the purple circle, so with hitRadius on both sides 0.8 m is clear there
-   *  (2.5 m at r 20), and 2.5 m between one arc and the next. scheduledMs is the attack's length for the scheduler (the old
-   *  one, so attacks come as often as before); the last sheets fly on for up to 2.9 s after it, gone before the next
-   *  attack lands (its recovery and telegraph take at least 3.3 s). Values PROVISIONAL. */
-  paperSpray: { fans: 3, arcs: [1, 2, 3] as number[], arcGapMs: 500, perFan: 7, spreadDeg: 60, ringPerFan: 36, speed: 5, gapMs: 700, scheduledMs: 3_491, range: 23, hitRadius: 0.5, projectileY: 1 },
+   *  (2.5 m at r 20), and 2.5 m between one arc and the next. scheduledMs is the attack's length for the scheduler: up to
+   *  the last sheet leaving in Stage 3. The sheets fly on for 4 s, so the last ones are still crossing the outer arena when
+   *  the attack in between lands (sprayEveryMs). Values PROVISIONAL. */
+  paperSpray: { fans: 3, arcs: [1, 2, 3] as number[], arcGapMs: 500, perFan: 7, spreadDeg: 60, ringPerFan: 36, speed: 5, gapMs: 700, scheduledMs: 2_400, range: 23, hitRadius: 0.5, projectileY: 1 },
   /** Staple Burst (owner 2026-11-29): mortar shots aimed at the players. One line of perLine staples per player, from the
    *  printer (minR) to the edge (maxR) through where they stand as the warning starts, riding the floor. Staples leave
    *  stepMs apart from the start of the warning, rise to apexY and land stepMs apart from executeAt, nearest first; each
