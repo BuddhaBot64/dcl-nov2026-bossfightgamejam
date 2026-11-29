@@ -27,3 +27,7 @@ blender
 assets/LPOP_LITE_CGT
 docs
 Notes
+# Original recordings; the clips the scene plays are in assets/Audio
+assets/SFX
+# Build and test scripts
+tools
