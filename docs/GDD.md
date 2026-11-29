@@ -507,8 +507,8 @@ During an Activation Phase:
 
 - The lit panels are chosen at random.
 - Lit panels pulse neon green, taking about 2.5 seconds to go from off to fully lit and back to off.
-- Every 7 seconds the lit panels nobody is standing on move to other random panels.
-- A lit panel with a player on it glows steady green and stays lit when the others move; stepping off releases it.
+- The lit panels stay the same for the whole Activation Phase (owner decision, 29 Nov 2026).
+- A lit panel with a player on it glows steady green; stepping off releases it.
 - Stepping on a lit panel immediately sends electricity along its cable to the printer. Stepping off before every lit panel is occupied cancels it.
 - The HUD shows how many lit panels are occupied (for example "1/2 OCCUPIED"), with one slot per required panel.
 
@@ -518,7 +518,7 @@ With one participant a single panel is needed, so solo play never needs a second
 
 ## 10.3 Timeout
 
-An Activation Phase times out 14 seconds after the panels light. The Jam Meter then reverts to the start of the stage just played, and that stage runs again.
+An Activation Phase times out 9 seconds after the panels light (owner decision, 29 Nov 2026). The Jam Meter then reverts to the start of the stage just played, and that stage runs again.
 
 ---
 
@@ -702,7 +702,7 @@ The HUD should be minimal and unobtrusive.
 
 The ammunition counter uses a simple numerical format, for example `3 / 5`.
 
-The Jam Meter remains visible throughout the encounter and fills continuously across its three sections.
+The Jam Meter remains visible throughout the encounter and fills continuously across its three sections. It shows no percentage (owner, 29 Nov 2026).
 
 The HUD should not obscure the arena or interfere with mouse aiming.
 
@@ -866,7 +866,7 @@ The following items require further decisions or playtesting.
 | Staple Burst damage                | 2–5 HP — provisional              |
 | Toner Blast damage                 | Minimal or none — provisional     |
 | Burning bin damage                 | Contact only — value TBD          |
-| Activation Phase timeout           | 14 s, Jam Meter reverts — confirmed |
+| Activation Phase timeout           | 9 s, Jam Meter reverts — confirmed |
 | Emergency paper drop frequency     | TBD                               |
 | Paper ream placement and behaviour | Needs refinement                  |
 | Exact Stage 3 escalation           | Needs refinement                  |

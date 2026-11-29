@@ -70,7 +70,6 @@ export function setupHudDriver(): void {
     hud.jamFill1 = fill(e.jam, 0, T1)
     hud.jamFill2 = fill(e.jam, T1, T2)
     hud.jamFill3 = fill(e.jam, T2, 100)
-    hud.jamLabel = `JAM ${Math.floor(e.jam)}%`
     hud.stageLabel = e.phase === 'activation' ? 'ACTIVATION' : `STAGE ${e.stage}`
 
     // Activation panels: slots under the banner, and a short flash when one is pressed.

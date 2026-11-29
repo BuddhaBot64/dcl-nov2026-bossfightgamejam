@@ -15,7 +15,7 @@ import { playerPositions, positionRoster } from './playerPositions'
 //   any stage/activation -> failure when the Involuntary Redundancy countdown expires
 //   victory/failure -> ready after resultShowMs (full reset)
 // Activation: the floor slows to a stop, then one random panel per starting
-// player lights; the lit ones move every panelShuffleMs. Stepping on a lit panel
+// player lights and stays lit (no moves). Stepping on a lit panel
 // sends electricity along its cable to the printer. Once all are held at once the
 // activation is locked in, and the next stage starts (and the floor speeds back
 // up) when the last electricity arrives. If activationTimeoutMs passes first, the jam reverts to the start of the stage just played and that
@@ -139,26 +139,15 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     s.panelsLitAt = 0
     s.panelsHeldSince = noPanelsHeld()
     s.activationDoneAt = 0
-    s.nextShuffleAt = 0
     s.activationEndsAt = 0
   }
 
-  /**
-   * Re-pick the lit panels: lit panels someone is standing on stay put; the
-   * rest move to other random panels (preferring ones not lit right now), so
-   * there are always panelsRequired lit panels.
-   */
-  function shufflePanels(now: number): void {
+  /** Light panelsRequired random panels. They stay the same for the whole activation (owner rule 2026-11-29). */
+  function lightPanels(): void {
     const s = EncounterState.getMutable(entity)
-    const kept = s.panelsLitMask & s.panelsMask
-    const wanted = s.panelsRequired - bitCount(kept)
-    const free = ARENA_PANELS.map((_, i) => i).filter((i) => !(kept & (1 << i)))
-    const fresh = shuffled(free.filter((i) => !(s.panelsLitMask & (1 << i))))
-    const current = shuffled(free.filter((i) => s.panelsLitMask & (1 << i)))
-    let mask = kept
-    for (const i of [...fresh, ...current].slice(0, Math.max(0, wanted))) mask |= 1 << i
+    let mask = 0
+    for (const i of shuffled(ARENA_PANELS.map((_, i) => i)).slice(0, s.panelsRequired)) mask |= 1 << i
     s.panelsLitMask = mask
-    s.nextShuffleAt = now + ENCOUNTER_CONFIG.panelShuffleMs
   }
 
   /**
@@ -325,7 +314,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
       EncounterState.getMutable(entity).resultAt = now
       enter('failure', `countdown expired at jam ${s.jam.toFixed(1)}%`)
     } else if (s.phase === 'activation' && Number(s.activationDoneAt) > 0) {
-      // Locked in: no timeout or panel moves while the electricity travels.
+      // Locked in: no timeout while the electricity travels.
       if (now >= Number(s.activationDoneAt)) completeActivation()
     } else if (s.phase === 'activation' && Number(s.panelsLitAt) === 0) {
       // Panels light once the floor has come to a stop.
@@ -333,7 +322,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
         const m = EncounterState.getMutable(entity)
         m.panelsLitAt = now
         m.activationEndsAt = now + ENCOUNTER_CONFIG.activationTimeoutMs
-        shufflePanels(now)
+        lightPanels()
         event('panelsLit', `mask ${m.panelsLitMask.toString(2)}; ${ENCOUNTER_CONFIG.activationTimeoutMs / 1000}s to activate`)
       }
     } else if (s.phase === 'activation' && now >= Number(s.activationEndsAt)) {
@@ -344,9 +333,6 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
       m.activationFailedAt = now
       clearPanels()
       enter('stage', `activation timed out; jam ${from.toFixed(1)}% -> ${m.jam.toFixed(1)}%, stage ${m.stage} again`)
-    } else if (s.phase === 'activation' && now >= Number(s.nextShuffleAt)) {
-      shufflePanels(now)
-      event('panelsMoved', `mask ${EncounterState.get(entity).panelsLitMask.toString(2)}`)
     } else if ((s.phase === 'victory' || s.phase === 'failure') && now - Number(s.resultAt) >= ENCOUNTER_CONFIG.resultShowMs) {
       resetEncounter('ready', 'encounter reset')
     }
@@ -397,7 +383,6 @@ function initialState() {
     panelsLitAt: 0,
     panelsHeldSince: noPanelsHeld(),
     activationDoneAt: 0,
-    nextShuffleAt: 0,
     activationEndsAt: 0,
     activationFailedAt: 0,
     startingPlayers: 0,

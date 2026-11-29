@@ -20,7 +20,6 @@ export const EncounterState = engine.defineComponent('pjp:encounterState', {
   panelsLitAt: Schemas.Int64, // when the floor stopped and the panels lit; 0 while slowing down
   panelsHeldSince: Schemas.Array(Schemas.Int64), // per ARENA_PANELS entry: when the lit panel was stepped on (its electricity left then); 0 = not held
   activationDoneAt: Schemas.Int64, // every lit panel was held at once: the last electricity reaches the printer (and the next stage starts) at this time; 0 = not yet
-  nextShuffleAt: Schemas.Int64, // lit panels move to new random ones at this time
   activationEndsAt: Schemas.Int64, // activation times out here (jam reverts); 0 until lit
   activationFailedAt: Schemas.Int64, // last activation timeout, for the HUD message
   startingPlayers: Schemas.Int,

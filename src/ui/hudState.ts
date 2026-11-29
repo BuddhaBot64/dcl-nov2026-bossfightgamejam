@@ -6,7 +6,6 @@ export interface HudState {
   jamFill1: number
   jamFill2: number
   jamFill3: number
-  jamLabel: string
   stageLabel: string
   timerLabel: string
   timerUrgent: boolean
@@ -30,7 +29,6 @@ export const hudState: HudState = {
   jamFill1: 0,
   jamFill2: 0,
   jamFill3: 0,
-  jamLabel: 'JAM 0%',
   stageLabel: 'STAGE 1',
   timerLabel: '5:00',
   timerUrgent: false,

@@ -15,10 +15,8 @@ export const ENCOUNTER_CONFIG = {
   /** Panels lit (and needed) per Activation Phase: one per starting player.
    *  Owner decision 2026-11-28 (GDD §10.1 said 1/2/3); capped by the panels on the floor. */
   panelsRequired: (startingPlayers: number) => Math.max(1, startingPlayers),
-  /** Lit panels move to new random ones this often. Owner decision 2026-11-28. */
-  panelShuffleMs: 7_000,
-  /** Activation fails this long after the panels light; jam reverts to the start of the stage just played. Owner decision 2026-11-28. */
-  activationTimeoutMs: 14_000,
+  /** Activation fails this long after the panels light; jam reverts to the start of the stage just played. Owner decision 2026-11-29 (was 14 s). */
+  activationTimeoutMs: 9_000,
   /** The battle stops (full reset) once the arena has had no players for this long. Owner rule 2026-11-28. */
   emptyArenaGraceMs: 3_000,
   /** Stage 3: the floor (and so the fire walls) reverses direction at random moments.

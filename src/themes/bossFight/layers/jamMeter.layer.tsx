@@ -12,7 +12,7 @@ const BOSS_NAME = 'POSP, Destroyer of Workplaces'
 
 
 // MARK: JamMeterLayer
-/** Top-centre boss jam meter: three stage segments, JAM % and the boss name. */
+/** Top-centre boss jam meter: three stage segments and the boss name (no percentage, owner 2026-11-29). */
 export class JamMeterLayer extends Layer {
 	constructor() {
 		super({
@@ -54,16 +54,9 @@ export class JamMeterLayer extends Layer {
 					{segment('jam_seg_2', hudState.jamFill2, HUD.jam2)}
 					{segment('jam_seg_3', hudState.jamFill3, HUD.jam3)}
 				</Row>
-				<Row justifyContent="space-between" spacing={0}>
-					{/* Three equal cells so the boss name sits at the panel's centre. */}
-					<Aligned width={150} align="left">
-						<Text value={hudState.jamLabel} fontSize={14} textWrap="nowrap" uiTransform={{ width: 'auto' }} />
-					</Aligned>
-					<Aligned width={336} align="center">
-						<Text value={BOSS_NAME} fontSize={12} textWrap="nowrap" fontColor={HUD.stage} uiTransform={{ width: 'auto' }} />
-					</Aligned>
-					<Aligned width={150} align="right" />
-				</Row>
+				<Aligned width={636} align="center">
+					<Text value={BOSS_NAME} fontSize={12} textWrap="nowrap" fontColor={HUD.stage} uiTransform={{ width: 'auto' }} />
+				</Aligned>
 			</Column>
 		)
 	}
