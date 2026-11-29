@@ -20,6 +20,7 @@ import { setupAttacks } from './systems/attacks'
 import { setupHudDriver } from './hud-driver'
 import { setupUi } from './ui'
 import { setupCrosshair } from './ui/crosshair'
+import { setupAudio } from './systems/audio'
 import { setupSceneLighting } from './systems/sceneLighting'
 
 export function main() {
@@ -40,6 +41,7 @@ export function main() {
     setupSceneLighting()
     setupHeartbeatWatcher()
     setupEncounterClient()
+    setupAudio()
     setupThrowing()
     setupFireEffects()
     setupPrinterMood()

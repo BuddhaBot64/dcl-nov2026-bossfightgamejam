@@ -1,20 +1,20 @@
 import {
   Entity,
   engine,
-  Material,
   Physics,
   Transform
 } from '@dcl/sdk/ecs'
 import { Color4, Vector3 } from '@dcl/sdk/math'
 import { ARENA_CENTER, ATTACK_CONFIG, ENCOUNTER_CONFIG, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
 import { floorReversingNow } from '../shared/arenaFloor'
-import { spraySheets, stapleLineAngles } from '../shared/attackPatterns'
+import { spraySheets } from '../shared/attackPatterns'
 import { AttackState } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
-import { healthView, pinPlayer, reportDamage } from './health'
+import { healthView, reportDamage } from './health'
 import { currentEncounter } from './encounterClient'
-import { box, paperSheet, yawToward } from './attackShapes'
+import { paperSheet, yawToward } from './attackShapes'
 import { createPrinterScreen, PrinterScreen } from './printerScreen'
+import { setupStaples } from './staples'
 import { createTonerRing, isLaunched, placeTonerRing, setupTonerBlast, tonerBlastActive } from './tonerBlast'
 
 // Client side of the printer's attacks (GDD §7). The server picks the attack,
@@ -38,7 +38,6 @@ const SCREEN_COLOR: Record<string, Color4> = {
   failure: Color4.create(0.2, 1, 0.4, 1)
 }
 const PRINTER_FRONT_R = 3.1 // projectiles start just outside the printer body (finisher corner: 3.0 m at scale 1.44)
-const DEBUG_ATTACKS = false // log attack geometry for testing
 
 type SprayProjectile = { entity: Entity; angle: number; launchAt: number }
 
@@ -51,13 +50,12 @@ type ActiveAttack = {
   executeAt: number
   endsAt: number
   entities: Entity[]
-  stapleLines: number[]
-  stapleResolved: boolean
   tonerHit: boolean
 }
 
 export function setupAttacks(): void {
   setupTonerBlast()
+  setupStaples()
 
   let active: ActiveAttack | null = null
   // Sheets outlive their attack: the last ones are still flying when the next
@@ -80,24 +78,7 @@ export function setupAttacks(): void {
 
   function begin(a: { seq: number; kind: string; stage: number; seed: number; telegraphAt: number; executeAt: number; endsAt: number }): void {
     clear()
-    const attack: ActiveAttack = { ...a, entities: [], stapleLines: [], stapleResolved: false, tonerHit: false }
-    if (a.kind === 'stapleBurst') {
-      // Floor markers show where staples will land, during the telegraph (GDD §7.2).
-      const s = ATTACK_CONFIG.stapleBurst
-      attack.stapleLines = stapleLineAngles(a.seed, a.stage)
-      if (DEBUG_ATTACKS) console.log(`[CLIENT] staple lines at ${attack.stapleLines.map((x) => x.toFixed(3)).join(',')} execute in ${a.executeAt - serverNow()} ms`)
-      const length = s.maxR - s.minR
-      for (const angle of attack.stapleLines) {
-        const mid = (s.minR + s.maxR) / 2
-        attack.entities.push(box(
-          Vector3.create(ARENA_CENTER.x + Math.cos(angle) * mid, 0.22, ARENA_CENTER.z + Math.sin(angle) * mid),
-          Vector3.create(length, 0.04, s.halfWidth * 2),
-          yawToward(angle),
-          Color4.create(1, 0.15, 0.1, 0.8),
-          1.2
-        ))
-      }
-    }
+    const attack: ActiveAttack = { ...a, entities: [], tonerHit: false }
     if (a.kind === 'paperSpray') {
       const p = ATTACK_CONFIG.paperSpray
       for (const { angle, delayMs } of spraySheets(a.seed, a.stage)) {
@@ -186,27 +167,6 @@ export function setupAttacks(): void {
     }
 
     if (!active) return
-
-    if (active.kind === 'stapleBurst' && !active.stapleResolved && now >= active.executeAt) {
-      // Staples land: ignore cover; a hit pins for 2 s (GDD §7.2).
-      active.stapleResolved = true
-      const s = ATTACK_CONFIG.stapleBurst
-      for (const e of active.entities) Material.setPbrMaterial(e, { albedoColor: Color4.create(0.75, 0.75, 0.8, 1), emissiveColor: Color4.create(0.9, 0.9, 1, 1), emissiveIntensity: 2 })
-      if (onFloor && vulnerable) {
-        const r = Math.hypot(px, pz)
-        const playerAngle = Math.atan2(pz, px)
-        const hit = active.stapleLines.some((angle) => {
-          const along = r * Math.cos(playerAngle - angle)
-          const across = Math.abs(r * Math.sin(playerAngle - angle))
-          return along >= s.minR && along <= s.maxR && across <= s.halfWidth
-        })
-        if (hit) {
-          reportDamage('stapleBurst')
-          pinPlayer(s.pinMs)
-          console.log('[CLIENT] hit by staples: pinned')
-        }
-      }
-    }
 
     if (active.kind === 'toner' && now >= active.executeAt) {
       // One expanding ring; touching it knocks the player outward (GDD §7.3).

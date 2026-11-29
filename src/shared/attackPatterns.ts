@@ -1,7 +1,8 @@
 import { ATTACK_CONFIG, TONER_ZONE_RADIUS } from '../config/encounterConfig'
 
-// Deterministic attack patterns. The server only picks a kind and a seed;
-// every client expands them the same way, so all players see one pattern.
+// Deterministic attack patterns. The server only picks a kind and a seed
+// (and the lines Staple Burst is aimed along); every client expands them the
+// same way, so all players see one pattern.
 
 /** Small seeded random generator (mulberry32). */
 export function seededRandom(seed: number): () => number {
@@ -19,7 +20,10 @@ export function seededRandom(seed: number): () => number {
 export function attackDurationMs(kind: string): number {
   // Whole milliseconds: these feed Int64 timestamps, which reject fractions.
   if (kind === 'paperSpray') return ATTACK_CONFIG.paperSpray.scheduledMs // the sheets fly on after it
-  if (kind === 'stapleBurst') return ATTACK_CONFIG.stapleBurst.activeMs
+  if (kind === 'stapleBurst') {
+    const { perLine, stepMs, lingerMs } = ATTACK_CONFIG.stapleBurst
+    return (perLine - 1) * stepMs + lingerMs
+  }
   if (kind === 'toner') return ATTACK_CONFIG.toner.durationMs
   return 0
 }
@@ -62,12 +66,8 @@ export function spraySheets(seed: number, stage: number): { angle: number; delay
   return sheets
 }
 
-/** Staple Burst: directions (radians) of the staple lines. */
-export function stapleLineAngles(seed: number, stage: number): number[] {
-  const rand = seededRandom(seed)
-  const count = ATTACK_CONFIG.testRing
-    ? ATTACK_CONFIG.stapleBurst.ringLines
-    : ATTACK_CONFIG.stapleBurst.lines[Math.max(0, Math.min(2, stage - 1))]
-  const start = rand() * Math.PI * 2
-  return Array.from({ length: count }, (_, i) => start + (i * Math.PI * 2) / count + (rand() - 0.5) * 0.3)
+/** Staple Burst: the staples of one line: distance from the arena centre, and how long after the first one each is fired and lands. */
+export function stapleLine(): { r: number; delayMs: number }[] {
+  const { perLine, minR, maxR, stepMs } = ATTACK_CONFIG.stapleBurst
+  return Array.from({ length: perLine }, (_, i) => ({ r: minR + ((maxR - minR) * i) / (perLine - 1), delayMs: i * stepMs }))
 }

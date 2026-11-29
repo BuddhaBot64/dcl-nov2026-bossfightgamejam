@@ -16,6 +16,7 @@ import { isStateSyncronized } from '@dcl/sdk/network'
 import { Color4, Vector3 } from '@dcl/sdk/math'
 import { AMMO_CONFIG, BURNING_CONFIG, PRINTER_ENTITY_NAME, PRINTER_HITBOX } from '../config/encounterConfig'
 import { encounterRoom, PlayerAmmo } from '../shared/encounterSchemas'
+import { playPaperPickup, playPaperThrow } from './audio'
 import { passesBurningBasket } from './baskets'
 import { currentEncounter, isFighting } from './encounterClient'
 import { placeBallTrail } from './fireEffects'
@@ -103,6 +104,8 @@ export function setupThrowing(): void {
     // Server ammo, with local prediction between updates.
     const server = myAmmoRecord()
     if (server !== null && server !== syncedAmmo) {
+      const p = currentEncounter()?.phase
+      if (syncedAmmo >= 0 && server > syncedAmmo && isFighting() && (p === 'stage' || p === 'activation')) playPaperPickup()
       syncedAmmo = server
       predictedAmmo = server
     }
@@ -148,6 +151,7 @@ export function setupThrowing(): void {
       if (now - lastThrowAt < AMMO_CONFIG.throwCooldownMs || predictedAmmo <= 0) continue
       lastThrowAt = now
       predictedAmmo -= 1
+      playPaperThrow()
       const id = nextThrowId++
       encounterRoom.send('throwPaper', { throwId: id })
       const start = Vector3.create(player.position.x, player.position.y + 1.2, player.position.z)

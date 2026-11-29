@@ -84,6 +84,17 @@ export function playerPositions(): PlayerPos[] {
   return out
 }
 
+/** A client's own report newer than this is better for aiming than the server's copy, which can trail it by a second. */
+const AIM_REPORT_MS = 1_000
+
+/** Best guess of where each player is, and when (server clock) they were there. */
+export function aimPositions(now: number): { address: string; position: Pos; at: number }[] {
+  return playerPositions().map(({ address, position }) => {
+    const report = reports.get(key(address))
+    return report && now - report.at < AIM_REPORT_MS ? { address, position: report.position, at: report.at } : { address, position, at: now }
+  })
+}
+
 export function playerPosition(address: string): Pos | null {
   return playerPositions().find((p) => key(p.address) === key(address))?.position ?? null
 }

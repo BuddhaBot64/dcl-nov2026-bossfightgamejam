@@ -337,11 +337,11 @@ Suggested damage: 10 HP per hit. This value is provisional.
 
 The printer displays a staple warning.
 
-Several lines of staples spread outwards from the printer.
+The printer fires staples up like mortar shots. It aims at the players: one line of staples runs from the printer to the edge of the arena through each player's position (owner decision, 29 Nov 2026).
 
-Floor markers indicate where the staples will land.
+A pulsing red crosshair shows where each staple will land. The lines turn with the floor, so a player who stands still is hit.
 
-Players must move out of the marked areas.
+Staples land one after another, outwards. Each hurts only players in its crosshair as it lands. Players must move off the line.
 
 - Staples ignore furniture cover.
 - Players hit by staples are pinned for two seconds.

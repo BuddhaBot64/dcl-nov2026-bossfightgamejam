@@ -68,7 +68,8 @@ export const AttackState = engine.defineComponent('pjp:attackState', {
   seed: Schemas.Int,
   telegraphAt: Schemas.Int64, // server clock: warning starts
   executeAt: Schemas.Int64, // attack fires (telegraphAt + 1.5 s)
-  endsAt: Schemas.Int64 // attack over; recovery follows
+  endsAt: Schemas.Int64, // attack over; recovery follows
+  targets: Schemas.Array(Schemas.Number) // stapleBurst: direction of each line (radians, relative to the turning floor)
 })
 export const ATTACK_SYNC_ID = 320
 

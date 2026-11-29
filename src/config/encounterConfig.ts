@@ -115,8 +115,13 @@ export const ATTACK_CONFIG = {
    *  one, so attacks come as often as before); the last sheets fly on for up to 2.9 s after it, gone before the next
    *  attack lands (its recovery and telegraph take at least 3.3 s). Values PROVISIONAL. */
   paperSpray: { fans: 3, arcs: [1, 2, 3] as number[], arcGapMs: 500, perFan: 7, spreadDeg: 60, ringPerFan: 36, speed: 5, gapMs: 700, scheduledMs: 3_491, range: 23, hitRadius: 0.5, projectileY: 1 },
-  /** Staple lines radiate from the printer; floor markers show during the telegraph (GDD §7.2). */
-  stapleBurst: { lines: [4, 5, 6] as number[], ringLines: 12, halfWidth: 0.75, minR: 3, maxR: 22, pinMs: 2_000, activeMs: 600 },
+  /** Staple Burst (owner 2026-11-29): mortar shots aimed at the players. One line of perLine staples per player, from the
+   *  printer (minR) to the edge (maxR) through where they stand as the warning starts, riding the floor. Staples leave
+   *  stepMs apart from the start of the warning, rise to apexY and land stepMs apart from executeAt, nearest first; each
+   *  hits within hitRadius of its crosshair as it lands. Crosshairs are 2.05 m apart and overlap, so there is no gap to
+   *  stand in on the line: 0.8 m (between two) to 1.3 m sideways gets clear of it. Players within mergeWithin of a line
+   *  share it. lingerMs: how long the landed staples stay up. Values PROVISIONAL. */
+  stapleBurst: { perLine: 10, minR: 3.6, maxR: 22.05, hitRadius: 1.3, stepMs: 100, apexY: 6.2, mergeWithin: 0.4, ringLines: 12, pinMs: 2_000, lingerMs: 600 },
   /** Single expanding ring (GDD §7.3). */
   toner: { startR: 2.5, endR: 24, durationMs: 2_600, thickness: 0.9, knockback: 30 }, // knockback: owner-tuned (was 9)
   /** Toner Blast set off by a player inside the purple circle, in any stage, on top of the scheduled attacks (owner

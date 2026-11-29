@@ -1,14 +1,16 @@
 import { engine } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
-import { ATTACK_CONFIG } from '../config/encounterConfig'
+import { ARENA_CENTER, ATTACK_CONFIG } from '../config/encounterConfig'
+import { currentFloorAngle } from '../shared/arenaFloor'
 import { attackDurationMs, tonerBlastWaveMs } from '../shared/attackPatterns'
 import { ATTACK_SYNC_ID, AttackState, encounterRoom, EncounterState, TONER_BLAST_SYNC_ID, TonerBlastState } from '../shared/encounterSchemas'
-import { canBeHit } from './healthServer'
+import { canBeHit, isKnockedOut } from './healthServer'
 import { isParticipant } from './participants'
+import { aimPositions } from './playerPositions'
 
-// Printer attack scheduler (GDD §7): predetermined patterns, never aimed at a
-// player; telegraph 1.5 s -> attack -> recovery; never overlapping. Runs only
+// Printer attack scheduler (GDD §7): predetermined patterns, of which only
+// Staple Burst is aimed at players (owner 2026-11-29); telegraph 1.5 s -> attack -> recovery; never overlapping. Runs only
 // during a stage: activation, victory and failure stop attacks immediately.
 
 function encounter() {
@@ -47,10 +49,37 @@ function setupTonerBlast(): void {
   })
 }
 
+/** Arena extent: inside the perimeter wall, below the lounge (matches the participant check). */
+const ARENA_RADIUS = 23.5
+const ARENA_MAX_Y = 6
+
+/**
+ * Staple Burst: the direction of the line from the printer through every player
+ * still standing in the arena, relative to the turning floor (so the line is
+ * carried along with a player who stands still). A player already on another's
+ * line shares it.
+ */
+function stapleTargets(now: number): number[] {
+  const { ringLines, mergeWithin } = ATTACK_CONFIG.stapleBurst
+  if (ATTACK_CONFIG.testRing) return Array.from({ length: ringLines }, (_, i) => (i * Math.PI * 2) / ringLines)
+  const lines: number[] = []
+  for (const { address, position, at } of aimPositions(now)) {
+    if (!isParticipant(address) || isKnockedOut(address)) continue
+    const dx = position.x - ARENA_CENTER.x
+    const dz = position.z - ARENA_CENTER.z
+    const r = Math.hypot(dx, dz)
+    if (r > ARENA_RADIUS || position.y > ARENA_MAX_Y) continue
+    const angle = Math.atan2(dz, dx) - currentFloorAngle(at)
+    const shared = lines.some((l) => Math.cos(l - angle) > 0 && r * Math.abs(Math.sin(l - angle)) < mergeWithin)
+    if (!shared) lines.push(angle)
+  }
+  return lines
+}
+
 export function setupAttackServer(): void {
   AttackState.validateBeforeChange((change) => change.senderAddress === AUTH_SERVER_PEER_ID)
   const entity = engine.addEntity()
-  AttackState.create(entity, { seq: 0, kind: '', stage: 1, seed: 0, telegraphAt: 0, executeAt: 0, endsAt: 0 })
+  AttackState.create(entity, { seq: 0, kind: '', stage: 1, seed: 0, telegraphAt: 0, executeAt: 0, endsAt: 0, targets: [] })
   syncEntity(entity, [AttackState.componentId], ATTACK_SYNC_ID)
 
   setupTonerBlast()
@@ -85,19 +114,24 @@ export function setupAttackServer(): void {
       // Pick the next attack: random from this stage's pool, avoiding an
       // immediate repeat so patterns stay varied.
       const stage = Math.max(1, Math.min(3, e!.stage))
-      const pool = ATTACK_CONFIG.pool[stage - 1].filter((k) => k !== lastKind)
+      // Staple Burst needs somebody to aim at.
+      const targets = stapleTargets(now)
+      const usable = ATTACK_CONFIG.pool[stage - 1].filter((k) => k !== 'stapleBurst' || targets.length > 0)
+      const fresh = usable.filter((k) => k !== lastKind)
+      const pool = fresh.length > 0 ? fresh : usable
       const kind = pool[Math.floor(Math.random() * pool.length)]
       lastKind = kind
       const m = AttackState.getMutable(entity)
       m.seq += 1
       m.kind = kind
       m.stage = stage
+      m.targets = kind === 'stapleBurst' ? targets : []
       m.seed = Math.floor(Math.random() * 2_000_000_000)
       m.telegraphAt = now
       m.executeAt = now + ATTACK_CONFIG.telegraphMs
       m.endsAt = Math.round(Number(m.executeAt) + attackDurationMs(kind))
       nextAt = Number(m.endsAt) + ATTACK_CONFIG.recoveryMs[stage - 1]
-      console.log(`[SERVER] attack #${m.seq} ${kind} (stage ${stage})`)
+      console.log(`[SERVER] attack #${m.seq} ${kind} (stage ${stage})${kind === 'stapleBurst' ? `, ${targets.length} line(s)` : ''}`)
     } catch (error) {
       console.log(`[SERVER] attack error: ${(error as Error)?.stack ?? error}`)
     }
