@@ -90,6 +90,7 @@ export const BASKET_SYNC_ID = 322
 export const encounterRoom = registerMessages({
   // Client -> server (intent only)
   setParticipation: Schemas.Map({ join: Schemas.Boolean }),
+  leaveBattle: Schemas.Map({}), // a participant who reloaded or reconnected mid-encounter; they are a spectator from then on
   throwPaper: Schemas.Map({ throwId: Schemas.Int }),
   reportHit: Schemas.Map({ throwId: Schemas.Int, burning: Schemas.Boolean }),
   claimBundle: Schemas.Map({ bundleId: Schemas.Int }),

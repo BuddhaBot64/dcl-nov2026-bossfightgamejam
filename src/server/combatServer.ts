@@ -5,6 +5,7 @@ import { AMMO_CONFIG, BUNDLE_CLAIM_RADIUS } from '../config/encounterConfig'
 import { ARENA_AMMO_DUMPS } from '../config/arenaLayout'
 import { distanceToFloorSpot } from '../shared/arenaFloor'
 import { isKnockedOut } from './healthServer'
+import { isParticipant } from './participants'
 import { playerPosition } from './playerPositions'
 import { BUNDLE_SYNC_BASE, encounterRoom, EncounterState, PaperBundle, PlayerAmmo } from '../shared/encounterSchemas'
 
@@ -81,7 +82,7 @@ export function setupCombatServer(): { consumeThrowForHit: (address: string, thr
 
   encounterRoom.onMessage('throwPaper', safe('throwPaper', (data, context) => {
     if (!context) return
-    if (currentPhase() !== 'stage') return
+    if (currentPhase() !== 'stage' || !isParticipant(context.from)) return
     if (isKnockedOut(context.from)) return // knocked-out players can't throw
     const now = Date.now()
     const who = key(context.from)
@@ -98,7 +99,7 @@ export function setupCombatServer(): { consumeThrowForHit: (address: string, thr
   encounterRoom.onMessage('claimBundle', safe('claimBundle', (data, context) => {
     if (!context) return
     const phase = currentPhase()
-    if (phase !== 'stage' && phase !== 'activation') return
+    if ((phase !== 'stage' && phase !== 'activation') || !isParticipant(context.from)) return
     const bundle = bundles[data.bundleId]
     if (!bundle || !PaperBundle.get(bundle).available) return
     const ammo = PlayerAmmo.getMutable(ammoEntity(context.from))

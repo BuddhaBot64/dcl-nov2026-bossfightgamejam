@@ -5,7 +5,7 @@ import { movePlayerTo } from '~system/RestrictedActions'
 import { ARENA_CENTER, ARENA_SAFE_RADIUS } from '../config/encounterConfig'
 import { encounterRoom } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
-import { currentEncounter, myParticipantIndex } from './encounterClient'
+import { currentEncounter, isFighting, myParticipantIndex } from './encounterClient'
 import { buildLounge, LOUNGE_FLOOR_Y, LOUNGE_MIN_Z } from './lobbyPrototype'
 import { currentFloorAngle } from './rotationPrototype'
 
@@ -63,6 +63,7 @@ export function setupLounge(): void {
   // once the player's position is known, so nobody is left stranded on the
   // arena floor with no way back up to the terminal.
   let returnPending = false
+  let strandedSince = 0
   engine.addSystem(() => {
     const e = currentEncounter()
     if (!e) return
@@ -81,13 +82,22 @@ export function setupLounge(): void {
       }
       // lastPhase '' = first state seen since the scene (re)loaded: a reload
       // always starts in the lounge, even mid-encounter (owner request
-      // 2026-11-28; rejoining as a spectator is Phase 4).
+      // 2026-11-28), where they are a spectator (isFighting).
       if (phase === 'ready' || lastPhase === '') {
         returnPending = true
       } else {
         returnPending = false
       }
       lastPhase = phase
+    }
+
+    // Spectators stay in the lounge while an encounter runs (GDD §13.4).
+    if (phase === 'ready' || phase === 'joining' || isFighting() || !inArena) strandedSince = 0
+    else if (strandedSince === 0) strandedSince = Date.now()
+    else if (Date.now() - strandedSince > 1500) {
+      strandedSince = 0
+      console.log('[CLIENT] spectator in the arena: back to the lounge')
+      returnPending = true
     }
 
     // Return: anyone in the arena while it's idle goes back to the lounge.
@@ -111,7 +121,7 @@ export function setupLounge(): void {
             ? 'PRINTER JAMMED\nreturning soon'
             : phase === 'failure'
               ? 'INVOLUNTARY REDUNDANCY\nreturning soon'
-              : `ENCOUNTER IN PROGRESS\njam ${Math.floor(e.jam)}%`
+              : 'ENCOUNTER IN PROGRESS\nwatch from the windows'
     if (text !== lastText) {
       TextShape.getMutable(label).text = text
       lastText = text

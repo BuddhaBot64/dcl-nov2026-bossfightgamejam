@@ -47,7 +47,43 @@ export function myParticipantIndex(): number {
   return me ? (currentEncounter()?.participants.indexOf(me) ?? -1) : -1
 }
 
+// Set when the first state this client sees is an encounter already under way:
+// it (re)loaded mid-encounter, so it only watches until the next opt-in.
+let cameBackMidEncounter = false
+
+/**
+ * Is the local player taking part in the encounter now under way? False for
+ * everyone before the deploy, and for spectators (GDD §13.4), including a
+ * participant who reloaded or reconnected (§13.5).
+ */
+export function isFighting(): boolean {
+  const phase = currentEncounter()?.phase
+  if (!phase || phase === 'ready' || phase === 'joining') return false
+  return !cameBackMidEncounter && myParticipantIndex() >= 0
+}
+
 export function setupEncounterClient(): void {
+  // Tell the server we are only watching now; repeated until it drops us from the list.
+  let seenState = false
+  let lastLeave = 0
+  engine.addSystem(() => {
+    const phase = currentEncounter()?.phase
+    if (!phase) return
+    const open = phase === 'ready' || phase === 'joining'
+    if (!seenState) {
+      seenState = true
+      cameBackMidEncounter = !open
+      if (!open) console.log(`[CLIENT] loaded during '${phase}': spectating`)
+    }
+    if (open) cameBackMidEncounter = false
+    if (!cameBackMidEncounter || myParticipantIndex() < 0 || !isStateSyncronized()) return
+    const now = Date.now()
+    if (now - lastLeave < 1000) return
+    lastLeave = now
+    encounterRoom.send('leaveBattle', {})
+  })
+
+
   // Paper bundles: shown while available; standing on one keeps asking the
   // server (whose copy of our position lags) until it is ours or gone.
   encounterRoom.onMessage('encounterEvent', (data) => console.log(`[CLIENT] encounter ${data.kind}: ${data.detail}`))
@@ -57,6 +93,7 @@ export function setupEncounterClient(): void {
   let lastPositionReport = 0
   engine.addSystem(() => {
     const phase = currentEncounter()?.phase
+    if (!isFighting()) return
     if (phase !== 'countdown' && phase !== 'stage' && phase !== 'activation') return
     const now = Date.now()
     if (now - lastPositionReport < 300 || !isStateSyncronized()) return
@@ -88,7 +125,7 @@ export function setupEncounterClient(): void {
       const t = Transform.getMutable(d)
       if ((t.scale.x > 0) !== show) t.scale = show ? Vector3.One() : Vector3.Zero()
     })
-    const combat = e?.phase === 'stage' || e?.phase === 'activation'
+    const combat = isFighting() && (e?.phase === 'stage' || e?.phase === 'activation')
     // Only lit panels count; they light once the floor has stopped.
     const lit = e?.phase === 'activation' ? e.panelsLitMask : 0
     const done = e?.phase === 'activation' ? e.panelsMask : 0

@@ -3,7 +3,7 @@ import { AMMO_CONFIG, ENCOUNTER_CONFIG, HEALTH_CONFIG } from './config/encounter
 import { healthView } from './systems/health'
 import { displayedAmmo } from './systems/throwing'
 import { serverNow } from './shared/serverHeartbeat'
-import { currentEncounter, myParticipantIndex } from './systems/encounterClient'
+import { currentEncounter, isFighting, myParticipantIndex } from './systems/encounterClient'
 import { hudState as hud } from './ui/hudState'
 
 // Drives the HUD state (read by the UI Component Kit layers) from the server's
@@ -50,6 +50,16 @@ export function setupHudDriver(): void {
       lastPhase = e?.phase ?? ''
       hud.ammoHidden = true
       hud.healthHidden = true
+      return
+    }
+    // Spectators see no participant HUD, jam, stage, countdown or banners (GDD §13.4).
+    if (!isFighting()) {
+      hud.hudHidden = true
+      hud.bannerHidden = true
+      hud.panelSlots = []
+      hud.ammoHidden = true
+      hud.healthHidden = true
+      lastPhase = e.phase
       return
     }
     const health = healthView()

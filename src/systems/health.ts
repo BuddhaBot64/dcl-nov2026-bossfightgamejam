@@ -6,7 +6,7 @@ import { ARENA_CENTER, HEALTH_CONFIG } from '../config/encounterConfig'
 import { encounterRoom, PlayerHealth } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
 import { currentFloorAngle } from './rotationPrototype'
-import { currentEncounter } from './encounterClient'
+import { currentEncounter, isFighting } from './encounterClient'
 
 // Client side of player health. The server owns the numbers; this file
 // reports hits, freezes the player while knocked out, and moves them to a safe
@@ -55,7 +55,7 @@ export function isLocallyKnockedOut(): boolean {
 
 /** Report that a damage source touched the local player. The server decides. */
 export function reportDamage(source: string): void {
-  if (!isStateSyncronized() || currentEncounter()?.phase !== 'stage') return
+  if (!isStateSyncronized() || currentEncounter()?.phase !== 'stage' || !isFighting()) return
   const view = healthView()
   if (!view || view.knockedOutMs > 0 || view.invulnerable) return
   encounterRoom.send('reportDamage', { source })

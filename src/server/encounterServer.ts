@@ -7,7 +7,8 @@ import { ARENA_CENTER_X, ARENA_CENTER_Z, distanceToFloorSpot, FloorMotion, floor
 import { SPARK_TRAVEL_MS } from '../shared/cableTiming'
 import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from '../shared/encounterSchemas'
 import { anyBasketLit } from './basketServer'
-import { playerPositions, positionRoster } from './playerPositions'
+import { isParticipant } from './participants'
+import { clientWentQuiet, playerPositions, positionRoster } from './playerPositions'
 
 // Server-authoritative encounter state machine:
 //   ready -> joining -> countdown -> stage(1) -> activation -> stage(2) -> activation -> stage(3) -> victory
@@ -40,14 +41,19 @@ function safe<T extends unknown[]>(name: string, fn: (...args: T) => void): (...
 const ARENA_RADIUS = 23.5
 const ARENA_MAX_Y = 6
 
+/** When the current participants were deployed (server clock). */
+let deployedAt = 0
+
 /**
- * Players standing in the arena right now. Spectators in the lounge are not
- * in the battle and don't count (owner rule 2026-11-28); neither does a stale
- * peer the server still lists after its client went away.
+ * Participants standing in the arena right now. Spectators don't count (owner
+ * rule 2026-11-28); neither does a stale peer the server still lists after its
+ * client went away.
  */
 function playersInArena(): { address: string; position: { x: number; y: number; z: number } }[] {
   return playerPositions().filter(
-    ({ position: p }) => p.y < ARENA_MAX_Y && Math.hypot(p.x - ARENA_CENTER_X, p.z - ARENA_CENTER_Z) < ARENA_RADIUS
+    ({ address, position: p }) =>
+      isParticipant(address) && !clientWentQuiet(address, deployedAt) &&
+      p.y < ARENA_MAX_Y && Math.hypot(p.x - ARENA_CENTER_X, p.z - ARENA_CENTER_Z) < ARENA_RADIUS
   )
 }
 
@@ -258,6 +264,20 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     }
   }))
 
+  // A participant's client came back mid-encounter (reload or reconnect): it
+  // starts in the lounge as a spectator and can't rejoin (GDD §13.5).
+  encounterRoom.onMessage('leaveBattle', safe('leaveBattle', (_data, context) => {
+    if (!context) return
+    const address = context.from.toLowerCase()
+    const { phase, participants } = EncounterState.get(entity)
+    if (phase === 'ready' || phase === 'joining' || !participants.includes(address)) return
+    const left = participants.filter((a) => a !== address)
+    EncounterState.getMutable(entity).participants = left
+    lastInArena.delete(address)
+    event('left', `${short(address)} came back as a spectator; ${left.length} still in`)
+    if (left.length === 0 && phase !== 'victory' && phase !== 'failure') resetEncounter('abandoned', 'every participant left; battle stopped')
+  }))
+
   function updateJoining(now: number): void {
     const connected = new Set<string>()
     for (const [, identity] of engine.getEntitiesWith(PlayerIdentityData)) connected.add(identity.address.toLowerCase())
@@ -270,6 +290,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     // List locked: clients deploy themselves from it. Players are counted for
     // the panels when Stage 1 starts (after the deploy teleport).
     EncounterState.getMutable(entity).countdownEndsAt = now + ENCOUNTER_CONFIG.startCountdownMs
+    deployedAt = now
     enter('countdown', `deploying ${s.participants.length}: ${s.participants.map(short).join(', ')}`)
   }
 

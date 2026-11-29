@@ -3,6 +3,7 @@ import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { HEALTH_CONFIG } from '../config/encounterConfig'
 import { anyBasketLit } from './basketServer'
+import { isParticipant } from './participants'
 import { encounterRoom, EncounterState, PlayerHealth } from '../shared/encounterSchemas'
 
 // Server-owned player health (GDD §11):
@@ -65,7 +66,7 @@ export function setupHealthServer(): void {
 
   encounterRoom.onMessage('reportDamage', safe('reportDamage', (data, context) => {
     if (!context) return
-    if (currentPhase() !== 'stage') return
+    if (currentPhase() !== 'stage' || !isParticipant(context.from)) return
     const amount = HEALTH_CONFIG.damage[data.source]
     if (amount === undefined || amount <= 0) return
     if (data.source === 'burningBin' && !anyBasketLit()) return

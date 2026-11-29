@@ -18,6 +18,9 @@ const REPORT_MAX_AGE_MS = 3_000
 /** A server Transform that hasn't changed for this long while the client reports a different spot is stale. */
 const SERVER_STALE_MS = 2_000
 
+/** Clients report about 3 times a second during a battle; silence this long means the client is gone. */
+const CLIENT_QUIET_MS = 5_000
+
 const key = (a: string) => a.toLowerCase()
 const reports = new Map<string, { position: Pos; at: number }>()
 const serverSeen = new Map<string, { position: Pos; changedAt: number }>()
@@ -43,6 +46,12 @@ export function setupPlayerPositions(): void {
 
 function same(a: Pos, b: Pos): boolean {
   return Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01 && Math.abs(a.z - b.z) < 0.01
+}
+
+/** True if this player's client was reporting since `since` but has gone quiet (crashed, reloaded or disconnected). */
+export function clientWentQuiet(address: string, since: number): boolean {
+  const at = reports.get(key(address))?.at ?? 0
+  return at >= since && Date.now() - at > CLIENT_QUIET_MS
 }
 
 /** Every connected player with a known position (server copy, else a fresh client report). */

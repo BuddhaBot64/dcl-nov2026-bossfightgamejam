@@ -5,6 +5,7 @@ import { ATTACK_CONFIG } from '../config/encounterConfig'
 import { attackDurationMs, tonerBlastWaveMs } from '../shared/attackPatterns'
 import { ATTACK_SYNC_ID, AttackState, encounterRoom, EncounterState, TONER_BLAST_SYNC_ID, TonerBlastState } from '../shared/encounterSchemas'
 import { canBeHit } from './healthServer'
+import { isParticipant } from './participants'
 
 // Printer attack scheduler (GDD §7): predetermined patterns, never aimed at a
 // player; telegraph 1.5 s -> attack -> recovery; never overlapping. Runs only
@@ -30,7 +31,7 @@ function setupTonerBlast(): void {
 
   encounterRoom.onMessage('enterTonerZone', (_data, context) => {
     try {
-      if (!context || encounter()?.phase !== 'stage' || !canBeHit(context.from)) return
+      if (!context || encounter()?.phase !== 'stage' || !isParticipant(context.from) || !canBeHit(context.from)) return
       const now = Date.now()
       const { tonerBlast } = ATTACK_CONFIG
       if (now < Number(TonerBlastState.get(entity).endsAt) + tonerBlast.cooldownMs) return

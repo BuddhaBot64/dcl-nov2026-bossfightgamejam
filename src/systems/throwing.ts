@@ -17,7 +17,7 @@ import { Color4, Vector3 } from '@dcl/sdk/math'
 import { AMMO_CONFIG, BURNING_CONFIG, PRINTER_ENTITY_NAME, PRINTER_HITBOX } from '../config/encounterConfig'
 import { encounterRoom, PlayerAmmo } from '../shared/encounterSchemas'
 import { passesBurningBasket } from './baskets'
-import { currentEncounter } from './encounterClient'
+import { currentEncounter, isFighting } from './encounterClient'
 import { placeBallTrail } from './fireEffects'
 import { isLocallyKnockedOut } from './health'
 
@@ -132,7 +132,7 @@ export function setupThrowing(): void {
     const player = Transform.getOrNull(engine.PlayerEntity)
     const inArena = !!player && player.position.y < ARENA_MAX_PLAYER_Y
     const phase = currentEncounter()?.phase
-    const armed = inArena && phase === 'stage' && !isLocallyKnockedOut()
+    const armed = inArena && phase === 'stage' && isFighting() && !isLocallyKnockedOut()
     const r = Transform.getMutable(reticle)
     r.position = aim
     r.scale = armed ? Vector3.create(0.6, 0.05, 0.6) : Vector3.create(0, 0, 0)
