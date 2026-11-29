@@ -298,9 +298,9 @@ Burning paper balls provide additional Jam Meter progress and briefly trigger a 
 
 There is no separate damage-over-time mechanic.
 
-Contribution per hit (owner, 29 Nov 2026): with one player, a normal hit adds 2.3%. Each extra player in the arena raises the number of hits needed by 75% of the solo number, so a hit adds 2.3% / (1 + 0.75 x (players - 1)). It is the same in every stage. A burning ball adds 1.5 times as much as a normal one.
+Contribution per hit (owner, 29 Nov 2026): with one player, a normal hit adds 1.75%. Each extra player in the arena raises the number of hits needed by 75% of the solo number, so a hit adds 1.75% / (1 + 0.75 x (players - 1)). It is the same in every stage. A burning ball adds 1.5 times as much as a normal one.
 
-After a failed Activation Phase the 2.3% becomes 3.3%, then 4.3% and at most 5.3% for further failures in a row (before the player scaling), so players get back to the Activation Phase sooner. It returns to 2.3% once an Activation Phase succeeds. Players are not told.
+After a failed Activation Phase the 1.75% becomes 2.75%, then 3.75% and at most 4.75% for further failures in a row (before the player scaling), so players get back to the Activation Phase sooner. It returns to 1.75% once an Activation Phase succeeds. Players are not told.
 
 ---
 
@@ -861,7 +861,7 @@ The following items require further decisions or playtesting.
 | ---------------------------------- | --------------------------------- |
 | Involuntary Redundancy countdown                 | Five minutes — initial target     |
 | Player-count scaling               | 75% more hits per extra player — confirmed |
-| Jam Meter contribution             | 2.3% per hit solo, +1% per failed activation — confirmed |
+| Jam Meter contribution             | 1.75% per hit solo, +1% per failed activation — confirmed |
 | Burning paper bonus                | 1.5x — confirmed                  |
 | Paper throw cooldown               | TBD                               |
 | Paper Spray damage                 | 10 HP — provisional               |

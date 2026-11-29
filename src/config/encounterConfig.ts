@@ -9,7 +9,7 @@ export const ENCOUNTER_CONFIG = {
   /** Involuntary Redundancy countdown for the whole encounter. GDD initial target: 5 minutes. PROVISIONAL */
   doomsdayMs: 5 * 60_000,
   /** Jam % a normal hit adds with one player and no failed activation; see jamForHit(). Owner decision 2026-11-29. */
-  jamPerHit: 2.3,
+  jamPerHit: 1.75,
   /** Each extra player in the arena raises the hits needed by this share of the solo hits. Owner decision 2026-11-29. */
   extraPlayerHits: 0.75,
   /** A participant still counts for that this long after the server last saw them in the arena (positions lag). */
