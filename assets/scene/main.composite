@@ -623,10 +623,16 @@
             "categories": [
               "game"
             ],
-            "author": "SDK",
+            "author": "BuddhaBot",
             "email": "",
-            "tags": [],
+            "tags": [
+              ""
+            ],
             "layout": {
+              "base": {
+                "x": 0,
+                "y": 0
+              },
               "parcels": [
                 {
                   "x": 0,
@@ -664,11 +670,7 @@
                   "x": 2,
                   "y": 2
                 }
-              ],
-              "base": {
-                "x": 0,
-                "y": 0
-              }
+              ]
             },
             "silenceVoiceChat": false,
             "disablePortableExperiences": false,
@@ -685,11 +687,8 @@
                     ]
                   },
                   "y": {
-                    "$case": "range",
-                    "value": [
-                      12.300000190734863,
-                      12.300000190734863
-                    ]
+                    "$case": "single",
+                    "value": 12.300000190734863
                   },
                   "z": {
                     "$case": "range",

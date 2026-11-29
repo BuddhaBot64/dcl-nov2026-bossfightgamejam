@@ -9,7 +9,7 @@
   },
   "owner": "",
   "contact": {
-    "name": "SDK",
+    "name": "BuddhaBot",
     "email": ""
   },
   "main": "bin/index.js",
