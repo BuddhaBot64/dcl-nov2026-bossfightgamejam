@@ -13,6 +13,7 @@ import { setupBasketServer } from './server/basketServer'
 import { setupPlayerPositions } from './server/playerPositions'
 import { setupEncounterClient } from './systems/encounterClient'
 import { setupPrinterMood } from './systems/printerMood'
+import { setupPrinterDefeat } from './systems/printerDefeat'
 import { setupFireEffects } from './systems/fireEffects'
 import { setupThrowing } from './systems/throwing'
 import { reportDamage, setupHealth } from './systems/health'
@@ -46,6 +47,7 @@ export function main() {
     setupThrowing()
     setupFireEffects()
     setupPrinterMood()
+    setupPrinterDefeat()
     setupHealth()
     setupHitBlink()
     setupAttacks()

@@ -1,8 +1,9 @@
-import { Entity, engine, Material, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
+import { Entity, engine, MainCamera, Material, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
 import { isStateSyncronized } from '@dcl/sdk/network'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { printerHeadShake } from './printerMood'
 import { PRINTER_ENTITY_NAME, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
+import { PRINTER_SCREEN } from '../config/printerScreen'
 import { arenaPieces } from './arenaEnvironment'
 import { encounterRoom, EncounterState, PaperBundle } from '../shared/encounterSchemas'
 
@@ -23,6 +24,28 @@ function setGlow(e: Entity, color: Color4, intensity: number): void {
 // green is tone-mapped toward white, so the lit colour is kept moderate and
 // saturated, and idle panels are an opaque dark slate that hides the model's
 // mint glass. Checked in Explorer 2026-11-28.
+/** The head's change between its upright pose and facing the battle camera. */
+const HEAD_TILT_S = 0.7
+/** Tilted back, the head rises this much (before the printer's scale) to clear the body. */
+const HEAD_TILT_LIFT = 0.3
+
+/** Punched (end of stages 1 and 2): the head spins once, then shakes side to side until it dies away. */
+const PUNCH_SPIN_MS = 650
+const PUNCH_SHAKE_MS = 1300
+const PUNCH_SHAKES = 3.5
+const PUNCH_SHAKE_DEG = 34
+
+/** Degrees: spin about the vertical (clockwise from above) and the side-to-side shake, `ms` after the punch. */
+function punchMotion(ms: number): { spin: number; shake: number } {
+  if (ms < PUNCH_SPIN_MS) {
+    const left = 1 - ms / PUNCH_SPIN_MS // fastest at the hit
+    return { spin: 360 * (1 - left * left), shake: 0 }
+  }
+  const t = (ms - PUNCH_SPIN_MS) / PUNCH_SHAKE_MS
+  if (t >= 1) return { spin: 0, shake: 0 }
+  return { spin: 0, shake: Math.sin(t * PUNCH_SHAKES * Math.PI * 2) * PUNCH_SHAKE_DEG * (1 - t) }
+}
+
 /** Idle: dark, so a lit panel stands out. */
 const PANEL_IDLE = Color4.create(0.07, 0.09, 0.1, 1)
 /** Lit panels pulse neon green so players can find them (owner request, replaces blinking). */
@@ -110,11 +133,19 @@ export function setupEncounterClient(): void {
   let lastVictoryAt = 0
   let wasVictory = false
 
-  engine.addSystem(() => {
+  let lastPhase = ''
+  let punchedAt = 0
+  let headTilt = 0 // 0 = upright, 1 = facing the battle camera
+  let headBaseY: number | null = null
+
+  engine.addSystem((dt: number) => {
     const e = currentEncounter()
     const now = Date.now()
     if (e?.phase === 'victory' && !wasVictory) lastVictoryAt = now
     wasVictory = e?.phase === 'victory'
+    // A stage only leads to activation when the jam clears it (the last one leads to victory).
+    if (lastPhase === 'stage' && e?.phase === 'activation') punchedAt = now
+    lastPhase = e?.phase ?? ''
     const synced = isStateSyncronized()
 
     // Bundles: hide taken ones; request ones we stand on (every 0.6 s).
@@ -157,7 +188,10 @@ export function setupEncounterClient(): void {
       else setGlow(g, PANEL_IDLE, 0)
     })
 
-    // The printer's head swivels to face the camera (model notes).
+    // The printer's head stands upright and swivels to face the camera (model
+    // notes). During a battle it tilts up so its screen squarely faces the
+    // overhead camera (owner 2026-11-29). Spectators, who have no virtual
+    // camera, keep the upright head.
     if (!head) head = engine.getEntityOrNullByName(PRINTER_HEAD_ENTITY_NAME)
     if (!printer) printer = engine.getEntityOrNullByName(PRINTER_ENTITY_NAME)
     const cam = Transform.getOrNull(engine.CameraEntity)
@@ -168,8 +202,31 @@ export function setupEncounterClient(): void {
       // Final malfunction: the head shudders for a moment when the printer jams (GDD §12.2).
       const jammedFor = e?.phase === 'victory' ? now - lastVictoryAt : Infinity
       const shake = jammedFor < 2500 ? Math.sin(jammedFor / 25) * 12 * (1 - jammedFor / 2500) : 0
-      const facing = Quaternion.fromEulerDegrees(shake * 0.6, worldYaw - bodyYaw + shake, shake * 0.4)
-      Transform.getMutable(head).rotation = Quaternion.multiply(facing, printerHeadShake())
+      const bodyTurn = Quaternion.fromEulerDegrees(0, -bodyYaw, 0)
+      let facing = Quaternion.multiply(bodyTurn, Quaternion.fromEulerDegrees(0, worldYaw, 0))
+
+      const virtualCamera = MainCamera.getOrNull(engine.CameraEntity)?.virtualCameraEntity
+      const battleCam = virtualCamera !== undefined ? Transform.getOrNull(virtualCamera as Entity) : null
+      const inBattle = !!e && e.phase !== 'ready' && e.phase !== 'joining'
+      const step = dt / HEAD_TILT_S
+      headTilt = inBattle && battleCam ? Math.min(1, headTilt + step) : Math.max(0, headTilt - step)
+      const eased = headTilt * headTilt * (3 - 2 * headTilt)
+      if (headTilt > 0 && battleCam) {
+        // Parallel to the camera's picture, so the text stays level and undistorted;
+        // the screen's own lean in the model is taken back out.
+        const toCamera = Quaternion.multiply(battleCam.rotation, Quaternion.fromEulerDegrees(0, 180, 0))
+        const headWorld = Quaternion.multiply(toCamera, Quaternion.fromEulerDegrees(-PRINTER_SCREEN.tiltDeg, 0, 0))
+        facing = Quaternion.slerp(facing, Quaternion.multiply(bodyTurn, headWorld), eased)
+      }
+      // The spin is about the vertical, so a tilted-back head turns without cutting into the body.
+      const punch = punchMotion(now - punchedAt)
+      facing = Quaternion.multiply(Quaternion.fromEulerDegrees(0, punch.spin, 0), facing)
+      facing = Quaternion.multiply(facing, Quaternion.fromEulerDegrees(shake * 0.6, shake + punch.shake, shake * 0.4))
+
+      const headTransform = Transform.getMutable(head)
+      if (headBaseY === null) headBaseY = headTransform.position.y
+      headTransform.position.y = headBaseY + HEAD_TILT_LIFT * eased
+      headTransform.rotation = Quaternion.multiply(facing, printerHeadShake())
     }
   })
 }
