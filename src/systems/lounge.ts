@@ -110,7 +110,7 @@ export function setupLounge(): void {
           : phase === 'victory'
             ? 'PRINTER JAMMED\nreturning soon'
             : phase === 'failure'
-              ? 'DOOMSDAY REACHED\nreturning soon'
+              ? 'INVOLUNTARY REDUNDANCY\nreturning soon'
               : `ENCOUNTER IN PROGRESS\njam ${Math.floor(e.jam)}%`
     if (text !== lastText) {
       TextShape.getMutable(label).text = text

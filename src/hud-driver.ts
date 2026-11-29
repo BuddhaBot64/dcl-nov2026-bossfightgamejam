@@ -123,7 +123,7 @@ export function setupHudDriver(): void {
       hud.bannerText = 'PAPER JAM: SYSTEM FAILURE - YOU WIN!'
     } else if (e.phase === 'failure') {
       hud.bannerHidden = false
-      hud.bannerText = 'DOOMSDAY REACHED - PRODUCTIVITY RESTORED'
+      hud.bannerText = 'INVOLUNTARY REDUNDANCY COMPLETE'
     } else {
       hud.bannerHidden = true
     }

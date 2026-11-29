@@ -6,7 +6,7 @@
 
 **A cooperative boss fight against a malfunctioning office printer, built in Decentraland for the November 2026 Decentraland Game Jam.**
 
-You and your co-workers are dropped into a chaotic open-plan office to face **POSP, Destroyer of Workplaces**. Your only weapon is paper: scavenge it, throw it, and jam the printer before its Doomsday Countdown runs out. The fight is designed around one player and also supports groups.
+You and your co-workers are dropped into a chaotic open-plan office to face **POSP, Destroyer of Workplaces**. Your only weapon is paper: scavenge it, throw it, and jam the printer before the Involuntary Redundancy countdown runs out. The fight is designed around one player and also supports groups.
 
 ## How to play
 

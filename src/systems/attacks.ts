@@ -31,7 +31,7 @@ const SCREEN_TEXT: Record<string, string> = {
   toner: 'TONER LEVELS\nCRITICAL',
   floorReverse: 'FLOOR\nREVERSING',
   victory: 'PAPER JAM\nSYSTEM FAILURE',
-  failure: 'DOOMSDAY\nCOMPLETE'
+  failure: 'INVOLUNTARY\nREDUNDANCY'
 }
 const SCREEN_COLOR: Record<string, Color4> = {
   paperSpray: Color4.create(1, 1, 1, 1),

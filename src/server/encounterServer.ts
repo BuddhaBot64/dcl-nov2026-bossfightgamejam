@@ -11,7 +11,7 @@ import { playerPositions, positionRoster } from './playerPositions'
 // Server-authoritative encounter state machine:
 //   ready -> joining -> countdown -> stage(1) -> activation -> stage(2) -> activation -> stage(3) -> victory
 //   joining -> ready if everyone withdraws or disconnects
-//   any stage/activation -> failure when the Doomsday Countdown expires
+//   any stage/activation -> failure when the Involuntary Redundancy countdown expires
 //   victory/failure -> ready after resultShowMs (full reset)
 // Activation: the floor slows to a stop, then one random panel per starting
 // player lights; the lit ones move every panelShuffleMs. Stepping on a lit panel
@@ -313,7 +313,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
       const participants = playersInArena()
       m.startingPlayers = Math.max(1, participants.length)
       m.panelsRequired = Math.min(ENCOUNTER_CONFIG.panelsRequired(m.startingPlayers), PANELS_AVAILABLE)
-      enter('stage', `stage 1 begins; Doomsday Countdown running; ${participants.length} in the arena (${participants.map((p) => short(p.address)).join(', ')}), ${m.panelsRequired} panel(s) per activation; server sees: ${positionRoster()}`)
+      enter('stage', `stage 1 begins; Involuntary Redundancy countdown running; ${participants.length} in the arena (${participants.map((p) => short(p.address)).join(', ')}), ${m.panelsRequired} panel(s) per activation; server sees: ${positionRoster()}`)
     } else if ((s.phase === 'stage' || s.phase === 'activation') && now >= Number(s.doomsdayEndsAt)) {
       // The countdown never pauses, including during activation (GDD §12.1).
       clearPanels()

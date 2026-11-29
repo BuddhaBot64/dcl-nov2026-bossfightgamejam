@@ -22,7 +22,7 @@ Players are tasked with defeating an enormous, malfunctioning commercial office 
 
 The printer fights back using paper sprays, staple attacks, toner blasts and increasingly dangerous environmental hazards.
 
-Players must work together, avoid attacks, collect ammunition and manage their time to jam the printer before it completes its Doomsday Countdown.
+Players must work together, avoid attacks, collect ammunition and manage their time to jam the printer before its Involuntary Redundancy countdown runs out.
 
 The game is designed primarily for solo play, with multiplayer support making the encounter easier overall while introducing additional coordination and chaos.
 
@@ -562,11 +562,11 @@ Players cannot take damage during Activation Phases because attacks and environm
 
 ---
 
-# 12. Doomsday Countdown and Win/Lose Conditions
+# 12. Involuntary Redundancy Countdown and Win/Lose Conditions
 
 ## 12.1 Countdown
 
-A single Doomsday Countdown governs the entire encounter.
+A single Involuntary Redundancy countdown governs the entire encounter.
 
 Initial target duration: five minutes.
 
@@ -599,7 +599,7 @@ Players lose if the countdown reaches zero before the Jam Meter reaches 100%.
 
 Failure sequence:
 
-1. Printer completes its Doomsday sequence.
+1. Printer completes its Involuntary Redundancy sequence.
 2. Printer stops attacking.
 3. Dramatic failure animation and sound effect play.
 4. Humorous corporate failure message appears.
@@ -608,7 +608,7 @@ Failure sequence:
 
 There is no restart button on the failure screen. Players can opt into a new encounter from the lobby terminal.
 
-The printer's actual Doomsday objective and narrative explanation remain open for future design.
+The printer's actual Involuntary Redundancy objective and narrative explanation remain open for future design.
 
 ---
 
@@ -647,7 +647,7 @@ When the countdown reaches zero:
 - Participant list locks.
 - No new players can join the active encounter.
 - Participants are deployed together into the arena.
-- The Doomsday Countdown begins.
+- The Involuntary Redundancy countdown begins.
 
 ## 13.3 Deployment
 
@@ -667,7 +667,7 @@ They cannot:
 
 - See participant HUD information.
 - See the Jam Meter or stage information.
-- See the Doomsday Countdown.
+- See the Involuntary Redundancy countdown.
 - Interact with the encounter.
 - Influence the fight.
 
@@ -693,7 +693,7 @@ The HUD should be minimal and unobtrusive.
 | Position     | Information             |
 | ------------ | ----------------------- |
 | Top centre   | Three-section Jam Meter |
-| Top right    | Doomsday Countdown      |
+| Top right    | Involuntary Redundancy countdown      |
 | Bottom right | Paper ammunition        |
 | Bottom right | Player health, directly under the ammunition (the bottom left is covered by the Explorer chat) |
 | Centre       | Announcements and, during Activation Phases, panel slots and the activation countdown |
@@ -785,7 +785,7 @@ Reset includes:
 
 - Boss state and animations.
 - Jam Meter.
-- Doomsday Countdown.
+- Involuntary Redundancy countdown.
 - Player health.
 - Player ammunition.
 - Paper bundles.
@@ -855,7 +855,7 @@ The following items require further decisions or playtesting.
 
 | Item                               | Current position                  |
 | ---------------------------------- | --------------------------------- |
-| Doomsday Countdown                 | Five minutes — initial target     |
+| Involuntary Redundancy countdown                 | Five minutes — initial target     |
 | Player-count scaling               | Gentle scaling — exact values TBD |
 | Jam Meter contribution             | TBD                               |
 | Burning paper bonus                | TBD                               |
@@ -884,7 +884,7 @@ The initial build should prioritise a playable and reliable core experience.
 3. Basic arena layout and central printer.
 4. Player movement and camera.
 5. Paper collection and throwing.
-6. Jam Meter and Doomsday Countdown.
+6. Jam Meter and Involuntary Redundancy countdown.
 7. Basic printer attacks.
 8. Player health and respawning.
 9. Three-stage encounter progression.
