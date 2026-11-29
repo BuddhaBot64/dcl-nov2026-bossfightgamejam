@@ -5,6 +5,7 @@ import { movePlayerTo } from '~system/RestrictedActions'
 import { ARENA_CENTER, ARENA_SAFE_RADIUS } from '../config/encounterConfig'
 import { encounterRoom } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
+import { playButton } from './audio'
 import { currentEncounter, isFighting, myParticipantIndex } from './encounterClient'
 import { buildLounge, LOUNGE_FLOOR_Y, LOUNGE_MIN_Z } from './lobbyPrototype'
 import { currentFloorAngle } from './rotationPrototype'
@@ -51,6 +52,7 @@ export function setupLounge(): void {
     () => {
       const phase = currentEncounter()?.phase
       if (!isStateSyncronized() || (phase !== 'ready' && phase !== 'joining')) return
+      playButton()
       encounterRoom.send('setParticipation', { join: phase === 'ready' || myParticipantIndex() < 0 })
     }
   )

@@ -15,3 +15,5 @@ yarn-error.log*
 # Low Poly Office Props LITE (CGTrader Royalty Free, no AI): raw files may not be
 # redistributed. No longer used by the project (custom props replaced it).
 assets/LPOP_LITE_CGT/
+# Original sound recordings; the game plays the clips in assets/Audio
+assets/SFX/

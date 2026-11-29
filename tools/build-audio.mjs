@@ -1,5 +1,6 @@
 // Cuts the game's clips (assets/Audio) from the owner's recordings (assets/SFX,
 // kept out of the deploy by .dclignore). Run: node tools/build-audio.mjs
+import { execFileSync } from 'child_process'
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
 
 const IN = 'assets/SFX/'
@@ -80,3 +81,50 @@ const copies = {
   'paper crumple.mp3': 'paper-crumple.mp3'
 }
 for (const [from, to] of Object.entries(copies)) copyFileSync(IN + from, OUT + to)
+
+// ---- CC0 sounds (assets/SFX/cc0; sources in the README credits) and the fire walls ----
+// Needs ffmpeg: set FFMPEG to its path if it is not on PATH.
+const FFMPEG = process.env.FFMPEG ?? 'ffmpeg'
+const ffmpeg = (args, input) => execFileSync(FFMPEG, ['-loglevel', 'error', '-y', ...args], { input, maxBuffer: 1 << 28 })
+function decode(file) {
+  const b = ffmpeg(['-i', IN + file, '-ac', '1', '-ar', '44100', '-f', 's16le', '-'])
+  const x = new Float64Array(b.length >> 1)
+  for (let i = 0; i < x.length; i++) x[i] = b.readInt16LE(i * 2) / 32768
+  return { x, sr: 44100 }
+}
+function encode(file, { x, sr }) {
+  const b = Buffer.alloc(x.length * 2)
+  x.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), i * 2))
+  ffmpeg(['-f', 's16le', '-ar', String(sr), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '4', OUT + file], b)
+  console.log(file, (x.length / sr).toFixed(2) + ' s')
+}
+const shot = (out, src, from, to, peak = 0.85, gain = 0) => {
+  const s = cut(decode('cc0/' + src), from, to)
+  encode(out, fade(normalise(gain ? drive(s, gain) : s, peak), 0.003, Math.min(0.1, (to - from) / 4)))
+}
+shot('warning.ogg', 'beep-beep.mp3', 0, 0.36)
+shot('toner-blast.ogg', 'explosion.mp3', 0.16, 1.9)
+shot('paper-hit.ogg', 'ball-impact.mp3', 0.49, 0.75)
+shot('ignite.ogg', 'fire-ignite.mp3', 0.26, 0.98)
+shot('zap.ogg', 'electric-zap.mp3', 0, 0.72)
+shot('countdown.ogg', 'robotic-countdown.mp3', 0.08, 3.6)
+shot('hurry.ogg', 'bomb-beeps.mp3', 0.1, 2.04, 0.7)
+shot('ding.ogg', 'desk-bell.mp3', 0.05, 1.1)
+shot('failure.ogg', 'horn-fail-1.mp3', 0.06, 3.5)
+shot('victory.ogg', 'win-jingle.ogg', 0, 3.75)
+// Ten separate grunts from one recording.
+const oof = decode('cc0/oof.mp3')
+;[[0.3, 0.66], [1.62, 1.88], [2.92, 3.18], [4.97, 5.42], [6.26, 6.64], [8.25, 8.7], [9.97, 10.4], [11.65, 11.98], [13.11, 13.34], [14.28, 14.52]].forEach(([a, b], i) =>
+  encode(`oof-${i + 1}.ogg`, fade(normalise(cut(oof, a - 0.01, b), 0.8), 0.004, 0.06)))
+encode('fire-walls.ogg', normalise(drive(loop(cut(decode('Fire wall - burning.mp3'), 0, 15), 0.5), 5), 0.8))
+const rms = ({ x }) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length)
+const running = normalise(loop(cut(decode('cc0/office-printer.mp3'), 5.1, 14.3), 0.4), 0.7)
+encode('printer-running.ogg', running)
+// Stages 2-3, on top of printer-running and at the same loudness.
+const haywire = loop(cut(decode('Printer - Haywire.wav'), 100, 115), 0.6)
+encode('printer-haywire.ogg', drive(haywire, rms(running) / rms(haywire)))
+// The last 5 s, where it runs down; the busiest 3.4 s of paper; one button press.
+encode('wind-down.ogg', fade(normalise(drive(cut(decode('Printer - Wind down.wav'), 12.25, 17.1), 3), 0.85), 0.02, 0.6))
+encode('paper-eject.ogg', fade(normalise(drive(cut(decode('Printer - paper ejection.wav'), 9.6, 13.1), 10), 0.85), 0.02, 0.3))
+encode('button.ogg', fade(normalise(cut(decode('Participation station - button press.mp3'), 0.2, 0.62), 0.85), 0.003, 0.06))
+ffmpeg(['-i', IN + 'cc0/urban-boss-battle.ogg', '-c:a', 'libvorbis', '-q:a', '2', OUT + 'music-battle.ogg'])
