@@ -56,14 +56,15 @@ function insidePrinter(printer: Entity | null, p: Vector3): boolean {
   if (!printer) return false
   const t = Transform.getOrNull(printer)
   if (!t) return false
-  // Into the printer's own space. It only ever turns about Y, so undo that yaw
+  // Into the printer's own space: undo its position, yaw (it only ever turns
+  // about Y) and uniform scale, so the hit box grows with the printer
   // (DCL yaw: local +Z turns toward world +X).
   const yaw = 2 * Math.atan2(t.rotation.y, t.rotation.w)
-  const dx = p.x - t.position.x
-  const dz = p.z - t.position.z
+  const dx = (p.x - t.position.x) / t.scale.x
+  const dz = (p.z - t.position.z) / t.scale.x
   const local = {
     x: dx * Math.cos(yaw) - dz * Math.sin(yaw),
-    y: p.y - t.position.y,
+    y: (p.y - t.position.y) / t.scale.x,
     z: dx * Math.sin(yaw) + dz * Math.cos(yaw)
   }
   const b = PRINTER_HITBOX
@@ -150,7 +151,7 @@ export function setupThrowing(): void {
       const clicked = cmd.hit?.position
       const printerPos = printer ? Transform.getOrNull(printer)?.position : undefined
       const target = DEBUG_AIM_AT_PRINTER && printerPos
-        ? Vector3.create(printerPos.x + 0.7, 0.1, printerPos.z)
+        ? Vector3.create(printerPos.x, 0.1, printerPos.z)
         : clicked && (cmd.hit?.length ?? 0) > 0
         ? Vector3.create(clamp(clicked.x), Math.max(0.1, clicked.y), clamp(clicked.z))
         : aim

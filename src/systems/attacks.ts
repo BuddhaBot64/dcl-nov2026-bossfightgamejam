@@ -3,15 +3,13 @@ import {
   Entity,
   engine,
   Material,
-  MeshRenderer,
   Physics,
   Raycast,
   RaycastQueryType,
   RaycastResult,
-  TextShape,
   Transform
 } from '@dcl/sdk/ecs'
-import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { Color4, Vector3 } from '@dcl/sdk/math'
 import { ARENA_CENTER, ATTACK_CONFIG, ENCOUNTER_CONFIG, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
 import { floorReversingNow } from '../shared/arenaFloor'
 import { sprayFanAngles, stapleLineAngles } from '../shared/attackPatterns'
@@ -20,6 +18,7 @@ import { serverNow } from '../shared/serverHeartbeat'
 import { healthView, pinPlayer, reportDamage } from './health'
 import { currentEncounter } from './encounterClient'
 import { box, yawToward } from './attackShapes'
+import { createPrinterScreen, PrinterScreen } from './printerScreen'
 import { createTonerRing, isLaunched, placeTonerRing, setupTonerBlast, tonerBlastActive } from './tonerBlast'
 
 // Client side of the printer's attacks (GDD §7). The server picks the attack,
@@ -42,7 +41,7 @@ const SCREEN_COLOR: Record<string, Color4> = {
   victory: Color4.create(1, 0.2, 0.15, 1),
   failure: Color4.create(0.2, 1, 0.4, 1)
 }
-const PRINTER_FRONT_R = 2.8 // projectiles start just outside the printer body
+const PRINTER_FRONT_R = 3.1 // projectiles start just outside the printer body (finisher corner: 3.0 m at scale 1.44)
 const DEBUG_ATTACKS = false // log attack geometry for testing
 
 type SprayProjectile = { entity: Entity; ray: Entity; angle: number; launchAt: number; maxDist: number | null; rayCast: boolean; done: boolean }
@@ -66,8 +65,7 @@ export function setupAttacks(): void {
   setupTonerBlast()
 
   let active: ActiveAttack | null = null
-  let screen: Entity | null = null
-  let screenText: Entity | null = null
+  let screen: PrinterScreen | null = null
   let lastScreen = ''
 
   function clear(): void {
@@ -130,14 +128,7 @@ export function setupAttacks(): void {
     // Warning screen on the printer's head (created once the head exists).
     if (!screen) {
       const head = engine.getEntityOrNullByName(PRINTER_HEAD_ENTITY_NAME)
-      if (head) {
-        screen = engine.addEntity()
-        Transform.create(screen, { parent: head, position: Vector3.create(0, 0.58, 0.19), scale: Vector3.create(0, 0, 0) })
-        MeshRenderer.setBox(screen)
-        screenText = engine.addEntity()
-        Transform.create(screenText, { parent: screen, position: Vector3.create(0, 0, 0.6), rotation: Quaternion.fromEulerDegrees(0, 180, 0) })
-        TextShape.create(screenText, { text: '', fontSize: 2.2, textColor: Color4.create(0.05, 0.02, 0.02, 1) })
-      }
+      if (head) screen = createPrinterScreen(head)
     }
 
     const state = [...engine.getEntitiesWith(AttackState)][0]?.[1]
@@ -161,11 +152,10 @@ export function setupAttacks(): void {
       : reversing ? 'floorReverse'
       : tonerBlastActive(now) ? 'toner'
       : active && now >= active.telegraphAt && now <= active.endsAt ? active.kind : ''
-    if (screen && screenText && showing !== lastScreen) {
+    if (screen && showing !== lastScreen) {
       lastScreen = showing
-      Transform.getMutable(screen).scale = showing ? Vector3.create(1.5, 0.75, 0.02) : Vector3.create(0, 0, 0)
-      if (showing) Material.setPbrMaterial(screen, { albedoColor: SCREEN_COLOR[showing], emissiveColor: SCREEN_COLOR[showing], emissiveIntensity: 1.5 })
-      TextShape.getMutable(screenText).text = showing ? SCREEN_TEXT[showing] ?? '' : ''
+      if (showing) screen.show(SCREEN_TEXT[showing] ?? '', SCREEN_COLOR[showing])
+      else screen.hide()
     }
     if (!active) return
 

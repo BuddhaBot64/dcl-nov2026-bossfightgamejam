@@ -1,4 +1,4 @@
-# PAPER JAM PANIC (WORKING TITLE)
+# PAPER JAM PANIC
 
 ## Game Design Document
 
