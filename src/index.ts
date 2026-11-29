@@ -16,6 +16,7 @@ import { setupPrinterMood } from './systems/printerMood'
 import { setupFireEffects } from './systems/fireEffects'
 import { setupThrowing } from './systems/throwing'
 import { reportDamage, setupHealth } from './systems/health'
+import { setupHitBlink } from './systems/hitBlink'
 import { setupAttacks } from './systems/attacks'
 import { setupHudDriver } from './hud-driver'
 import { setupUi } from './ui'
@@ -46,6 +47,7 @@ export function main() {
     setupFireEffects()
     setupPrinterMood()
     setupHealth()
+    setupHitBlink()
     setupAttacks()
     setupHudDriver()
     setupUi()

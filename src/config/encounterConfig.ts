@@ -97,6 +97,10 @@ export const HEALTH_CONFIG = {
   respawnRadius: ARENA_SAFE_RADIUS
 } as const
 
+/** A player who loses health blinks translucent -> opaque (owner 2026-11-29: three times). All blinks together fit inside
+ *  sameSourceCooldownMs. Times and alpha PROVISIONAL. */
+export const HIT_BLINK_CONFIG = { blinks: 3, translucentMs: 150, opaqueMs: 150, alpha: 0.35 } as const
+
 export const ATTACK_CONFIG = {
   /** GDD §7: every attack is telegraphed on the printer's screen for 1.5 s. */
   telegraphMs: 1_500,
