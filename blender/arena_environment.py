@@ -1669,6 +1669,7 @@ panels = sorted((g for g in C_MARK.objects if g["tag"] == "Panel"), key=lambda g
 draped_names = {g.name for g in sorted(panels, key=lambda g: -g.location.length)[:DRAPED_PANELS]}
 cable_bm = bmesh.new()
 cable_info = {}
+CABLE_POINTS = []       # centre line of every cable, for the debris
 C_SPLINES = new_coll("Cable_Splines")
 BASE_Z = FLOOR_Z + CABLE_R
 for idx, panel in enumerate(panels):
@@ -1702,6 +1703,7 @@ for idx, panel in enumerate(panels):
     pts3 = [(plug[0], plug[1], FLOOR_Z + 0.06)] + [(p[0], p[1], z) for p, z in zip(pts, zs)]
     pts3.append((ex / er * (COLLAR_R1 - 0.12), ey / er * (COLLAR_R1 - 0.12), FLOOR_Z + COLLAR_H + 0.01))
     pts3 = simplify(pts3, 0.006)
+    CABLE_POINTS.append(pts3)
     mi = 2 if idx % 3 == 0 else (0 if draped else 1)
     tube(cable_bm, pts3, CABLE_R, mi)
     spline = cable_spline("Cable_Spline_" + panel.name[-2:], pts3, C_SPLINES, M_CABLES[mi])
@@ -1752,7 +1754,11 @@ for m in M_CABLES + [M_COLLAR]:
 E_CABLES = bpy.data.objects.new("Arena_Cables", me)
 C_EXPORT.objects.link(E_CABLES)
 
-problems = sorted(set(problems))
+# ------------------------------------------------------------------ debris round the printer
+with open(ROOT + "blender/arena_debris.py", encoding="utf-8") as fh:
+    exec(compile(fh.read(), "arena_debris.py", "exec"), globals())
+
+problems = sorted(set(problems), key=str)
 
 # ------------------------------------------------------------------ export meshes
 
@@ -1883,7 +1889,7 @@ if EXPORT and not problems:
     bpy.ops.wm.save_as_mainfile(filepath=ROOT + "blender/arena_environment.blend")
     with open(ROOT + "src/config/arenaLayout.ts", "w", encoding="utf-8", newline="\n") as fh:
         fh.write(spots_ts())
-    for fname, objs in (("arena_maze.glb", (E_MAZE, E_MAZE_COL, E_CABLES)),
+    for fname, objs in (("arena_maze.glb", (E_MAZE, E_MAZE_COL, E_CABLES, E_DEBRIS)),
                         ("arena_enclosure.glb", (E_WALL, E_WALL_COL, E_GLASS_COL)),
                         ("ammo_dump.glb", (E_AMMO,)),
                         ("activation_panel.glb", (E_PANEL,))):
@@ -1921,6 +1927,7 @@ result = {
     "marked_skipped_overlap": MARK_SKIPPED,
     "filing_trimmed_from_mark": FILL_PRUNED,
     "cable_tris": tris(E_CABLES),
+    "debris": debris_info,
     "tris": {o.name: tris(o) for o in (E_MAZE, E_MAZE_COL, E_WALL, E_WALL_COL, E_GLASS_COL)},
     "maze_materials": [m.name for m in E_MAZE.data.materials],
     "wall_materials": [m.name for m in E_WALL.data.materials],
