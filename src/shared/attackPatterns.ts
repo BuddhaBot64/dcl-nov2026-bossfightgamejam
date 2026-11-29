@@ -1,4 +1,4 @@
-import { ATTACK_CONFIG } from '../config/encounterConfig'
+import { ATTACK_CONFIG, TONER_ZONE_RADIUS } from '../config/encounterConfig'
 
 // Deterministic attack patterns. The server only picks a kind and a seed;
 // every client expands them the same way, so all players see one pattern.
@@ -25,6 +25,11 @@ export function attackDurationMs(kind: string): number {
   if (kind === 'stapleBurst') return ATTACK_CONFIG.stapleBurst.activeMs
   if (kind === 'toner') return ATTACK_CONFIG.toner.durationMs
   return 0
+}
+
+/** Toner Blast (purple circle): how long its wave takes to reach the circle, whole ms. */
+export function tonerBlastWaveMs(): number {
+  return Math.round(((TONER_ZONE_RADIUS - ATTACK_CONFIG.toner.startR) / ATTACK_CONFIG.tonerBlast.waveSpeed) * 1000)
 }
 
 /** Paper Spray: centre direction (radians) of each fan; consecutive fans differ (GDD §7.1). */

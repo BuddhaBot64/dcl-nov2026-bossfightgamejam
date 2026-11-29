@@ -38,6 +38,14 @@ export function isKnockedOut(address: string): boolean {
   return false
 }
 
+/** For other server modules: can attacks affect this player right now (not knocked out, not invulnerable)? */
+export function canBeHit(address: string): boolean {
+  for (const [, h] of engine.getEntitiesWith(PlayerHealth)) {
+    if (h.address === key(address)) return Number(h.knockedOutUntil) <= Date.now() && Number(h.invulnerableUntil) <= Date.now()
+  }
+  return false
+}
+
 export function setupHealthServer(): void {
   PlayerHealth.validateBeforeChange((change) => change.senderAddress === AUTH_SERVER_PEER_ID)
 

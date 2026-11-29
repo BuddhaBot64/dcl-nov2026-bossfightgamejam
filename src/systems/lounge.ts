@@ -2,7 +2,7 @@ import { Billboard, BillboardMode, engine, InputAction, PointerEvents, pointerEv
 import { isStateSyncronized } from '@dcl/sdk/network'
 import { Color4, Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
-import { ARENA_CENTER } from '../config/encounterConfig'
+import { ARENA_CENTER, ARENA_SAFE_RADIUS } from '../config/encounterConfig'
 import { encounterRoom } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
 import { currentEncounter, myParticipantIndex } from './encounterClient'
@@ -18,7 +18,7 @@ import { currentFloorAngle } from './rotationPrototype'
 // The server owns the participant list (encounterServer.ts).
 
 const ARENA_MAX_Y = 6
-const DEPLOY_RADIUS = 10
+const DEPLOY_RADIUS = ARENA_SAFE_RADIUS // outside the purple circle, so deploying never sets off a Toner Blast
 
 /** Part of each 120 deg gap that players are spread over, staying clear of the wall paths. */
 const GAP_SPREAD = ((Math.PI * 2) / 3) * 0.8

@@ -72,6 +72,15 @@ export const AttackState = engine.defineComponent('pjp:attackState', {
 })
 export const ATTACK_SYNC_ID = 320
 
+/** Toner Blast set off by a player inside the purple circle; independent of AttackState. Written only by the server. */
+export const TonerBlastState = engine.defineComponent('pjp:tonerBlast', {
+  seq: Schemas.Int,
+  telegraphAt: Schemas.Int64, // server clock: warning starts
+  executeAt: Schemas.Int64, // wave leaves the printer
+  endsAt: Schemas.Int64 // wave reaches the circle; 0 = none yet
+})
+export const TONER_BLAST_SYNC_ID = 321
+
 export const encounterRoom = registerMessages({
   // Client -> server (intent only)
   setParticipation: Schemas.Map({ join: Schemas.Boolean }),
@@ -81,6 +90,7 @@ export const encounterRoom = registerMessages({
   reportDamage: Schemas.Map({ source: Schemas.String }),
   activatePanel: Schemas.Map({ panelId: Schemas.Int }), // unused since 2026-11-28: the server detects players on panels
   reportPosition: Schemas.Map({ x: Schemas.Number, y: Schemas.Number, z: Schemas.Number }), // fallback when the server has no fresh player Transform (server/playerPositions.ts)
+  enterTonerZone: Schemas.Map({}), // local player is inside the purple circle (repeated while inside)
   // Server -> clients
   encounterEvent: Schemas.Map({ kind: Schemas.String, detail: Schemas.String })
 })

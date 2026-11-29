@@ -52,6 +52,12 @@ export const AMMO_CONFIG = {
   arcHeight: 2.2
 } as const
 
+/** Purple circle around the printer (owner markup Notes/layout.png; not drawn in the scene): a player inside it
+ *  sets off a Toner Blast. All ammo dumps and panels lie outside it. */
+export const TONER_ZONE_RADIUS = 10.4
+/** Deploy / respawn ring: between the purple circle and the first wall ring (r 11.5). */
+export const ARENA_SAFE_RADIUS = 10.95
+
 export const HEALTH_CONFIG = {
   /** GDD §11.1 */
   maxHealth: 100,
@@ -63,7 +69,7 @@ export const HEALTH_CONFIG = {
   /** GDD §11.2. Fire wall is confirmed; the rest are PROVISIONAL. */
   damage: { fireWall: 50, paperSpray: 10, stapleBurst: 3, toner: 0, burningBin: 10 } as Record<string, number>,
   /** Respawn spots sit in the gaps between the three fire-wall paths, this far from the centre. */
-  respawnRadius: 10
+  respawnRadius: ARENA_SAFE_RADIUS
 } as const
 
 export const ATTACK_CONFIG = {
@@ -82,7 +88,12 @@ export const ATTACK_CONFIG = {
   /** Staple lines radiate from the printer; floor markers show during the telegraph (GDD §7.2). */
   stapleBurst: { lines: [4, 5, 6] as number[], ringLines: 12, halfWidth: 0.75, minR: 3, maxR: 22, pinMs: 2_000, activeMs: 600 },
   /** Single expanding ring (GDD §7.3). */
-  toner: { startR: 2.5, endR: 24, durationMs: 2_600, thickness: 0.9, knockback: 30 } // knockback: owner-tuned (was 9)
+  toner: { startR: 2.5, endR: 24, durationMs: 2_600, thickness: 0.9, knockback: 30 }, // knockback: owner-tuned (was 9)
+  /** Toner Blast set off by a player inside the purple circle, in any stage, on top of the scheduled attacks (owner
+   *  request 2026-11-29). The wave ends at the circle; players it reaches are launched through the air (physics
+   *  impulse, launchUp upward and as hard outward as needed to come down at landRadius, between the second and third
+   *  ring walls at 15.5 and 18), through the maze walls, controls off until they land. Keep the arc under the invisible ceiling (3.8 m). Values PROVISIONAL. */
+  tonerBlast: { telegraphMs: 400, waveSpeed: 8.3, cooldownMs: 1_000, landRadius: 16.75, launchUp: 7.5 }
 }
 
 // Paper-bundle (ammo dump) and activation-panel spots ride the rotating floor:

@@ -19,6 +19,8 @@ import { AttackState } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
 import { healthView, pinPlayer, reportDamage } from './health'
 import { currentEncounter } from './encounterClient'
+import { box, yawToward } from './attackShapes'
+import { createTonerRing, isLaunched, placeTonerRing, setupTonerBlast, tonerBlastActive } from './tonerBlast'
 
 // Client side of the printer's attacks (GDD §7). The server picks the attack,
 // its timing and a seed; this file draws the identical pattern on every client
@@ -41,7 +43,6 @@ const SCREEN_COLOR: Record<string, Color4> = {
   failure: Color4.create(0.2, 1, 0.4, 1)
 }
 const PRINTER_FRONT_R = 2.8 // projectiles start just outside the printer body
-const TONER_SEGMENTS = 32
 const DEBUG_ATTACKS = false // log attack geometry for testing
 
 type SprayProjectile = { entity: Entity; ray: Entity; angle: number; launchAt: number; maxDist: number | null; rayCast: boolean; done: boolean }
@@ -61,20 +62,9 @@ type ActiveAttack = {
   tonerHit: boolean
 }
 
-function makeBox(position: Vector3, scale: Vector3, rotation: Quaternion, color: Color4, glow = 0.8): Entity {
-  const e = engine.addEntity()
-  Transform.create(e, { position, scale, rotation })
-  MeshRenderer.setBox(e)
-  Material.setPbrMaterial(e, { albedoColor: color, emissiveColor: color, emissiveIntensity: glow })
-  return e
-}
-
-function yawToward(angle: number): Quaternion {
-  // A box's local +X points along `angle` (x = cos, z = sin).
-  return Quaternion.fromEulerDegrees(0, (-angle * 180) / Math.PI, 0)
-}
-
 export function setupAttacks(): void {
+  setupTonerBlast()
+
   let active: ActiveAttack | null = null
   let screen: Entity | null = null
   let screenText: Entity | null = null
@@ -101,7 +91,7 @@ export function setupAttacks(): void {
       const length = s.maxR - s.minR
       for (const angle of attack.stapleLines) {
         const mid = (s.minR + s.maxR) / 2
-        attack.entities.push(makeBox(
+        attack.entities.push(box(
           Vector3.create(ARENA_CENTER.x + Math.cos(angle) * mid, 0.22, ARENA_CENTER.z + Math.sin(angle) * mid),
           Vector3.create(length, 0.04, s.halfWidth * 2),
           yawToward(angle),
@@ -121,7 +111,7 @@ export function setupAttacks(): void {
             : ((p.spreadDeg * Math.PI) / 180) * (i / (perFan - 1) - 0.5)
           const angle = centre + spread
           const start = Vector3.create(ARENA_CENTER.x + Math.cos(angle) * PRINTER_FRONT_R, p.projectileY, ARENA_CENTER.z + Math.sin(angle) * PRINTER_FRONT_R)
-          const sheet = makeBox(start, Vector3.create(0, 0, 0), yawToward(angle), Color4.create(1, 1, 1, 1), 0.5)
+          const sheet = box(start, Vector3.create(0, 0, 0), yawToward(angle), Color4.create(1, 1, 1, 1), 0.5)
           // The ray that finds blocking furniture is cast when the sheet
           // launches (furniture on the rotating floor moves meanwhile).
           const ray = engine.addEntity()
@@ -131,9 +121,7 @@ export function setupAttacks(): void {
       })
     }
     if (a.kind === 'toner') {
-      for (let i = 0; i < TONER_SEGMENTS; i++) {
-        attack.entities.push(makeBox(Vector3.create(ARENA_CENTER.x, -5, ARENA_CENTER.z), Vector3.create(0, 0, 0), Quaternion.Identity(), Color4.create(0.25, 0.05, 0.45, 1), 1.5))
-      }
+      attack.entities = createTonerRing()
     }
     active = attack
   }
@@ -171,6 +159,7 @@ export function setupAttacks(): void {
     const showing = phase === 'victory' || phase === 'failure'
       ? phase
       : reversing ? 'floorReverse'
+      : tonerBlastActive(now) ? 'toner'
       : active && now >= active.telegraphAt && now <= active.endsAt ? active.kind : ''
     if (screen && screenText && showing !== lastScreen) {
       lastScreen = showing
@@ -259,14 +248,8 @@ export function setupAttacks(): void {
       const tn = ATTACK_CONFIG.toner
       const progress = Math.min(1, (now - active.executeAt) / tn.durationMs)
       const ringR = tn.startR + (tn.endR - tn.startR) * progress
-      active.entities.forEach((e, i) => {
-        const a = (i / TONER_SEGMENTS) * Math.PI * 2
-        const t = Transform.getMutable(e)
-        t.position = Vector3.create(ARENA_CENTER.x + Math.cos(a) * ringR, 0.6, ARENA_CENTER.z + Math.sin(a) * ringR)
-        t.rotation = yawToward(a + Math.PI / 2)
-        t.scale = Vector3.create((Math.PI * 2 * ringR) / TONER_SEGMENTS + 0.1, 1.1, 0.35)
-      })
-      if (!active.tonerHit && onFloor && vulnerable && Math.abs(Math.hypot(px, pz) - ringR) < tn.thickness) {
+      placeTonerRing(active.entities, ringR)
+      if (!active.tonerHit && !isLaunched() && onFloor && vulnerable && Math.abs(Math.hypot(px, pz) - ringR) < tn.thickness) {
         active.tonerHit = true
         Physics.applyKnockbackToPlayer(Vector3.create(ARENA_CENTER.x, 0, ARENA_CENTER.z), tn.knockback)
         reportDamage('toner')

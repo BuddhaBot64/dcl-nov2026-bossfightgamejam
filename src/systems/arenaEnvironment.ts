@@ -88,6 +88,14 @@ function dumpHoverSystem(spinners: Entity[]): (dt: number) => void {
   }
 }
 
+let mazeEntity: Entity | undefined
+
+/** Make the maze's walls and furniture solid (or not) for the local player only. The perimeter stays solid. */
+export function setMazeSolid(solid: boolean): void {
+  if (mazeEntity === undefined) return
+  GltfContainer.getMutable(mazeEntity).invisibleMeshesCollisionMask = solid ? ColliderLayer.CL_PHYSICS : 0
+}
+
 /**
  * Maze, ammo dumps and panels ride the rotating floor (children of the floor
  * pivot). The perimeter wall and invisible ceiling are static. Their
@@ -96,6 +104,7 @@ function dumpHoverSystem(spinners: Entity[]): (dt: number) => void {
  */
 export function setupArenaEnvironment(floorPivot: Entity, center: Vector3): void {
   const maze = engine.addEntity()
+  mazeEntity = maze
   Transform.create(maze, { parent: floorPivot, rotation: LAYOUT_YAW })
   GltfContainer.create(maze, {
     src: MAZE_MODEL,

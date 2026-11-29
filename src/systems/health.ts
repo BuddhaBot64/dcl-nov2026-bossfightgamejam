@@ -40,6 +40,11 @@ export function pinPlayer(ms: number): void {
   pinnedUntilLocal = Math.max(pinnedUntilLocal, Date.now() + ms)
 }
 
+/** Unlock early, e.g. when a knockback has run out. */
+export function unpinPlayer(): void {
+  pinnedUntilLocal = 0
+}
+
 export function isPinned(): boolean {
   return Date.now() < pinnedUntilLocal
 }

@@ -358,6 +358,8 @@ There are no persistent toner puddles or slowing effects in the initial version.
 
 Damage, if any, remains provisional.
 
+**Purple circle (owner decision 2026-11-29):** in every stage, in addition to the scheduled attacks, any player inside the purple circle around the printer (radius 10.4 m, not drawn) sets off a Toner Blast that stops at the circle. Players it reaches are launched through the air through the maze walls and come down between the second and third ring walls, with controls disabled until they land. It may overlap a scheduled attack.
+
 ## 7.4 Attack Recovery
 
 Every attack has a short recovery period.
