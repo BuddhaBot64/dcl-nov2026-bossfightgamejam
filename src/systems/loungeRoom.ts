@@ -12,6 +12,7 @@ import {
   engine
 } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { buildLoungeSigns } from './loungeSigns'
 
 // The Executive Lounge: a walled glass-floored room over the north half of the
 // arena (blender/executive_lounge.py) and the participation station in it
@@ -127,12 +128,14 @@ export function buildLounge(): Station {
     note: line(-0.28, 0.85, cyan)
   }
 
+  const safety = buildLoungeSigns(LOUNGE_FLOOR_Y)
+
   // No shadows from up here: they darkened the arena below.
-  for (const e of [room, station]) GltfNodeModifiers.create(e, { modifiers: [{ path: '', castShadows: false }] })
+  for (const e of [room, station, ...safety.models]) GltfNodeModifiers.create(e, { modifiers: [{ path: '', castShadows: false }] })
 
   const avatarHider = engine.addEntity()
   Transform.create(avatarHider, { position: ROOM_AREA_CENTER })
-  const shown = [room, station, ...Object.values(screenLines), ...signs]
+  const shown = [room, station, ...Object.values(screenLines), ...signs, ...safety.models, ...safety.pictures]
   let hidden = false
   engine.addSystem(() => {
     const player = Transform.getOrNull(engine.PlayerEntity)?.position

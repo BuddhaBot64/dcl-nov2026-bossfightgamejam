@@ -3,7 +3,7 @@
   "runtimeVersion": "7",
   "display": {
     "title": "Paper Jam Panic",
-    "description": "November 2026 Decentraland Game Jam ",
+    "description": "The office printer is printing everything you've ever said about your boss. Grab paper, dodge staples and jam it before it prints that email.",
     "favicon": "favicon_asset",
     "navmapThumbnail": "assets/cover-1920x1080.png"
   },
@@ -44,8 +44,8 @@
           12.300000190734863
         ],
         "z": [
-          42,
-          43.5
+          39.75,
+          45.75
         ]
       },
       "cameraTarget": {

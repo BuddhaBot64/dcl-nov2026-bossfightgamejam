@@ -639,7 +639,7 @@
         "0": {
           "json": {
             "name": "Paper Jam Panic",
-            "description": "November 2026 Decentraland Game Jam ",
+            "description": "The office printer is printing everything you've ever said about your boss. Grab paper, dodge staples and jam it before it prints that email.",
             "thumbnail": "assets/cover-1920x1080.png",
             "ageRating": "A",
             "categories": [
@@ -647,8 +647,14 @@
             ],
             "author": "BuddhaBot",
             "email": "",
-            "tags": [],
+            "tags": [
+              ""
+            ],
             "layout": {
+              "base": {
+                "x": 0,
+                "y": 0
+              },
               "parcels": [
                 {
                   "x": 0,
@@ -686,11 +692,7 @@
                   "x": 2,
                   "y": 2
                 }
-              ],
-              "base": {
-                "x": 0,
-                "y": 0
-              }
+              ]
             },
             "silenceVoiceChat": false,
             "disablePortableExperiences": false,
@@ -707,17 +709,14 @@
                     ]
                   },
                   "y": {
-                    "$case": "range",
-                    "value": [
-                      12.300000190734863,
-                      12.300000190734863
-                    ]
+                    "$case": "single",
+                    "value": 12.300000190734863
                   },
                   "z": {
                     "$case": "range",
                     "value": [
-                      42,
-                      43.5
+                      39.75,
+                      45.75
                     ]
                   }
                 },
