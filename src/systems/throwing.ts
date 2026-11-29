@@ -14,9 +14,11 @@ import {
 } from '@dcl/sdk/ecs'
 import { isStateSyncronized } from '@dcl/sdk/network'
 import { Color4, Vector3 } from '@dcl/sdk/math'
-import { AMMO_CONFIG, PRINTER_ENTITY_NAME, PRINTER_HITBOX } from '../config/encounterConfig'
+import { AMMO_CONFIG, BURNING_CONFIG, PRINTER_ENTITY_NAME, PRINTER_HITBOX } from '../config/encounterConfig'
 import { encounterRoom, PlayerAmmo } from '../shared/encounterSchemas'
+import { passesBurningBasket } from './baskets'
 import { currentEncounter } from './encounterClient'
+import { placeBallTrail } from './fireEffects'
 import { isLocallyKnockedOut } from './health'
 
 // Mouse-aimed paper-ball throwing (GDD §6.2-6.4), built on the Phase 1 aim
@@ -31,7 +33,10 @@ const ARENA_MAX_PLAYER_Y = 6
 const DEBUG_THROWS = false // log misses and aim origin
 const DEBUG_AIM_AT_PRINTER = false // test only: preview tools cannot move the cursor
 
-type Shot = { id: number; entity: Entity; start: Vector3; target: Vector3; elapsed: number; duration: number }
+/** Size of a burning ball (a plain one is 0.22 m). */
+const BURNING_BALL = 0.36
+
+type Shot = { id: number; entity: Entity; start: Vector3; target: Vector3; elapsed: number; duration: number; burning: boolean }
 
 let predictedAmmo = 0
 let syncedAmmo = -1
@@ -159,7 +164,7 @@ export function setupThrowing(): void {
       const duration = Math.max(0.25, flat / AMMO_CONFIG.projectileSpeed)
       const entity = ball(Color4.create(1, 1, 1, 1), 0.22)
       Transform.getMutable(entity).position = start
-      shots.push({ id, entity, start, target, elapsed: 0, duration })
+      shots.push({ id, entity, start, target, elapsed: 0, duration, burning: false })
     }
     lastRootTimestamp = newest
 
@@ -174,11 +179,22 @@ export function setupThrowing(): void {
         s.start.y + (s.target.y - s.start.y) * t + 4 * AMMO_CONFIG.arcHeight * t * (1 - t),
         s.start.z + (s.target.z - s.start.z) * t
       )
-      Transform.getMutable(s.entity).position = pos
+      const ball = Transform.getMutable(s.entity)
+      if (!s.burning && passesBurningBasket(ball.position, pos, BURNING_CONFIG.igniteRadius)) {
+        s.burning = true
+        ball.scale = Vector3.create(BURNING_BALL, BURNING_BALL, BURNING_BALL)
+        Material.setPbrMaterial(s.entity, {
+          albedoColor: Color4.create(1, 0.35, 0.05, 1),
+          emissiveColor: Color4.create(1, 0.4, 0.05, 1),
+          emissiveIntensity: 2
+        })
+        console.log(`[CLIENT] paper ball ${s.id} caught fire`)
+      }
+      ball.position = pos
       const hit = insidePrinter(printer, pos)
       if (hit) {
-        encounterRoom.send('reportHit', { throwId: s.id })
-        console.log(`[CLIENT] paper ball ${s.id} hit the printer`)
+        encounterRoom.send('reportHit', { throwId: s.id, burning: s.burning })
+        console.log(`[CLIENT] paper ball ${s.id} hit the printer${s.burning ? ' (burning)' : ''}`)
       }
       if (!hit && t >= 1 && DEBUG_THROWS) {
         const pt = printer ? Transform.getOrNull(printer)?.position : undefined
@@ -192,5 +208,7 @@ export function setupThrowing(): void {
         shots.splice(i, 1)
       }
     }
+    const lastBurning = [...shots].reverse().find((s) => s.burning)
+    placeBallTrail(lastBurning && Transform.get(lastBurning.entity).position)
   })
 }

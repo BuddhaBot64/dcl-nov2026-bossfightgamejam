@@ -24,6 +24,7 @@ export const EncounterState = engine.defineComponent('pjp:encounterState', {
   activationEndsAt: Schemas.Int64, // activation times out here (jam reverts); 0 until lit
   activationFailedAt: Schemas.Int64, // last activation timeout, for the HUD message
   startingPlayers: Schemas.Int,
+  burnedAt: Schemas.Int64, // last hit by a burning paper ball (server clock), 0 = none; drives the flames on the printer
   resultAt: Schemas.Int64, // when victory/failure happened
   // Floor motion (see shared/arenaFloor.ts): angle and speed at floorSince,
   // then constant acceleration (floorAccel) toward floorTarget. All Int64s are whole ms.
@@ -91,7 +92,7 @@ export const encounterRoom = registerMessages({
   // Client -> server (intent only)
   setParticipation: Schemas.Map({ join: Schemas.Boolean }),
   throwPaper: Schemas.Map({ throwId: Schemas.Int }),
-  reportHit: Schemas.Map({ throwId: Schemas.Int }),
+  reportHit: Schemas.Map({ throwId: Schemas.Int, burning: Schemas.Boolean }),
   claimBundle: Schemas.Map({ bundleId: Schemas.Int }),
   reportDamage: Schemas.Map({ source: Schemas.String }),
   activatePanel: Schemas.Map({ panelId: Schemas.Int }), // unused since 2026-11-28: the server detects players on panels

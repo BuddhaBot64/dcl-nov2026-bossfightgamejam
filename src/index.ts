@@ -12,6 +12,7 @@ import { setupAttackServer } from './server/attackServer'
 import { setupBasketServer } from './server/basketServer'
 import { setupPlayerPositions } from './server/playerPositions'
 import { setupEncounterClient } from './systems/encounterClient'
+import { setupFireEffects } from './systems/fireEffects'
 import { setupThrowing } from './systems/throwing'
 import { reportDamage, setupHealth } from './systems/health'
 import { setupAttacks } from './systems/attacks'
@@ -39,6 +40,7 @@ export function main() {
     setupHeartbeatWatcher()
     setupEncounterClient()
     setupThrowing()
+    setupFireEffects()
     setupHealth()
     setupAttacks()
     setupHudDriver()

@@ -53,7 +53,7 @@ You and your co-workers are dropped into a chaotic open-plan office to face **PO
 - An Executive Lounge for joining the fight or spectating from above
 - Victory, failure and a full encounter reset
 
-The [Game Design Document](docs/GDD.md) covers the full design, including ideas that are not in the current build, such as burning bins, emergency paper drops, sound and post-fight awards.
+The [Game Design Document](docs/GDD.md) covers the full design, including ideas that are not in the current build, such as emergency paper drops, sound and post-fight awards.
 
 ## Project structure
 

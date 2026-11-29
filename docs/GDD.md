@@ -294,6 +294,8 @@ The exact cooldown duration remains to be determined.
 
 Every successful paper ball hit increases the Jam Meter.
 
+A paper ball thrown over a burning bin, at any height, catches fire; no precise aim is needed (owner 2026-11-29).
+
 Burning paper balls provide additional Jam Meter progress and briefly trigger a burning visual effect on the printer.
 
 There is no separate damage-over-time mechanic.

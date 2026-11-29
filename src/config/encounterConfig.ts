@@ -52,6 +52,18 @@ export const AMMO_CONFIG = {
   arcHeight: 2.2
 } as const
 
+/** Burning paper balls (GDD §6.4): a ball thrown over a burning waste basket catches fire. */
+export const BURNING_CONFIG = {
+  /** Jam % for a burning hit (a normal hit is ENCOUNTER_CONFIG.jamPerHit). GDD: TBD. PROVISIONAL */
+  jamPerHit: 6,
+  /** Seen from above, a ball whose centre passes this close to a burning basket's centre lights: rim 0.27 m + ball
+   *  0.11 m, and some forgiveness. At any height (owner 2026-11-29: no precision needed). Less than the 0.57 m a player stands
+   *  from a basket they are pressed against, so throwing away from one doesn't light the ball. */
+  igniteRadius: 0.55,
+  /** How long the printer shows flames after a burning hit. PROVISIONAL */
+  printerBurnMs: 2_500
+} as const
+
 /** Purple circle around the printer (owner markup Notes/layout.png; not drawn in the scene): a player inside it
  *  sets off a Toner Blast. All ammo dumps and panels lie outside it. */
 export const TONER_ZONE_RADIUS = 10.4

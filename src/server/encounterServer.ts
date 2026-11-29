@@ -1,11 +1,12 @@
 import { engine, PlayerIdentityData } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
-import { ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
+import { BURNING_CONFIG, ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
 import { ARENA_PANELS } from '../config/arenaLayout'
 import { ARENA_CENTER_X, ARENA_CENTER_Z, distanceToFloorSpot, FloorMotion, floorSettlesAt, reanchorFloor, floorSpeedForStage, FLOOR_ACCELERATION } from '../shared/arenaFloor'
 import { SPARK_TRAVEL_MS } from '../shared/cableTiming'
 import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from '../shared/encounterSchemas'
+import { anyBasketLit } from './basketServer'
 import { playerPositions, positionRoster } from './playerPositions'
 
 // Server-authoritative encounter state machine:
@@ -267,7 +268,11 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     // Each hit must match one server-approved throw (combat server).
     if (!options.consumeThrowForHit(context.from, data.throwId)) return
 
-    s.jam = Math.min(100, s.jam + ENCOUNTER_CONFIG.jamPerHit)
+    // The client flies the ball, so it says whether the ball caught fire; that needs a burning basket to exist.
+    const burning = data.burning && anyBasketLit()
+    s.jam = Math.min(100, s.jam + (burning ? BURNING_CONFIG.jamPerHit : ENCOUNTER_CONFIG.jamPerHit))
+    if (burning) s.burnedAt = now
+    console.log(`[SERVER] ${short(context.from)} hit the printer${burning ? ' with a burning ball' : ''}: jam ${s.jam.toFixed(1)}%`)
     if (s.jam >= 100) {
       s.resultAt = now
       enter('victory', `final hit by ${short(context.from)}`)
@@ -396,6 +401,7 @@ function initialState() {
     activationEndsAt: 0,
     activationFailedAt: 0,
     startingPlayers: 0,
+    burnedAt: 0,
     resultAt: 0
   }
 }

@@ -30,6 +30,26 @@ export function setBasketsSolid(solid: boolean): void {
   for (const e of baskets) GltfContainer.getMutable(e).invisibleMeshesCollisionMask = solid ? ColliderLayer.CL_PHYSICS : 0
 }
 
+function litTimes(): readonly (number | bigint)[] | undefined {
+  for (const [, s] of engine.getEntitiesWith(BasketState)) return s.litAt
+  return undefined
+}
+
+/** Does the straight line a-b pass, seen from above, within `radius` of a burning basket's centre? */
+export function passesBurningBasket(a: Vector3, b: Vector3, radius: number): boolean {
+  const litAt = litTimes()
+  if (!litAt) return false
+  const dx = b.x - a.x
+  const dz = b.z - a.z
+  const length2 = dx * dx + dz * dz
+  return ARENA_BASKETS.some((spot, i) => {
+    if (Number(litAt[i] ?? 0) === 0) return false
+    const w = floorToWorld(spot)
+    const t = length2 > 0 ? Math.max(0, Math.min(1, ((w.x - a.x) * dx + (w.z - a.z) * dz) / length2)) : 0
+    return Math.hypot(a.x + dx * t - w.x, a.z + dz * t - w.z) <= radius
+  })
+}
+
 export function setupBaskets(floorPivot: Entity): void {
   for (const spot of ARENA_BASKETS) {
     const e = engine.addEntity()
@@ -49,8 +69,7 @@ export function setupBaskets(floorPivot: Entity): void {
   let lastReport = 0
 
   engine.addSystem(() => {
-    let litAt: readonly (number | bigint)[] | undefined
-    for (const [, s] of engine.getEntitiesWith(BasketState)) litAt = s.litAt
+    const litAt = litTimes()
     if (!litAt) return
     const now = serverNow()
 
