@@ -26,6 +26,9 @@ const SCREEN_TEXT: Record<string, string> = {
   stapleBurst: 'STAPLE\nOVERLOAD',
   toner: 'TONER LEVELS\nCRITICAL',
   floorReverse: 'FLOOR\nREVERSING',
+  unblocking: 'UNBLOCKING\nPAPER JAM',
+  powerSurge: 'UNAUTHORISED\nPOWER SURGE\nDETECTED',
+  jamCleared: 'JAM CLEARED.\nNICE TRY.',
   victory: 'PAPER JAM\nSYSTEM FAILURE',
   failure: 'INVOLUNTARY\nREDUNDANCY'
 }
@@ -34,9 +37,14 @@ const SCREEN_COLOR: Record<string, Color4> = {
   stapleBurst: Color4.create(1, 0.75, 0.1, 1),
   toner: Color4.create(0.6, 0.2, 1, 1),
   floorReverse: Color4.create(1, 0.45, 0.05, 1),
+  unblocking: Color4.create(0.2, 0.7, 1, 1),
+  powerSurge: Color4.create(1, 0.85, 0.1, 1),
+  jamCleared: Color4.create(0.2, 1, 0.4, 1),
   victory: Color4.create(1, 0.2, 0.15, 1),
   failure: Color4.create(0.2, 1, 0.4, 1)
 }
+/** Activation results on the screen: shown at least this long (the first attack of a stage comes later). */
+const ACTIVATION_RESULT_MS = 3_000
 const PRINTER_FRONT_R = 3.1 // projectiles start just outside the printer body (finisher corner: 3.0 m at scale 1.44)
 
 type SprayProjectile = { entity: Entity; angle: number; launchAt: number }
@@ -64,6 +72,7 @@ export function setupAttacks(): void {
   let lastBegun = '' // so an attack that is over isn't begun again
   let screen: PrinterScreen | null = null
   let lastScreen = ''
+  let surgeSeenAt = 0
 
   function clear(): void {
     if (!active) return
@@ -122,15 +131,30 @@ export function setupAttacks(): void {
     const reverseAt = Number(encounter?.floorReverseAt ?? 0)
     const reversing = phase === 'stage' &&
       ((reverseAt > 0 && now >= reverseAt - ENCOUNTER_CONFIG.stage3Reversal.warningMs) || floorReversingNow(now))
+    // Activation (owner 2026-11-29): the printer clears its jam, its bar filling over the time the players
+    // have, until the panels are all held or the time is up.
+    const activating = phase === 'activation'
+    const surging = activating && Number(encounter?.activationDoneAt ?? 0) > 0
+    if (surging && surgeSeenAt === 0) surgeSeenAt = now
+    else if (activating && !surging) surgeSeenAt = 0
     const showing = phase === 'victory' || phase === 'failure'
       ? phase
+      : surging ? 'powerSurge'
+      : activating ? 'unblocking'
       : reversing ? 'floorReverse'
       : tonerBlastActive(now) ? 'toner'
-      : active && now >= active.telegraphAt && now <= active.endsAt ? active.kind : ''
+      : active && now >= active.telegraphAt && now <= active.endsAt ? active.kind
+      : phase === 'stage' && now - Number(encounter?.activationFailedAt ?? 0) < ACTIVATION_RESULT_MS ? 'jamCleared'
+      : phase === 'stage' && now - surgeSeenAt < ACTIVATION_RESULT_MS ? 'powerSurge' : ''
     if (screen && showing !== lastScreen) {
       lastScreen = showing
-      if (showing) screen.show(SCREEN_TEXT[showing] ?? '', SCREEN_COLOR[showing])
+      if (showing) screen.show(SCREEN_TEXT[showing] ?? '', SCREEN_COLOR[showing], showing === 'unblocking')
       else screen.hide()
+    }
+
+    if (screen && showing === 'unblocking') {
+      const litAt = Number(encounter?.panelsLitAt ?? 0)
+      screen.setBar(litAt > 0 ? (now - litAt) / ENCOUNTER_CONFIG.activationTimeoutMs : 0)
     }
 
     const player = Transform.getOrNull(engine.PlayerEntity)?.position
