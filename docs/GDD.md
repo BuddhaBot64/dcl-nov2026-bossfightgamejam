@@ -42,7 +42,7 @@ The game is designed primarily for solo play, with multiplayer support making th
 - Larger groups should make the fight easier overall, with difficulty scaling preventing the encounter from becoming trivial.
 - Spectators can watch without participating.
 
-Exact player limits and scaling values remain subject to technical and gameplay testing.
+Exact player limits remain subject to technical and gameplay testing. Scaling: see 6.4.
 
 ---
 
@@ -157,7 +157,7 @@ Players can move and throw simultaneously.
 
 Movement speed is constant. There is no sprint, stamina system or speed button.
 
-Players cannot jump in the arena (jumping still works in the Executive Lounge), so dodging relies on movement and cover only. Attacks, cover and obstacles are designed around ground-level movement and must never require or reward a jump.
+Players cannot jump in the arena (jumping still works in the Executive Lounge), so dodging relies on movement only. Attacks, cover and obstacles are designed around ground-level movement and must never require or reward a jump.
 
 ## 4.2 Movement
 
@@ -207,9 +207,9 @@ Proposed areas:
 
 These areas should create natural routes around the arena without making navigation unnecessarily complicated.
 
-## 5.2 Obstacles and Cover
+## 5.2 Obstacles
 
-Desks, cubicle walls and designated solid furniture provide cover.
+Desks, cubicle walls and designated solid furniture are obstacles.
 
 - Furniture is permanent.
 - Furniture does not move independently.
@@ -217,9 +217,7 @@ Desks, cubicle walls and designated solid furniture provide cover.
 - Furniture remains in the same relative positions throughout all three stages.
 - Furniture rotates with the floor during Stages 2 and 3.
 
-Full cover blocks Paper Spray projectiles.
-
-Cover does not protect against Staple Burst or Toner Blast.
+Nothing gives cover from the printer's attacks: Paper Spray, Staple Burst and Toner Blast all pass through furniture (owner decision, 29 Nov 2026).
 
 ## 5.3 Paper Supplies
 
@@ -262,7 +260,7 @@ The Jam Meter represents the printer becoming increasingly obstructed by paper.
 
 It is not a conventional boss health bar.
 
-Progress carries across all three stages and never resets during the encounter.
+Progress carries across all three stages. It only drops back, to the start of the stage just played, when an Activation Phase times out (see 10.3).
 
 ## 6.2 Paper Ammunition
 
@@ -300,7 +298,9 @@ Burning paper balls provide additional Jam Meter progress and briefly trigger a 
 
 There is no separate damage-over-time mechanic.
 
-The exact contribution per hit and burning bonus remain provisional.
+Contribution per hit (owner, 29 Nov 2026): with one player, a normal hit adds 2.3%. Each extra player in the arena raises the number of hits needed by 75% of the solo number, so a hit adds 2.3% / (1 + 0.75 x (players - 1)). It is the same in every stage. A burning ball adds 1.5 times as much as a normal one.
+
+After a failed Activation Phase the 2.3% becomes 3.3%, then 4.3% and at most 5.3% for further failures in a row (before the player scaling), so players get back to the Activation Phase sooner. It returns to 2.3% once an Activation Phase succeeds. Players are not told.
 
 ---
 
@@ -322,12 +322,14 @@ The printer displays a paper-feed warning before firing.
 
 It then releases three consecutive directional fans of paper.
 
+- Each fan is 1 arc of sheets in Stage 1, 2 arcs in Stage 2 and 3 arcs in Stage 3, one close behind the other and slightly offset (owner decision, 29 Nov 2026).
+- The sheets are slow, and there is room for a player to pass between them and between the arcs.
 - Each fan follows a predetermined direction.
 - Different directions are used between bursts.
 - Brief pauses separate the bursts.
-- Players must dodge or use furniture for cover.
+- Players must dodge; there is no cover.
 
-Furniture blocks Paper Spray projectiles completely.
+The sheets pass through furniture, walls and everything else (owner decision, 29 Nov 2026).
 
 Suggested damage: 10 HP per hit. This value is provisional.
 
@@ -518,7 +520,7 @@ With one participant a single panel is needed, so solo play never needs a second
 
 ## 10.3 Timeout
 
-An Activation Phase times out 9 seconds after the panels light (owner decision, 29 Nov 2026). The Jam Meter then reverts to the start of the stage just played, and that stage runs again.
+An Activation Phase times out 9 seconds after the panels light (owner decision, 29 Nov 2026). The Jam Meter then reverts to the start of the stage just played, and that stage runs again, with each hit adding more (see 6.4).
 
 ---
 
@@ -678,7 +680,7 @@ They cannot:
 If a participant disconnects:
 
 - The encounter continues.
-- Difficulty scaling remains based on the original starting player count.
+- Difficulty scaling drops to the participants still in the arena (after about 3 seconds); it affects only later hits (owner, 29 Nov 2026).
 - Disconnected players cannot rejoin the active encounter.
 - Reconnecting players return to the lounge as spectators.
 - A participant who reloads the scene also returns to the lounge.
@@ -858,9 +860,9 @@ The following items require further decisions or playtesting.
 | Item                               | Current position                  |
 | ---------------------------------- | --------------------------------- |
 | Involuntary Redundancy countdown                 | Five minutes — initial target     |
-| Player-count scaling               | Gentle scaling — exact values TBD |
-| Jam Meter contribution             | TBD                               |
-| Burning paper bonus                | TBD                               |
+| Player-count scaling               | 75% more hits per extra player — confirmed |
+| Jam Meter contribution             | 2.3% per hit solo, +1% per failed activation — confirmed |
+| Burning paper bonus                | 1.5x — confirmed                  |
 | Paper throw cooldown               | TBD                               |
 | Paper Spray damage                 | 10 HP — provisional               |
 | Staple Burst damage                | 2–5 HP — provisional              |

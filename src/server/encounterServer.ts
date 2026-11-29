@@ -1,7 +1,7 @@
 import { engine, PlayerIdentityData } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
-import { BURNING_CONFIG, ENCOUNTER_CONFIG, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
+import { ENCOUNTER_CONFIG, jamForHit, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
 import { ARENA_PANELS } from '../config/arenaLayout'
 import { ARENA_CENTER_X, ARENA_CENTER_Z, distanceToFloorSpot, FloorMotion, floorSettlesAt, reanchorFloor, floorSpeedForStage, FLOOR_ACCELERATION } from '../shared/arenaFloor'
 import { SPARK_TRAVEL_MS } from '../shared/cableTiming'
@@ -121,6 +121,9 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     const floor = reanchorFloor(floorMotion(), 0, Date.now())
     EncounterState.createOrReplace(entity, { ...initialState(), ...floorFields(floor) })
     emptySince = 0
+    failedActivations = 0
+    lastInArena.clear()
+    lastPlayerCount = 0
     nextReversalAt = 0 // initialState() already cleared floorReverseAt
     event(kind, detail)
   }
@@ -130,6 +133,26 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
   // player positions lags, and deploy/respawn teleports take a moment).
   let emptySince = 0
   let lastEmptyCheck = 0
+
+  /** Activations failed in a row in the current stage; makes hits count for more until one succeeds. */
+  let failedActivations = 0
+
+  // Players the hits are scaled for: participants seen in the arena within
+  // playerLeftGraceMs. Only the locked participant list counts, so it can never
+  // exceed the players deployed; someone leaving makes later hits count for more.
+  const lastInArena = new Map<string, number>()
+  let lastPlayerCount = 0
+  function scalingPlayers(now: number): number {
+    const here = EncounterState.get(entity).participants.filter((a) => now - (lastInArena.get(a) ?? 0) <= ENCOUNTER_CONFIG.playerLeftGraceMs)
+    return Math.max(1, here.length)
+  }
+  function updatePlayerCount(now: number, inArena: { address: string }[]): void {
+    for (const p of inArena) lastInArena.set(p.address.toLowerCase(), now)
+    const count = scalingPlayers(now)
+    if (count === lastPlayerCount) return
+    lastPlayerCount = count
+    event('scaling', `hits now scaled for ${count} player(s): ${jamForHit(count, failedActivations, false).toFixed(2)}% each`)
+  }
 
   function clearPanels(): void {
     const s = EncounterState.getMutable(entity)
@@ -198,6 +221,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
   function completeActivation(): void {
     const m = EncounterState.getMutable(entity)
     m.stage += 1
+    failedActivations = 0
     clearPanels()
     enter('stage', `electricity reached the printer; stage ${m.stage} begins`)
   }
@@ -259,9 +283,11 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
 
     // The client flies the ball, so it says whether the ball caught fire; that needs a burning basket to exist.
     const burning = data.burning && anyBasketLit()
-    s.jam = Math.min(100, s.jam + (burning ? BURNING_CONFIG.jamPerHit : ENCOUNTER_CONFIG.jamPerHit))
+    const players = scalingPlayers(now)
+    const added = jamForHit(players, failedActivations, burning)
+    s.jam = Math.min(100, s.jam + added)
     if (burning) s.burnedAt = now
-    console.log(`[SERVER] ${short(context.from)} hit the printer${burning ? ' with a burning ball' : ''}: jam ${s.jam.toFixed(1)}%`)
+    console.log(`[SERVER] ${short(context.from)} hit the printer${burning ? ' with a burning ball' : ''}: +${added.toFixed(2)}% (${players} player(s), ${failedActivations} failed activation(s)), jam ${s.jam.toFixed(1)}%`)
     if (s.jam >= 100) {
       s.resultAt = now
       enter('victory', `final hit by ${short(context.from)}`)
@@ -285,7 +311,9 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
     if (!inBattle) emptySince = 0
     else if (now - lastEmptyCheck >= 500) {
       lastEmptyCheck = now
-      if (playersInArena().length > 0) emptySince = 0
+      const inArena = playersInArena()
+      updatePlayerCount(now, inArena)
+      if (inArena.length > 0) emptySince = 0
       else if (emptySince === 0) emptySince = now
       else if (now - emptySince >= ENCOUNTER_CONFIG.emptyArenaGraceMs) {
         resetEncounter('abandoned', `no players left in the arena at jam ${s.jam.toFixed(1)}%; battle stopped; server sees: ${positionRoster()}`)
@@ -307,6 +335,11 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
       const participants = playersInArena()
       m.startingPlayers = Math.max(1, participants.length)
       m.panelsRequired = Math.min(ENCOUNTER_CONFIG.panelsRequired(m.startingPlayers), PANELS_AVAILABLE)
+      failedActivations = 0
+      // Everyone deployed counts at first, even if the server hasn't seen them arrive yet.
+      lastInArena.clear()
+      for (const a of m.participants) lastInArena.set(a, now)
+      lastPlayerCount = 0 // so the first check logs it
       enter('stage', `stage 1 begins; Involuntary Redundancy countdown running; ${participants.length} in the arena (${participants.map((p) => short(p.address)).join(', ')}), ${m.panelsRequired} panel(s) per activation; server sees: ${positionRoster()}`)
     } else if ((s.phase === 'stage' || s.phase === 'activation') && now >= Number(s.doomsdayEndsAt)) {
       // The countdown never pauses, including during activation (GDD §12.1).
@@ -331,8 +364,9 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
       const from = m.jam
       m.jam = m.stage >= 2 ? ENCOUNTER_CONFIG.stageThresholds[m.stage - 2] : 0
       m.activationFailedAt = now
+      failedActivations += 1
       clearPanels()
-      enter('stage', `activation timed out; jam ${from.toFixed(1)}% -> ${m.jam.toFixed(1)}%, stage ${m.stage} again`)
+      enter('stage', `activation timed out; jam ${from.toFixed(1)}% -> ${m.jam.toFixed(1)}%, stage ${m.stage} again; hits now +${jamForHit(scalingPlayers(now), failedActivations, false).toFixed(2)}%`)
     } else if ((s.phase === 'victory' || s.phase === 'failure') && now - Number(s.resultAt) >= ENCOUNTER_CONFIG.resultShowMs) {
       resetEncounter('ready', 'encounter reset')
     }

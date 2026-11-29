@@ -8,8 +8,15 @@ export const ENCOUNTER_CONFIG = {
   startCountdownMs: 3_000,
   /** Involuntary Redundancy countdown for the whole encounter. GDD initial target: 5 minutes. PROVISIONAL */
   doomsdayMs: 5 * 60_000,
-  /** Jam % added per successful hit. GDD: TBD. PROVISIONAL */
-  jamPerHit: 4,
+  /** Jam % a normal hit adds with one player and no failed activation; see jamForHit(). Owner decision 2026-11-29. */
+  jamPerHit: 2.3,
+  /** Each extra player in the arena raises the hits needed by this share of the solo hits. Owner decision 2026-11-29. */
+  extraPlayerHits: 0.75,
+  /** A participant still counts for that this long after the server last saw them in the arena (positions lag). */
+  playerLeftGraceMs: 3_000,
+  /** Added to jamPerHit (before player scaling) per failed activation in a row, up to max; gone once one succeeds. Owner decision 2026-11-29. */
+  failedActivationBonus: 1,
+  failedActivationBonusMax: 3,
   /** Jam meter thresholds that trigger Activation Phases (GDD §9.1: equal thirds). */
   stageThresholds: [100 / 3, (100 * 2) / 3],
   /** Panels lit (and needed) per Activation Phase: one per starting player.
@@ -52,8 +59,8 @@ export const AMMO_CONFIG = {
 
 /** Burning paper balls (GDD §6.4): a ball thrown over a burning waste basket catches fire. */
 export const BURNING_CONFIG = {
-  /** Jam % for a burning hit (a normal hit is ENCOUNTER_CONFIG.jamPerHit). GDD: TBD. PROVISIONAL */
-  jamPerHit: 6,
+  /** A burning hit adds this many times what a normal hit would. Owner decision 2026-11-29. */
+  jamMultiplier: 1.5,
   /** Seen from above, a ball whose centre passes this close to a burning basket's centre lights: rim 0.27 m + ball
    *  0.11 m, and some forgiveness. At any height (owner 2026-11-29: no precision needed). Less than the 0.57 m a player stands
    *  from a basket they are pressed against, so throwing away from one doesn't light the ball. */
@@ -61,6 +68,14 @@ export const BURNING_CONFIG = {
   /** How long the printer shows flames after a burning hit. PROVISIONAL */
   printerBurnMs: 2_500
 } as const
+
+/** Jam % one hit adds, for the players in the arena now and the activations failed in a row (GDD §6.4). */
+export function jamForHit(players: number, failedActivations: number, burning: boolean): number {
+  const c = ENCOUNTER_CONFIG
+  const bonus = Math.min(c.failedActivationBonusMax, failedActivations * c.failedActivationBonus)
+  const scale = 1 + c.extraPlayerHits * (Math.max(1, players) - 1)
+  return ((c.jamPerHit + bonus) * (burning ? BURNING_CONFIG.jamMultiplier : 1)) / scale
+}
 
 /** Purple circle around the printer (owner markup Notes/layout.png; not drawn in the scene): a player inside it
  *  sets off a Toner Blast. All ammo dumps and panels lie outside it. */
@@ -93,8 +108,13 @@ export const ATTACK_CONFIG = {
   pool: [['paperSpray', 'stapleBurst'], ['paperSpray', 'stapleBurst', 'toner'], ['paperSpray', 'stapleBurst', 'toner']] as string[][],
   /** TEST MODE (owner request 2026-11-27): every attack comes out of the printer as a full ring. Set false to restore the designed patterns. */
   testRing: false,
-  // projectileY must stay below desk height (desk collider top 0.89 m) or furniture can't block the spray.
-  paperSpray: { fans: 3, perFan: 9, spreadDeg: 50, ringPerFan: 36, speed: 11, gapMs: 700, range: 23, hitRadius: 0.7, projectileY: 0.6 },
+  /** Paper Spray (owner 2026-11-29): slow sheets that pass through everything, no cover. Three bursts in different
+   *  directions, gapMs apart; each burst is arcs[stage - 1] arcs, arcGapMs apart, every other one turned by half a sheet
+   *  spacing. Sheets are 10 degrees apart: 1.8 m at the purple circle, so with hitRadius on both sides 0.8 m is clear there
+   *  (2.5 m at r 20), and 2.5 m between one arc and the next. scheduledMs is the attack's length for the scheduler (the old
+   *  one, so attacks come as often as before); the last sheets fly on for up to 2.9 s after it, gone before the next
+   *  attack lands (its recovery and telegraph take at least 3.3 s). Values PROVISIONAL. */
+  paperSpray: { fans: 3, arcs: [1, 2, 3] as number[], arcGapMs: 500, perFan: 7, spreadDeg: 60, ringPerFan: 36, speed: 5, gapMs: 700, scheduledMs: 3_491, range: 23, hitRadius: 0.5, projectileY: 1 },
   /** Staple lines radiate from the printer; floor markers show during the telegraph (GDD §7.2). */
   stapleBurst: { lines: [4, 5, 6] as number[], ringLines: 12, halfWidth: 0.75, minR: 3, maxR: 22, pinMs: 2_000, activeMs: 600 },
   /** Single expanding ring (GDD §7.3). */

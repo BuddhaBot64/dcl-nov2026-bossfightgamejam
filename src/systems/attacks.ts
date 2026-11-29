@@ -1,18 +1,14 @@
 import {
-  ColliderLayer,
   Entity,
   engine,
   Material,
   Physics,
-  Raycast,
-  RaycastQueryType,
-  RaycastResult,
   Transform
 } from '@dcl/sdk/ecs'
 import { Color4, Vector3 } from '@dcl/sdk/math'
 import { ARENA_CENTER, ATTACK_CONFIG, ENCOUNTER_CONFIG, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
 import { floorReversingNow } from '../shared/arenaFloor'
-import { sprayFanAngles, stapleLineAngles } from '../shared/attackPatterns'
+import { spraySheets, stapleLineAngles } from '../shared/attackPatterns'
 import { AttackState } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
 import { healthView, pinPlayer, reportDamage } from './health'
@@ -44,7 +40,7 @@ const SCREEN_COLOR: Record<string, Color4> = {
 const PRINTER_FRONT_R = 3.1 // projectiles start just outside the printer body (finisher corner: 3.0 m at scale 1.44)
 const DEBUG_ATTACKS = false // log attack geometry for testing
 
-type SprayProjectile = { entity: Entity; ray: Entity; angle: number; launchAt: number; maxDist: number | null; rayCast: boolean; done: boolean }
+type SprayProjectile = { entity: Entity; angle: number; launchAt: number }
 
 type ActiveAttack = {
   seq: number
@@ -55,7 +51,6 @@ type ActiveAttack = {
   executeAt: number
   endsAt: number
   entities: Entity[]
-  spray: SprayProjectile[]
   stapleLines: number[]
   stapleResolved: boolean
   tonerHit: boolean
@@ -65,22 +60,27 @@ export function setupAttacks(): void {
   setupTonerBlast()
 
   let active: ActiveAttack | null = null
+  // Sheets outlive their attack: the last ones are still flying when the next
+  // attack's telegraph starts.
+  let spray: SprayProjectile[] = []
+  let lastBegun = '' // so an attack that is over isn't begun again
   let screen: PrinterScreen | null = null
   let lastScreen = ''
 
   function clear(): void {
     if (!active) return
     for (const e of active.entities) engine.removeEntity(e)
-    for (const p of active.spray) {
-      engine.removeEntity(p.entity)
-      engine.removeEntity(p.ray)
-    }
     active = null
+  }
+
+  function clearSpray(): void {
+    for (const s of spray) engine.removeEntity(s.entity)
+    spray = []
   }
 
   function begin(a: { seq: number; kind: string; stage: number; seed: number; telegraphAt: number; executeAt: number; endsAt: number }): void {
     clear()
-    const attack: ActiveAttack = { ...a, entities: [], spray: [], stapleLines: [], stapleResolved: false, tonerHit: false }
+    const attack: ActiveAttack = { ...a, entities: [], stapleLines: [], stapleResolved: false, tonerHit: false }
     if (a.kind === 'stapleBurst') {
       // Floor markers show where staples will land, during the telegraph (GDD §7.2).
       const s = ATTACK_CONFIG.stapleBurst
@@ -100,23 +100,11 @@ export function setupAttacks(): void {
     }
     if (a.kind === 'paperSpray') {
       const p = ATTACK_CONFIG.paperSpray
-      const fans = sprayFanAngles(a.seed)
-      const perFan = ATTACK_CONFIG.testRing ? p.ringPerFan : p.perFan
-      fans.forEach((centre, fanIndex) => {
-        for (let i = 0; i < perFan; i++) {
-          const spread = ATTACK_CONFIG.testRing
-            ? (i / perFan) * Math.PI * 2
-            : ((p.spreadDeg * Math.PI) / 180) * (i / (perFan - 1) - 0.5)
-          const angle = centre + spread
-          const start = Vector3.create(ARENA_CENTER.x + Math.cos(angle) * PRINTER_FRONT_R, p.projectileY, ARENA_CENTER.z + Math.sin(angle) * PRINTER_FRONT_R)
-          const sheet = paperSheet(start, Vector3.create(0, 0, 0), yawToward(angle))
-          // The ray that finds blocking furniture is cast when the sheet
-          // launches (furniture on the rotating floor moves meanwhile).
-          const ray = engine.addEntity()
-          Transform.create(ray, { position: start })
-          attack.spray.push({ entity: sheet, ray, angle, launchAt: a.executeAt + fanIndex * p.gapMs, maxDist: null, rayCast: false, done: false })
-        }
-      })
+      for (const { angle, delayMs } of spraySheets(a.seed, a.stage)) {
+        const start = Vector3.create(ARENA_CENTER.x + Math.cos(angle) * PRINTER_FRONT_R, p.projectileY, ARENA_CENTER.z + Math.sin(angle) * PRINTER_FRONT_R)
+        const entity = paperSheet(start, Vector3.create(0, 0, 0), yawToward(angle))
+        spray.push({ entity, angle, launchAt: a.executeAt + delayMs })
+      }
     }
     if (a.kind === 'toner') {
       attack.entities = createTonerRing()
@@ -133,9 +121,15 @@ export function setupAttacks(): void {
 
     const state = [...engine.getEntitiesWith(AttackState)][0]?.[1]
     const now = serverNow()
-    if (state && state.kind !== '' && state.seq !== active?.seq) {
-      begin({ seq: state.seq, kind: state.kind, stage: state.stage, seed: state.seed, telegraphAt: Number(state.telegraphAt), executeAt: Number(state.executeAt), endsAt: Number(state.endsAt) })
+    if (state && state.kind !== '') {
+      const id = `${state.seq}:${state.seed}`
+      if (id !== lastBegun) {
+        lastBegun = id
+        begin({ seq: state.seq, kind: state.kind, stage: state.stage, seed: state.seed, telegraphAt: Number(state.telegraphAt), executeAt: Number(state.executeAt), endsAt: Number(state.endsAt) })
+      }
     }
+    // The server blanks the attack when the stage ends: everything in flight goes.
+    if (!state || state.kind === '') clearSpray()
     if (active && (!state || state.kind === '' || now > active.endsAt + 300)) clear()
 
     // Screen: warning text during telegraph and attack.
@@ -157,7 +151,6 @@ export function setupAttacks(): void {
       if (showing) screen.show(SCREEN_TEXT[showing] ?? '', SCREEN_COLOR[showing])
       else screen.hide()
     }
-    if (!active) return
 
     const player = Transform.getOrNull(engine.PlayerEntity)?.position
     const px = player ? player.x - ARENA_CENTER.x : 0
@@ -168,49 +161,31 @@ export function setupAttacks(): void {
       return !!h && h.knockedOutMs === 0 && !h.invulnerable
     })()
 
-    if (active.kind === 'paperSpray') {
+    if (spray.length > 0) {
+      // Sheets pass through everything (owner 2026-11-29); only a player stops one.
       const p = ATTACK_CONFIG.paperSpray
-      for (const sheet of active.spray) {
-        if (!sheet.rayCast && now >= sheet.launchAt) {
-          // Furniture blocks paper spray completely (GDD §5.2): find the first
-          // solid thing along this sheet's path, right as it launches.
-          sheet.rayCast = true
-          Raycast.create(sheet.ray, {
-            direction: { $case: 'globalDirection', globalDirection: Vector3.create(Math.cos(sheet.angle), 0, Math.sin(sheet.angle)) },
-            maxDistance: p.range - PRINTER_FRONT_R,
-            queryType: RaycastQueryType.RQT_HIT_FIRST,
-            collisionMask: ColliderLayer.CL_PHYSICS,
-            continuous: false
-          })
-        }
-        if (sheet.rayCast && sheet.maxDist === null) {
-          const result = RaycastResult.getOrNull(sheet.ray)
-          if (result) {
-            const hit = result.hits[0]
-            sheet.maxDist = hit ? Math.max(0, hit.length) : p.range - PRINTER_FRONT_R
-            if (hit && DEBUG_ATTACKS) console.log(`[CLIENT] sheet at ${((sheet.angle * 180) / Math.PI).toFixed(0)} deg blocked after ${hit.length.toFixed(1)} m by entity ${hit.entityId} (${hit.meshName ?? '?'})`)
-          }
-        }
-        if (sheet.done || now < sheet.launchAt) continue
-        const travelled = ((now - sheet.launchAt) / 1000) * p.speed
-        const limit = sheet.maxDist ?? p.range - PRINTER_FRONT_R
-        const t = Transform.getMutable(sheet.entity)
-        if (travelled >= limit) {
-          sheet.done = true
-          t.scale = Vector3.create(0, 0, 0)
-          continue
-        }
-        const r = PRINTER_FRONT_R + travelled
-        t.scale = Vector3.create(0.45, 0.06, 0.32)
-        t.position = Vector3.create(ARENA_CENTER.x + Math.cos(sheet.angle) * r, p.projectileY, ARENA_CENTER.z + Math.sin(sheet.angle) * r)
-        if (onFloor && vulnerable && Math.hypot(t.position.x - player!.x, t.position.z - player!.z) < p.hitRadius) {
-          sheet.done = true
-          t.scale = Vector3.create(0, 0, 0)
+      spray = spray.filter((sheet) => {
+        if (now < sheet.launchAt) return true
+        const r = PRINTER_FRONT_R + ((now - sheet.launchAt) / 1000) * p.speed
+        const x = ARENA_CENTER.x + Math.cos(sheet.angle) * r
+        const z = ARENA_CENTER.z + Math.sin(sheet.angle) * r
+        const hit = onFloor && vulnerable && Math.hypot(x - player!.x, z - player!.z) < p.hitRadius
+        if (hit) {
           reportDamage('paperSpray')
           console.log('[CLIENT] hit by paper spray')
         }
-      }
+        if (hit || r >= p.range) {
+          engine.removeEntity(sheet.entity)
+          return false
+        }
+        const t = Transform.getMutable(sheet.entity)
+        t.scale = Vector3.create(0.45, 0.06, 0.32)
+        t.position = Vector3.create(x, p.projectileY, z)
+        return true
+      })
     }
+
+    if (!active) return
 
     if (active.kind === 'stapleBurst' && !active.stapleResolved && now >= active.executeAt) {
       // Staples land: ignore cover; a hit pins for 2 s (GDD §7.2).

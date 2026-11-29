@@ -32,7 +32,7 @@ Working draft in bullet points. Numbers match the current build.
 
 **Try not to get hit by**
 
-- **Paper Spray:** your own words, at speed. Hide behind furniture.
+- **Paper Spray:** your own words, in slow waves that go through everything. Slip through the gaps.
 - **Staple Burst:** pins you to the spot. Get off the marked lines; furniture won't save you.
 - **Toner Blast:** knocks you back. Crowd the printer and you'll be leaving by air.
 - **Fire walls:** two touches and you're out. HR has been notified.

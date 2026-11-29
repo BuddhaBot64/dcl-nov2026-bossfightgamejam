@@ -214,9 +214,11 @@ Run each as a small isolated experiment and record outcome, limitations, and fol
 2. Stage 2 floor and fire-wall assemblies using the Phase 1 approach. Stop both during activation phases.
 3. Bin ignition when a wall passes; contact damage only. Bins stay lit, fire does not spread, no floor damage.
    - **3.3 ✅ (2026-11-29, verified in Explorer, one player):** six waste baskets, one per 60-degree slice of the arena (owner 2026-11-29; slice edges on the dividers; all between the first and second ring walls because none may be beyond the third, r 18), spots from `blender/place_baskets.mjs` -> `src/config/basketLayout.ts` (rerun after the arena changes: backed onto furniture or walls, reachable, no route cut, out of the plaza, ring corridors and perimeter walkway). Server `src/server/basketServer.ts` lights a basket when a fully risen fire wall touches or sweeps past it, stored as `BasketState.litAt` (sync id 322), and unlights all on reset. Client `src/systems/baskets.ts` plays Unlit / Ignite / Burn and reports touching a burning one (0.65 m; pressed against one is 0.57-0.60 m); the server takes `damage.burningBin` (10, PROVISIONAL) at most once a second. Baskets are not solid during a toner launch. Explorer test of the final spots (full run Stage 1 to victory, twice, temporary 34 jam per hit and forced aim, reverted): none lit in Stage 1; all six lit within about 10 s of Stage 2, in two groups of three (the baskets are about 120 degrees apart, like the walls); 10 HP per second while touching, checked at five of the six baskets (a fire wall knocked the player out at the top-left one), none at 0.87 m or more; no damage in activation; still lit through activation, a Stage 3 reversal and victory; all unlit after the reset. Scene 86.7k / 90k triangles. Not checked: two players, failure.
-   - **Burning paper balls ✅ (GDD §6.4; 2026-11-29, verified in Explorer, one player):** a thrown ball that passes over a burning basket, seen from above and at any height (`BURNING_CONFIG.igniteRadius` 0.55 m), catches fire (bigger, glowing, flame trail). A burning hit gives 6 % jam instead of 4 (1.5x, PROVISIONAL) and shows flames on the printer for 2.5 s to everyone (`EncounterState.burnedAt`, `src/systems/fireEffects.ts`). The client flies the ball and reports it as burning; the server only checks that a basket is burning. Like plain balls, a burning ball in flight is seen only by its thrower. Two particle emitters added (8 in all, the mobile soft limit). Test: 6 throws over three baskets all lit and scored 6 %, 2 control throws from clear floor stayed plain at 4 %. Not checked: two players, mobile.
+   - **Burning paper balls ✅ (GDD §6.4; 2026-11-29, verified in Explorer, one player):** a thrown ball that passes over a burning basket, seen from above and at any height (`BURNING_CONFIG.igniteRadius` 0.55 m), catches fire (bigger, glowing, flame trail). A burning hit gives 1.5x the jam of a normal one (`BURNING_CONFIG.jamMultiplier`) and shows flames on the printer for 2.5 s to everyone (`EncounterState.burnedAt`, `src/systems/fireEffects.ts`). The client flies the ball and reports it as burning; the server only checks that a basket is burning. Like plain balls, a burning ball in flight is seen only by its thrower. Two particle emitters added (8 in all, the mobile soft limit). Test: 6 throws over three baskets all lit and scored 6 %, 2 control throws from clear floor stayed plain at 4 %. Not checked: two players, mobile.
+   - **Jam per hit (owner 2026-11-29, base 2.3 since a full solo win at 3 % took 59 s, 34 hits; GDD §6.4; verified in Explorer solo at base 3 %: 12 hits to the activation, 4 % after a timeout; not yet seen live: several players, burning hits, return to the base value):** `jamForHit()` in `encounterConfig.ts` = (2.3 + 1 per failed activation in a row, max +3) x 1.5 if burning / (1 + 0.75 x (players - 1)). Players = locked `participants` the server saw in the arena in the last 3 s (`playerLeftGraceMs`); all of them count from Stage 1's start because positions lag after the deploy. The failure count is server-local in `encounterServer.ts` and clears when an activation completes, Stage 1 starts or the encounter resets. The server logs `scaling` events and the jam added by every hit.
 4. **Dropped for the jam (owner 2026-11-29).** Stage 2 paper-ream obstacles, only after their navigation/collision effects are checked. Data-driven placement.
 5. Stage 3: increase existing rotation and attack pressure; avoid new mechanics until escalation is readable and fair.
+   - **Paper Spray rework (owner 2026-11-29, GDD §7.1; replaces "furniture blocks paper spray" and the y 0.6 rule everywhere above):** slow sheets (5 m/s, was 11) at y 1 pass through everything; no raycasts. Three bursts 0.7 s apart as before, each of 1 / 2 / 3 arcs by stage (`paperSpray.arcs`), arcs 0.5 s (2.5 m) apart and turned half a sheet spacing; 7 sheets over 60 degrees, hit radius 0.5 (was 9 over 50, 0.7). Values PROVISIONAL. The scheduler still uses the old 3.5 s length (`scheduledMs`), so attacks come as often as before; sheets fly on into the recovery and next telegraph (`spray` in `attacks.ts` outlives the attack) but are gone before the next attack lands. Also fixed: a finished attack was rebuilt and removed every frame until the next one. Seen in Explorer, one player: Stage 1 one arc, 8.5 s cycle kept; three arcs (forced in Stage 1, reverted) pass through partitions, a hit costs 10 HP. Not checked: Stages 2 and 3 as reached in play, two players, dodging by hand.
 
 **Exit:** Three stages, two transitions, rotation, hazards, and activation can be played end to end.
 
@@ -243,7 +245,7 @@ Run each as a small isolated experiment and record outcome, limitations, and fol
 1. Opt-in/withdrawal at the participation terminal and pre-start countdown. Cancel if no participants remain; lock the list at start.
 2. Use the Multiplayer Server to synchronise one encounter timeline, attacks, jam, pickups, panels, and results. A pickup or panel must never be credited twice.
 3. Deploy participants evenly to safe positions; spectators stay in the lounge without combat HUD/controls.
-4. Disconnects per GDD: no pause, no rejoin, starting-count scaling preserved; reconnecting players become spectators.
+4. Disconnects per GDD: no pause, no rejoin, scaling follows the participants still in the arena (owner 2026-11-29); reconnecting players become spectators.
 5. Return all participants together after victory/failure and reset for the next opt-in.
 
 **Exit:** Two or more clients see consistent phase/timer/results; spectator and disconnect behaviour is coherent.
@@ -253,7 +255,7 @@ Run each as a small isolated experiment and record outcome, limitations, and fol
 1. Office dressing and Executive Lounge layout, keeping arena routes and cover clear. Preserve the central glass viewing strip and solid conference-room sides.
 2. Printer face/error states, mechanical feedback, attack telegraphs, hit feedback, stage escalation.
 3. Sound and music, emergency paper drops with visible landing markers, awards, lobby signage.
-4. Tune countdown, hit contribution, burning bonus, cooldown, damage, drop cadence, activation timeout through play. Keep unresolved values provisional.
+4. Tune countdown, cooldown, damage, drop cadence, activation timeout through play. Keep unresolved values provisional.
 5. Check scene budgets and performance on desktop and mobile.
 
 **Exit:** MVP complete, remaining secondary features listed, performance/readability issues owned.
@@ -291,8 +293,8 @@ Do not silently resolve these. Keep them configurable or ask for a design decisi
 - Multiplayer Server sync constraints (to be found in the Phase 1 item 5 test).
 - Multi-client rotation mismatch tolerance (§3, Phase 1 item 3).
 - Furniture rotation is proven with a code-spawned desk on a floor pivot; parenting *authored* Creator Hub entities to the pivot at runtime is still to be confirmed.
-- Maximum players and difficulty scaling.
-- Countdown length, attack damage, jam per hit / burning bonus, throw cooldown, burning-bin damage.
+- Maximum players.
+- Countdown length, attack damage, throw cooldown, burning-bin damage.
 - Activation timeout, emergency supply cadence, paper-ream placement/behaviour, Stage 3 pattern.
 - Awards/near-dodge tracking if it threatens MVP reliability.
 

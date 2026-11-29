@@ -17,11 +17,8 @@ export function seededRandom(seed: number): () => number {
 
 /** How long an attack lasts after its telegraph, in ms. */
 export function attackDurationMs(kind: string): number {
-  if (kind === 'paperSpray') {
-    const p = ATTACK_CONFIG.paperSpray
-    // Whole milliseconds: these feed Int64 timestamps, which reject fractions.
-    return Math.round((p.fans - 1) * p.gapMs + (p.range / p.speed) * 1000)
-  }
+  // Whole milliseconds: these feed Int64 timestamps, which reject fractions.
+  if (kind === 'paperSpray') return ATTACK_CONFIG.paperSpray.scheduledMs // the sheets fly on after it
   if (kind === 'stapleBurst') return ATTACK_CONFIG.stapleBurst.activeMs
   if (kind === 'toner') return ATTACK_CONFIG.toner.durationMs
   return 0
@@ -42,6 +39,27 @@ export function sprayFanAngles(seed: number): number[] {
     a += (Math.PI * 2) / 3 + (rand() - 0.5) * 0.8 // swing roughly a third of a turn each burst
   }
   return angles
+}
+
+/** Paper Spray: every sheet's direction (radians) and launch time (ms after the attack starts). */
+export function spraySheets(seed: number, stage: number): { angle: number; delayMs: number }[] {
+  const p = ATTACK_CONFIG.paperSpray
+  const ring = ATTACK_CONFIG.testRing
+  const count = ring ? p.ringPerFan : p.perFan
+  const width = ring ? Math.PI * 2 : (p.spreadDeg * Math.PI) / 180
+  const step = ring ? width / count : width / (count - 1)
+  const arcs = p.arcs[Math.max(0, Math.min(2, stage - 1))]
+  const sheets: { angle: number; delayMs: number }[] = []
+  sprayFanAngles(seed).forEach((centre, fan) => {
+    for (let arc = 0; arc < arcs; arc++) {
+      // Every other arc is turned by half a spacing, so its sheets are in the gaps of the one before.
+      const turn = arcs > 1 ? (arc % 2 === 0 ? -0.25 : 0.25) * step : 0
+      for (let i = 0; i < count; i++) {
+        sheets.push({ angle: centre + i * step - width / 2 + turn, delayMs: fan * p.gapMs + arc * p.arcGapMs })
+      }
+    }
+  })
+  return sheets
 }
 
 /** Staple Burst: directions (radians) of the staple lines. */
