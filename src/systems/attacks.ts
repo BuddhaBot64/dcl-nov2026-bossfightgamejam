@@ -17,7 +17,7 @@ import { AttackState } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
 import { healthView, pinPlayer, reportDamage } from './health'
 import { currentEncounter } from './encounterClient'
-import { box, yawToward } from './attackShapes'
+import { box, paperSheet, yawToward } from './attackShapes'
 import { createPrinterScreen, PrinterScreen } from './printerScreen'
 import { createTonerRing, isLaunched, placeTonerRing, setupTonerBlast, tonerBlastActive } from './tonerBlast'
 
@@ -109,7 +109,7 @@ export function setupAttacks(): void {
             : ((p.spreadDeg * Math.PI) / 180) * (i / (perFan - 1) - 0.5)
           const angle = centre + spread
           const start = Vector3.create(ARENA_CENTER.x + Math.cos(angle) * PRINTER_FRONT_R, p.projectileY, ARENA_CENTER.z + Math.sin(angle) * PRINTER_FRONT_R)
-          const sheet = box(start, Vector3.create(0, 0, 0), yawToward(angle), Color4.create(1, 1, 1, 1), 0.5)
+          const sheet = paperSheet(start, Vector3.create(0, 0, 0), yawToward(angle))
           // The ray that finds blocking furniture is cast when the sheet
           // launches (furniture on the rotating floor moves meanwhile).
           const ray = engine.addEntity()
