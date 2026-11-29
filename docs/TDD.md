@@ -305,7 +305,7 @@ Do not silently resolve these. Keep them configurable or ask for a design decisi
 - Multi-client rotation mismatch tolerance (§3, Phase 1 item 3).
 - Furniture rotation is proven with a code-spawned desk on a floor pivot; parenting *authored* Creator Hub entities to the pivot at runtime is still to be confirmed.
 - Maximum players.
-- Countdown length, attack damage, throw cooldown, burning-bin damage.
+- Countdown length, throw cooldown.
 - Activation timeout, emergency supply cadence, paper-ream placement/behaviour, Stage 3 pattern.
 - Awards/near-dodge tracking if it threatens MVP reliability.
 

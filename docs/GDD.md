@@ -246,7 +246,7 @@ Once ignited, they remain alight for the rest of the encounter.
 - There is no floor damage.
 - Players take damage only when physically touching a burning bin.
 
-Exact damage from touching a burning bin remains provisional.
+Damage from touching a burning bin: 15 HP (owner decision 2026-11-29).
 
 ---
 
@@ -331,7 +331,7 @@ It then releases three consecutive directional fans of paper.
 
 The sheets pass through furniture, walls and everything else (owner decision, 29 Nov 2026).
 
-Suggested damage: 10 HP per hit. This value is provisional.
+Damage: 15 HP per hit (owner decision 2026-11-29).
 
 ## 7.2 Staple Burst
 
@@ -346,9 +346,8 @@ Staples land one after another, outwards. Each hurts only players in its crossha
 - Staples ignore furniture cover.
 - Players hit by staples are pinned for two seconds.
 - Pinned players can still aim and throw.
-- Damage is minimal.
 
-Suggested damage: 2–5 HP. This value is provisional.
+Damage: 10 HP (owner decision 2026-11-29).
 
 ## 7.3 Toner Blast
 
@@ -360,7 +359,7 @@ Players caught by the wave are knocked backwards.
 
 There are no persistent toner puddles or slowing effects in the initial version.
 
-Damage, if any, remains provisional.
+Damage: 5 HP for the scheduled wave; none for the purple circle (owner decision 2026-11-29).
 
 **Purple circle (owner decision 2026-11-29):** in every stage, in addition to the scheduled attacks, any player inside the purple circle around the printer (radius 10.4 m, not drawn) sets off a Toner Blast that stops at the circle. Players it reaches are launched through the air through the maze walls and come down between the second and third ring walls, with controls disabled until they land. It may overlap a scheduled attack.
 
@@ -540,10 +539,10 @@ There are no health pickups, passive regeneration, armour or equipment statistic
 | Source       |                                  Damage |
 | ------------ | --------------------------------------: |
 | Fire wall    |                       50 HP — confirmed |
-| Paper Spray  |                     10 HP — provisional |
-| Staple Burst |                    2–5 HP — provisional |
-| Toner Blast  |           Minimal or none — provisional |
-| Burning bin  | Contact damage only — value provisional |
+| Paper Spray  |                       15 HP — confirmed |
+| Staple Burst |                       10 HP — confirmed |
+| Toner Blast  | 5 HP — confirmed (purple circle: none) |
+| Burning bin  |           15 HP on contact — confirmed |
 
 ## 11.3 Knockout and Respawn
 
@@ -865,10 +864,10 @@ The following items require further decisions or playtesting.
 | Jam Meter contribution             | 1.75% per hit solo, +1% per failed activation — confirmed |
 | Burning paper bonus                | 1.5x — confirmed                  |
 | Paper throw cooldown               | TBD                               |
-| Paper Spray damage                 | 10 HP — provisional               |
-| Staple Burst damage                | 2–5 HP — provisional              |
-| Toner Blast damage                 | Minimal or none — provisional     |
-| Burning bin damage                 | Contact only — value TBD          |
+| Paper Spray damage                 | 15 HP — confirmed                 |
+| Staple Burst damage                | 10 HP — confirmed                 |
+| Toner Blast damage                 | 5 HP — confirmed                  |
+| Burning bin damage                 | 15 HP — confirmed                 |
 | Activation Phase timeout           | 9 s, Jam Meter reverts — confirmed |
 | Emergency paper drop frequency     | TBD                               |
 | Paper ream placement and behaviour | Needs refinement                  |

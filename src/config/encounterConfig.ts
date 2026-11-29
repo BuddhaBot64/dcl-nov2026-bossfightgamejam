@@ -91,8 +91,8 @@ export const HEALTH_CONFIG = {
   invulnerableMs: 2_000,
   /** The same damage source can't hit the same player again within this window. */
   sameSourceCooldownMs: 1_000,
-  /** GDD §11.2. Fire wall is confirmed; the rest are PROVISIONAL. */
-  damage: { fireWall: 50, paperSpray: 10, stapleBurst: 3, toner: 0, burningBin: 10 } as Record<string, number>,
+  /** GDD §11.2; owner decision 2026-11-29. tonerBlast = the purple circle: being launched is the punishment. */
+  damage: { fireWall: 50, paperSpray: 15, stapleBurst: 10, toner: 5, tonerBlast: 0, burningBin: 15 } as Record<string, number>,
   /** Respawn spots sit in the gaps between the three fire-wall paths, this far from the centre. */
   respawnRadius: ARENA_SAFE_RADIUS
 } as const

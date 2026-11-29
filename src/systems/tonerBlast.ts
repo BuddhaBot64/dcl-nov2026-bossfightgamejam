@@ -77,7 +77,7 @@ function launch(): void {
   setBasketsSolid(false)
   pinPlayer(FLIGHT_MAX_MS)
   Physics.applyImpulseToPlayer(Vector3.create(Math.cos(a) * launchOut, launchUp, Math.sin(a) * launchOut))
-  reportDamage('toner')
+  reportDamage('tonerBlast')
   console.log('[CLIENT] hit by toner blast: launched')
 }
 
