@@ -112,6 +112,17 @@ shot('hurry.ogg', 'bomb-beeps.mp3', 0.1, 2.04, 0.7)
 shot('ding.ogg', 'desk-bell.mp3', 0.05, 1.1)
 shot('failure.ogg', 'horn-fail-1.mp3', 0.06, 3.5)
 shot('victory.ogg', 'win-jingle.ogg', 0, 3.75)
+// The end of the printer: a motor's whine running down for 2.6 s (raised, as it is
+// 14 dB under the blast), then the blast at 9.205 s, a second bang and a crash of parts.
+{
+  const BLAST = 9.205
+  const { x, sr } = cut(decode('618489__anderlk__exploding-washing-machine.wav'), BLAST - 2.6, 13.4)
+  const y = x.map((v, i) => {
+    const toBlast = Math.max(0, Math.min(1, (i / sr - 2.585) / 0.015))
+    return Math.tanh(v * 3.2) * 0.8 * (1 - toBlast) + v * toBlast
+  })
+  encode('victory-explosion.ogg', fade(normalise({ x: y, sr }, 0.95), 0.35, 0.5))
+}
 // Ten separate grunts from one recording.
 const oof = decode('cc0/oof.mp3')
 ;[[0.3, 0.66], [1.62, 1.88], [2.92, 3.18], [4.97, 5.42], [6.26, 6.64], [8.25, 8.7], [9.97, 10.4], [11.65, 11.98], [13.11, 13.34], [14.28, 14.52]].forEach(([a, b], i) =>

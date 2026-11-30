@@ -16,7 +16,7 @@ import { clientWentQuiet, playerPositions, positionRoster } from './playerPositi
 //   ready -> joining -> countdown -> stage(1) -> activation -> stage(2) -> activation -> stage(3) -> victory
 //   joining -> ready if everyone withdraws or disconnects
 //   any stage/activation -> failure when the Involuntary Redundancy countdown expires
-//   victory/failure -> ready after resultShowMs (full reset)
+//   victory/failure -> ready after victoryShowMs/resultShowMs (full reset)
 // Activation: the floor slows to a stop, then one random panel per starting
 // player lights and stays lit (no moves). Clients show
 // charge running from the printer to every lit panel. Once all are held at once the
@@ -394,7 +394,7 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
       failedActivations += 1
       clearPanels()
       enter('stage', `activation timed out; jam ${from.toFixed(1)}% -> ${m.jam.toFixed(1)}%, stage ${m.stage} again; hits now +${jamForHit(scalingPlayers(now), failedActivations, false).toFixed(2)}%`)
-    } else if ((s.phase === 'victory' || s.phase === 'failure') && now - Number(s.resultAt) >= ENCOUNTER_CONFIG.resultShowMs) {
+    } else if ((s.phase === 'victory' || s.phase === 'failure') && now - Number(s.resultAt) >= (s.phase === 'victory' ? ENCOUNTER_CONFIG.victoryShowMs : ENCOUNTER_CONFIG.resultShowMs)) {
       resetEncounter('ready', 'encounter reset')
     }
   }))

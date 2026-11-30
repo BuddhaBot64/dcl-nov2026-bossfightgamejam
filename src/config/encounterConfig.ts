@@ -33,8 +33,10 @@ export const ENCOUNTER_CONFIG = {
    *  0.16 rad/s to 0 in ~0.67 s and back up in ~0.67 s. The printer screen shows FLOOR REVERSING from
    *  warningMs before the reversal until the floor is back to full speed. */
   stage3Reversal: { minGapMs: 6_000, maxGapMs: 12_000, reversalAccel: 0.24, warningMs: 1_500 },
-  /** How long the victory/failure result stays up before the encounter resets. PROVISIONAL */
+  /** How long the failure result stays up before the encounter resets. PROVISIONAL */
   resultShowMs: 8_000,
+  /** The same for a victory, whose sequence (systems/victoryTimeline.ts) is longer. Owner-approved 2026-11-30. */
+  victoryShowMs: 17_500,
   /** Minimum gap between one player's accepted hits (server-side guard). */
   hitCooldownMs: 400
 } as const

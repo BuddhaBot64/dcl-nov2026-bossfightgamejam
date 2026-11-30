@@ -10,7 +10,7 @@ in a grid around the outside on a 5 x 5 layout. The owner is not a programmer: e
 `before-fifth-floor`, e441589). Do not edit that folder for this work. Neither branch nor tag is on GitHub.
 
 **Do not publish** without the owner's say-so: this scene still points at `rgl35.dcl.eth`, so publishing
-replaces the live jam entry. If it is published, first remove "(TEST)" from the scene name.
+replaces the live jam entry. The "(TEST)" was removed from its name on 2026-11-30.
 Keep `@dcl/sdk` at its exact version (multiplayer server).
 
 ## Awaiting the owner
@@ -123,3 +123,4 @@ then, leave the submission alone.
 - Teleport rule 2026-11-30: src/systems/strayPlayers.ts (0.5 s outside, at once near the scene's edge; fighters too, which
   ends a solo fight as abandoned after 3 s). Off the scene the Explorer refuses movePlayerTo. Left: phones, publishing.
 - Owner played a normal round with city, sky and teleport rule 2026-11-30: works as intended.
+- Victory fanfare, parts 1-3 (paper and confetti, re-timing, printer death) 2026-11-30; see TDD "Victory sequence". Then camera move, emotes and last words, same day. Owner approved; two players and a spectator checked. Phones can't be tested.

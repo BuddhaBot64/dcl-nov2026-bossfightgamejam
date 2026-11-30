@@ -7,6 +7,8 @@ import { floorToWorld } from '../shared/arenaFloor'
 import { ARENA_Y, isOnArenaLevel } from '../shared/arenaHeight'
 import { hudState } from '../ui/hudState'
 import { currentEncounter } from './encounterClient'
+import { victoryShot } from './victoryCamera'
+import { victoryMs } from './victoryTimeline'
 
 const ARENA_CENTER = Vector3.create(24, ARENA_Y + 0.6, 24)
 /** Extra pull of the camera aim toward the player at the far south edge (owner request). */
@@ -110,6 +112,15 @@ export function setupCameraPrototype(): void {
       focus.y + 14 + separation * 0.25,
       clampToParcel(focus.z - zoomOffset)
     )
+    const won = victoryMs()
+    if (won !== undefined) {
+      slide = 0
+      const shot = victoryShot(won, { position, lookAt: focus }, player?.position)
+      const t = Transform.getMutable(camera)
+      t.position = shot.position
+      t.rotation = Quaternion.fromLookAt(shot.position, shot.lookAt)
+      return
+    }
     const memoUp = !hudState.bannerHidden && !hudState.bannerCompact
     const targetZ = player && memoUp ? (targetPanelZ(player.position) ?? player.position.z) : undefined
     let wanted = 0

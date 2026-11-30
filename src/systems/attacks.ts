@@ -11,6 +11,7 @@ import { spraySheets } from '../shared/attackPatterns'
 import { AttackState } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
 import { healthView, reportDamage } from './health'
+import { VICTORY, victoryMs } from './victoryTimeline'
 import { currentEncounter } from './encounterClient'
 import { paperSheet, yawToward } from './attackShapes'
 import { createPrinterScreen, PrinterScreen } from './printerScreen'
@@ -30,6 +31,7 @@ const SCREEN_TEXT: Record<string, string> = {
   powerSurge: 'UNAUTHORISED\nPOWER SURGE\nDETECTED',
   jamCleared: 'JAM CLEARED.\nNICE TRY.',
   victory: 'PAPER JAM\nSYSTEM FAILURE',
+  lastWords: 'PLEASE RATE\nYOUR PRINT',
   failure: 'INVOLUNTARY\nREDUNDANCY'
 }
 const SCREEN_COLOR: Record<string, Color4> = {
@@ -41,6 +43,7 @@ const SCREEN_COLOR: Record<string, Color4> = {
   powerSurge: Color4.create(1, 0.85, 0.1, 1),
   jamCleared: Color4.create(0.2, 1, 0.4, 1),
   victory: Color4.create(1, 0.2, 0.15, 1),
+  lastWords: Color4.create(0.2, 0.7, 1, 1),
   failure: Color4.create(0.2, 1, 0.4, 1)
 }
 /** Activation results on the screen: shown at least this long (the first attack of a stage comes later). */
@@ -137,7 +140,8 @@ export function setupAttacks(): void {
     const surging = activating && Number(encounter?.activationDoneAt ?? 0) > 0
     if (surging && surgeSeenAt === 0) surgeSeenAt = now
     else if (activating && !surging) surgeSeenAt = 0
-    const showing = phase === 'victory' || phase === 'failure'
+    const showing = (victoryMs() ?? 0) >= VICTORY.blowAt ? 'lastWords'
+      : phase === 'victory' || phase === 'failure'
       ? phase
       : surging ? 'powerSurge'
       : activating ? 'unblocking'
