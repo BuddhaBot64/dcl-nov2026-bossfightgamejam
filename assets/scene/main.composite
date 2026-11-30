@@ -99,6 +99,48 @@
             },
             "parent": 513
           }
+        },
+        "516": {
+          "json": {
+            "position": {
+              "x": 24,
+              "y": 0,
+              "z": 24
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "parent": 0
+          }
+        },
+        "517": {
+          "json": {
+            "position": {
+              "x": 24,
+              "y": 0,
+              "z": 24
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "parent": 0
+          }
         }
       }
     },
@@ -124,6 +166,20 @@
             "visibleMeshesCollisionMask": 1,
             "invisibleMeshesCollisionMask": 3
           }
+        },
+        "516": {
+          "json": {
+            "src": "assets/models/city/city.glb",
+            "visibleMeshesCollisionMask": 0,
+            "invisibleMeshesCollisionMask": 0
+          }
+        },
+        "517": {
+          "json": {
+            "src": "assets/models/city/city_sky.glb",
+            "visibleMeshesCollisionMask": 0,
+            "invisibleMeshesCollisionMask": 0
+          }
         }
       }
     },
@@ -148,6 +204,16 @@
         "514": {
           "json": {
             "value": "Arena_Boss_PrinterHead"
+          }
+        },
+        "516": {
+          "json": {
+            "value": "City"
+          }
+        },
+        "517": {
+          "json": {
+            "value": "City_Sky"
           }
         }
       }
@@ -176,6 +242,37 @@
               "Tag Group 2",
               "Tag Group 3",
               "Tag Group 4"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "core::GltfNodeModifiers",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {},
+        "serializationType": "protocol-buffer",
+        "protocolBuffer": "PBGltfNodeModifiers"
+      },
+      "data": {
+        "516": {
+          "json": {
+            "modifiers": [
+              {
+                "path": "",
+                "castShadows": false
+              }
+            ]
+          }
+        },
+        "517": {
+          "json": {
+            "modifiers": [
+              {
+                "path": "",
+                "castShadows": false
+              }
             ]
           }
         }
@@ -227,7 +324,9 @@
                 "entity": 0,
                 "open": true,
                 "children": [
-                  513
+                  513,
+                  516,
+                  517
                 ]
               },
               {
@@ -247,6 +346,14 @@
               },
               {
                 "entity": 514,
+                "children": []
+              },
+              {
+                "entity": 516,
+                "children": []
+              },
+              {
+                "entity": 517,
                 "children": []
               }
             ]

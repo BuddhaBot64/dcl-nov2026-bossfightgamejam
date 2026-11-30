@@ -26,7 +26,6 @@ import { setupUi } from './ui'
 import { setupCrosshair } from './ui/crosshair'
 import { setupAudio } from './systems/audio'
 import { setupSceneLighting } from './systems/sceneLighting'
-import { setupCityLayoutTest } from './systems/cityLayoutTest'
 
 export function main() {
     // With the Multiplayer Server enabled, main() also runs on the headless
@@ -45,7 +44,6 @@ export function main() {
 
     // Phase 2: encounter (server-authoritative), throwing and HUD.
     setupSceneLighting()
-    setupCityLayoutTest()
     setupHeartbeatWatcher()
     setupEncounterClient()
     setupAudio()

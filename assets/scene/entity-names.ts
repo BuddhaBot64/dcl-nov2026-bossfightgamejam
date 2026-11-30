@@ -7,6 +7,6 @@
 export enum EntityNames {
   Arena_Boss_Printer = "Arena_Boss_Printer",
   Arena_Boss_PrinterHead = "Arena_Boss_PrinterHead",
-  TEST_NE_Probe = "TEST_NE_Probe",
-  TEST_SW_Probe = "TEST_SW_Probe",
+  City = "City",
+  City_Sky = "City_Sky",
 } 

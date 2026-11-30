@@ -114,3 +114,9 @@ then, leave the submission alone.
 - Step 3, two players done 2026-11-30 (script, 10% hits): 2-player scaling, two panels at once, victory, return to lounge;
   then one fighting while the other spectates (spectator put in the arena is sent back up) and defeat by the countdown.
   Not checked: phones, two people playing by hand. Next: step 4, the city.
+- Step 4, first city 2026-11-30: blender/city.py + tools/gen-city-sheet.mjs -> assets/models/city/city.glb (4.7k triangles,
+  3 materials, 1 texture; dusk light painted in, takes no light from the scene (owner)), placed as the editor entity "City" at (24, 0, 24). Skyline is flat low-poly towers, not a
+  painting. Arena windows see-through: blender/cut_windows.mjs cuts the wall (run after cull_hidden.py), arena_windows.py
+  makes frames and streaks; window-view.png is no longer used. Phones not checked. Next: owner's look, teleport rule.
+- Painted dusk sky 2026-11-30 (owner): blender/city_sky.py + tools/gen-city-sky.mjs -> city_sky.glb (1.7k triangles), editor
+  entity "City_Sky". Arena pixels measured identical with and without it.
