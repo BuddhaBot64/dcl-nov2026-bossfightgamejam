@@ -19,7 +19,9 @@ OUT = ROOT + "assets/models/lounge/executive_lounge.glb"
 W = 12.0                  # half width of the room
 G = 6.0                   # half width of the glass floor
 D = 23.5                  # depth: south window at y 0 (above the arena's centre), elevators at y D
-H = 4.0                   # ceiling
+H = 13.0                  # ceiling: well above the third-person camera (6.5 m over the feet) of someone jumping on the furniture (see LID_Y in loungeRoom.ts)
+OH = 4.0                  # top of the closed corner office, which has its own roof
+BANDS = [4.0, 7.0, 10.0]   # beams that split the tall walls into storeys
 OY = 17.0                 # south wall of the corner office (x G..W, y OY..D)
 
 scn = bpy.context.scene
@@ -164,9 +166,8 @@ for s in (-1, 1):
     box(BRASS, s * (G + 0.06), D / 2, 0.0, 0.12, D, 0.012, skip="b")
     box(CREAM, s * (G + W) / 2, D / 2, H, W - G, D, 0.2)
     for k in range(5):
-        if s < 0 or 2.4 + k * 4.6 < OY:
-            box(LIGHT, s * 9, 2.4 + k * 4.6, H - 0.03, 2.2, 0.5, 0.03, skip="t")
-box(LIGHT, 9.3, 20.2, H - 0.03, 2.2, 0.5, 0.03, skip="t")
+        box(LIGHT, s * 9, 2.4 + k * 4.6, H - 0.03, 2.2, 0.5, 0.03, skip="t")
+box(LIGHT, 9.3, 20.2, OH - 0.03, 2.2, 0.5, 0.03, skip="t")     # the office's own
 for k in range(6):                                    # beams under the glass floor, and the skylight's (flush, so the camera can't get in among them)
     y = 0.06 + k * (D - 0.12) / 5
     box(STEEL, 0, y, -0.3, 2 * G, 0.12, 0.28, skip="b")
@@ -180,6 +181,14 @@ solid(0, D / 2, -0.3, 2 * W, D, 0.3)
 solid(0, D / 2, H, 2 * W, D, 0.2)
 
 # ------------------------------------------------------------------ outer walls
+
+
+def storeys(z0, z1):
+    """The window openings between z0 and z1, storey by storey: (bottom, top)."""
+    edges = [z0] + [b for b in BANDS] + [z1]
+    return [(a + (0.15 if k else 0), b - (0.15 if k < len(edges) - 2 else 0)) for k, (a, b) in enumerate(zip(edges, edges[1:]))]
+
+
 # South: full-height observation window above the arena.
 box(BASE, 0, 0.1, 0, 2 * W, 0.2, 0.14, skip="b")
 box(WOOD, 0, 0.1, H - 0.3, 2 * W, 0.2, 0.3)
@@ -188,7 +197,10 @@ for k in range(7):
 box(BRASS, 0, 0.26, 1.02, 2 * W - 0.3, 0.06, 0.06)    # leaning rail
 for k in range(7):
     box(BRASS, -W + 0.3 + k * (2 * W - 0.6) / 6, 0.2, 1.03, 0.04, 0.14, 0.04)
-glints('x', 0.1, -W + 0.2, W - 0.2, 0.14, H - 0.3, 6)
+for z in BANDS:
+    box(WOOD, 0, 0.1, z - 0.15, 2 * W, 0.2, 0.3)
+for z0, z1 in storeys(0.14, H - 0.3):
+    glints('x', 0.1, -W + 0.2, W - 0.2, z0, z1, 6)
 solid(0, 0.1, 0, 2 * W, 0.2, H)
 
 
@@ -200,13 +212,18 @@ def side_wall(s, y0, y1, n, window=True):
     if not window:
         box(CREAM, x, mid, 0, 0.2, ln, H, skip=out + "b")
         box(WOOD, x - s * 0.02, mid, 0, 0.2, ln, 0.95, skip=out + "b")
+        for z in BANDS:
+            box(WOOD, x - s * 0.02, mid, z - 0.15, 0.2, ln, 0.3, skip=out)
     else:
         box(WOOD, x, mid, 0, 0.2, ln, 0.8, skip=out + "b")
         box(BRASS, x - s * 0.03, mid, 0.8, 0.22, ln, 0.04, skip=out)
         box(CREAM, x, mid, H - 0.45, 0.2, ln, 0.45, skip=out + "t")
         for k in range(n + 1):
             box(WOOD, x, y0 + k * ln / n + (0.1 if k == 0 else -0.1 if k == n else 0), 0.8, 0.2, 0.2, H - 1.25, skip="tb")
-        glints('y', x, y0 + 0.1, y1, 0.8, H - 0.45, n)
+        for z in BANDS:
+            box(WOOD, x, mid, z - 0.15, 0.2, ln, 0.3, skip=out)
+        for z0, z1 in storeys(0.8, H - 0.45):
+            glints('y', x, y0 + 0.1, y1, z0, z1, n)
     solid(x, mid, 0, 0.2, ln, H)
 
 
@@ -221,6 +238,8 @@ box(WOOD, 0, D - 0.1, 0, 2 * W, 0.2, H, skip="nb")
 solid(0, D - 0.1, 0, 2 * W, 0.2, H)
 box(CREAM, 0, NY - 0.01, 0.0, 2 * G - 0.2, 0.02, H - 0.2, skip="nb")
 box(BRASS, 0, NY - 0.02, 3.35, 2 * G - 0.2, 0.04, 0.05, skip="n")
+for z in BANDS:
+    box(WOOD, 0, NY - 0.03, z - 0.15, 2 * W - 0.4, 0.06, 0.3, skip="n")
 box(WOOD, 0, NY - 0.02, 0, 2 * G - 0.2, 0.04, 0.2, skip="nb")
 for ex in (-2.0, 2.0):
     box(BRASS, ex, NY - 0.05, 0, 2.5, 0.10, 2.95, skip="nb")
@@ -395,7 +414,7 @@ def office_wall(axis, fixed, a0, a1, n):
     mid, ln = (a0 + a1) / 2, a1 - a0
     b(WOOD, mid, 0, ln, T, SILL, "b")
     b(BRASS, mid, SILL, ln, T + 0.05, 0.035)
-    b(WOOD, mid, HEAD, ln, T, H - HEAD, "t")
+    b(WOOD, mid, HEAD, ln, T, OH - HEAD)
     for k in range(n + 1):
         b(WOOD, a0 + k * ln / n + (0.06 if k == 0 else -0.06 if k == n else 0), SILL, 0.10, T, HEAD - SILL, "tb")
     glints(axis, fixed, a0 + 0.06, a1, SILL, HEAD, n)
@@ -406,8 +425,8 @@ DOOR0, DOOR1 = 20.9, 22.2
 dy = (DOOR0 + DOOR1) / 2
 office_wall('x', OY, WX - T / 2, W - 0.2, 3)
 office_wall('y', WX, OY - T / 2, DOOR0, 2)
-box(WOOD, WX, (DOOR1 + NY) / 2, 0, T, NY - DOOR1, H, skip="b")
-box(WOOD, WX, dy, 2.5, T, DOOR1 - DOOR0, H - 2.5, skip="t")
+box(WOOD, WX, (DOOR1 + NY) / 2, 0, T, NY - DOOR1, OH, skip="b")
+box(WOOD, WX, dy, 2.5, T, DOOR1 - DOOR0, OH - 2.5)
 for y in (DOOR0, DOOR1):
     box(BRASS, WX, y, 0, T + 0.06, 0.08, 2.5, skip="b")
 box(BRASS, WX, dy, 2.46, T + 0.06, DOOR1 - DOOR0 + 0.08, 0.08)
@@ -418,8 +437,12 @@ for z in (0.25, 1.3):                                  # raised panels
 for s in (-1, 1):
     box(BRASS, WX + s * 0.07, dy + 0.5, 0.95, 0.08, 0.05, 0.28, 0.01)
 box(BRASS, WX - 0.055, dy, 1.95, 0.03, 0.96, 0.30, 0.01)                  # name plate (text in code)
-solid((WX + W) / 2, OY, 0, W - WX, T, H)
-solid(WX, (OY + D) / 2, 0, T + 0.06, D - OY, H)
+box(CREAM, (WX + W) / 2, (OY + D) / 2, OH, W - WX, D - OY, 0.14)     # its roof, with a brass edge
+box(BRASS, (WX + W) / 2 - 0.1, OY - T / 2, OH, W - WX, 0.04, 0.16)
+box(BRASS, WX - T / 2, (OY + D) / 2 - 0.1, OH, 0.04, D - OY, 0.16)
+solid((WX + W) / 2, OY, 0, W - WX, T, OH)
+solid(WX, (OY + D) / 2, 0, T + 0.06, D - OY, OH)
+solid((WX + W) / 2, (OY + D) / 2, OH, W - WX, D - OY, 0.16)
 
 rug(9.3, 20.1, 4.2, 4.6)
 at(9.7, 20.1)
@@ -574,6 +597,7 @@ room.faces.ensure_lookup_table()
 tree = BVHTree.FromBMesh(room)
 EYES = [Vector((x, y, z)) for z in (0.4, 1.7, 3.2) for x in range(-11, 12, 2) for y in range(1, 24, 2) if not (x > 6 and y > 16)]
 EYES += [Vector((x, y, z)) for z in (0.8, 2.5) for x in (-5.9, 5.9) for y in (16.5, 18, 20, 21.5, 22.9)]
+EYES += [Vector((x, y, z)) for z in (5.5, 8, 10, 12.5) for x in range(-11, 12, 2) for y in range(1, 24, 2)]     # cameras high up
 
 
 def seen(f):

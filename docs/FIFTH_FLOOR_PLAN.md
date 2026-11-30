@@ -27,7 +27,7 @@ Keeping the game at 0 and building streets below would need no gameplay changes,
 |---|---|---|
 | Arena floor | 0.18 | 20.18 |
 | Arena wall top | 3.8 | 23.8 |
-| Lounge floor / ceiling | 12 / 16 | 32 / 36 |
+| Lounge floor / ceiling | 12 / 16 | 32 / 36 (ceiling 45 since 2026-11-30, above the third-person camera) |
 | Battle camera, approx. | 15-20 | 35-40 |
 | World height limit (Explorer) | 330 | 330 |
 

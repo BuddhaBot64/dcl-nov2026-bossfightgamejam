@@ -6,6 +6,7 @@ import {
   Entity,
   GltfContainer,
   GltfNodeModifiers,
+  MeshCollider,
   TextShape,
   Transform,
   VisibilityComponent,
@@ -35,6 +36,14 @@ const ROOM_AREA_CENTER = Vector3.create(24, LOUNGE_FLOOR_Y + 2, 36)
 
 /** Physics plus pointer: the third-person camera is only stopped by colliders on both. */
 const SOLID = ColliderLayer.CL_PHYSICS | ColliderLayer.CL_POINTER
+
+/**
+ * Invisible lid over the room: it keeps players off the office's roof, and the
+ * third-person camera (6.5 m over the feet) under 10 m; the ceiling is at 13 m.
+ * Physics only, so the camera passes through it. The lid's underside is this
+ * far over the floor: feet stay about 3.2 m up at most.
+ */
+const LID_Y = 5
 
 type Clip = 'Ready' | 'Press' | 'Joined' | 'Release'
 /** Seconds the one-off clips take (0: loops). */
@@ -70,6 +79,13 @@ export function buildLounge(): Station {
     visibleMeshesCollisionMask: 0,
     invisibleMeshesCollisionMask: SOLID
   })
+
+  const lid = engine.addEntity()
+  Transform.create(lid, {
+    position: Vector3.create(24, LOUNGE_FLOOR_Y + LID_Y + 0.25, 35.75),
+    scale: Vector3.create(24, 0.5, 23.5)
+  })
+  MeshCollider.setBox(lid, ColliderLayer.CL_PHYSICS)
 
   const amber = Color4.create(1, 0.7, 0.25, 1)
   const north = Quaternion.Identity()
