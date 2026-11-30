@@ -3,12 +3,12 @@ import {
   engine,
   ParticleSystem,
   PBParticleSystem_BlendMode,
-  PBParticleSystem_SimulationSpace,
-  Transform
+  PBParticleSystem_SimulationSpace
 } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { longestTravelMs, SPARK_SPEED } from '../shared/cableTiming'
 import { serverNow } from '../shared/serverHeartbeat'
+import { createEmitter, Emitter } from './emitters'
 import { currentEncounter } from './encounterClient'
 import { ARENA_FLOOR_Y, ARENA_PANELS } from '../config/arenaLayout'
 import { CABLE_PATHS, CABLE_RADIUS } from '../config/cablePaths'
@@ -25,7 +25,7 @@ import { PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
 
 /** Emitter height above the cable's centre line, so sparks clear its top. */
 const SPARK_LIFT = CABLE_RADIUS + 0.03
-// Six of these and six on the panels share the scene's 1,000 particles: ~45 and ~35 alive each.
+// One of these and one on the panel per lit panel (emitters.ts): ~45 and ~35 particles alive each.
 const SPARK_RATE = 130
 const SPARK_LIFETIME = 0.35
 const SPARK_MAX_PARTICLES = 80
@@ -38,6 +38,8 @@ const CHARGE_GAP_S = 0.2
 const PANEL_RATE = 100
 const PANEL_MAX_PARTICLES = 50
 const PANEL_SPARK_HEIGHT = 0.15
+/** With more panels lit than this they don't crackle: it would be too many emitters for a phone. */
+const MAX_CRACKLING = 3
 /** A jump longer than this (a new charge) moves the emitter unlit for a frame, so no sparks are left in between. */
 const JUMP_M = 4
 
@@ -46,9 +48,9 @@ type Cable = {
   /** Path length up to each point. */
   at: number[]
   length: number
-  emitter: Entity
+  emitter: Emitter
   /** Crackles on the panel itself while it is being charged. */
-  panelEmitter: Entity
+  panelEmitter: Emitter
   /** Distance from the panel where the emitter was last placed. */
   distance: number
   segment: number
@@ -66,23 +68,19 @@ function place(c: Cable, d: number): void {
   const t = span > 0 ? Math.min(1, (d - c.at[i]) / span) : 1
   const p = Vector3.lerp(c.points[i], c.points[i + 1], t)
   p.y += SPARK_LIFT
-  Transform.getMutable(c.emitter).position = p
-}
-
-function setEmitting(e: Entity, on: boolean): void {
-  if (ParticleSystem.get(e).active !== on) ParticleSystem.getMutable(e).active = on
+  c.emitter.place(p)
 }
 
 /** Sparks at this distance from the panel, or none. */
 function showSpark(c: Cable, d: number | undefined): void {
   if (d === undefined) {
     // Live sparks fade out on their own.
-    setEmitting(c.emitter, false)
+    c.emitter.set(false)
     return
   }
   const jumped = Math.abs(d - c.distance) > JUMP_M
   place(c, d)
-  setEmitting(c.emitter, !jumped)
+  c.emitter.set(!jumped)
 }
 
 /** Printer -> panel, over and over, from when the panel lit. */
@@ -130,6 +128,7 @@ export function setupCableSparks(floorPivot: Entity): void {
     // Every lit panel held: the electricity leaves them all together, and the
     // last to arrive (the longest cable) does so as the server starts the stage.
     const surgeAt = doneAt > 0 ? doneAt - longestTravelMs(active?.panelsMask ?? 0) : 0
+    const fewLit = cables.filter((_, i) => (active?.panelsLitMask ?? 0) & (1 << i)).length <= MAX_CRACKLING
     cables.forEach((c, i) => {
       const bit = 1 << i
       let spark: number | undefined
@@ -141,24 +140,17 @@ export function setupCableSparks(floorPivot: Entity): void {
         // Held panels too: the charging goes on until every lit panel is held.
         const elapsedS = Math.max(0, now - litAt) / 1000
         spark = chargeDistance(c, elapsedS)
-        crackle = elapsedS >= c.length / CHARGE_SPEED
+        crackle = fewLit && elapsedS >= c.length / CHARGE_SPEED
       }
       showSpark(c, spark)
-      setEmitting(c.panelEmitter, crackle)
+      c.panelEmitter.set(crackle)
     })
   })
 }
 
-function sparkEmitter(parent: Entity, position: Vector3, rate: number, maxParticles: number, radius: number): Entity {
-  const emitter = engine.addEntity()
+function sparkEmitter(parent: Entity, position: Vector3, rate: number, maxParticles: number, radius: number): Emitter {
   // The cone shape points along local forward; turn it to spray upwards.
-  Transform.create(emitter, {
-    parent,
-    position,
-    rotation: Quaternion.fromEulerDegrees(-90, 0, 0)
-  })
-  ParticleSystem.create(emitter, {
-    active: false,
+  return createEmitter({ parent, position, rotation: Quaternion.fromEulerDegrees(-90, 0, 0) }, {
     loop: true,
     rate,
     lifetime: SPARK_LIFETIME,
@@ -178,5 +170,4 @@ function sparkEmitter(parent: Entity, position: Vector3, rate: number, maxPartic
     blendMode: PBParticleSystem_BlendMode.PSB_ADD,
     billboard: true
   })
-  return emitter
 }

@@ -2,6 +2,7 @@ import { Entity, engine, Material, MeshRenderer, ParticleSystem, PBParticleSyste
 import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { PRINTER_ENTITY_NAME, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
 import { PRINTER_SCREEN } from '../config/printerScreen'
+import { createEmitter, Emitter } from './emitters'
 import { currentEncounter } from './encounterClient'
 import { calmMs, meltdownProgress, VICTORY, victoryMs } from './victoryTimeline'
 
@@ -86,11 +87,8 @@ function createFace(head: Entity, src: string): Entity {
 }
 
 /** Steam from one side of the head. */
-function createJet(head: Entity, side: 1 | -1): Entity {
-  const e = engine.addEntity()
-  Transform.create(e, { parent: head, position: Vector3.create(side, 0.85, 0), rotation: Quaternion.fromEulerDegrees(-30, side * 90, 0) })
-  ParticleSystem.create(e, {
-    active: false,
+function createJet(head: Entity, side: 1 | -1): Emitter {
+  return createEmitter({ parent: head, position: Vector3.create(side, 0.85, 0), rotation: Quaternion.fromEulerDegrees(-30, side * 90, 0) }, {
     rate: 110,
     maxParticles: 110,
     lifetime: 1.1,
@@ -104,7 +102,6 @@ function createJet(head: Entity, side: 1 | -1): Entity {
     simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD,
     shape: ParticleSystem.Shape.Cone({ angle: 14, radius: 0.12 })
   })
-  return e
 }
 
 export function setupPrinterMood(): void {
@@ -112,7 +109,7 @@ export function setupPrinterMood(): void {
   let head: Entity | null = null
   let base: { position: Vector3; rotation: Quaternion } | null = null
   let faces: (Entity | undefined)[] = []
-  let jets: Entity[] = []
+  let jets: Emitter[] = []
   let shownStage = 0
   let clock = 0
   let shaking = false
@@ -146,7 +143,7 @@ export function setupPrinterMood(): void {
 
     const meltdown = meltdownProgress()
     const puffing = meltdown !== undefined || (fighting && stage === 3 && clock % PUFF_PERIOD_S < PUFF_ON_S)
-    for (const j of jets) if (ParticleSystem.get(j).active !== puffing) ParticleSystem.getMutable(j).active = puffing
+    for (const j of jets) j.set(puffing)
 
     // Dead: thrown up by the blow, then down, leaning and hanging its head until the reset.
     const deadFor = (victoryMs() ?? 0) - VICTORY.blowAt
