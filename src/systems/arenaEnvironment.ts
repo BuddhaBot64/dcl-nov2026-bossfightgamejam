@@ -2,6 +2,7 @@ import {
   ColliderLayer,
   Entity,
   GltfContainer,
+  GltfNodeModifiers,
   MeshRenderer,
   Transform,
   TriggerArea,
@@ -23,6 +24,8 @@ import {
 // yawed 180 degrees to put the Desk Department on the lounge (north) side.
 const MAZE_MODEL = 'assets/models/arena/arena_maze.glb'
 const ENCLOSURE_MODEL = 'assets/models/arena/arena_enclosure.glb'
+/** blender/arena_windows.py: hung on the inside of the enclosure's wall. */
+const WINDOWS_MODEL = 'assets/models/arena/arena_windows.glb'
 const LAYOUT_YAW = Quaternion.fromEulerDegrees(0, 180, 0)
 
 /** Glow plate laid over a panel's 1 m inner square (panel top is 0.16 m). */
@@ -97,12 +100,13 @@ export function setMazeSolid(solid: boolean): void {
 }
 
 /**
- * Maze, ammo dumps and panels ride the rotating floor (children of the floor
- * pivot). The perimeter wall and invisible ceiling are static. Their
+ * Everything rides the rotating floor (children of the floor pivot), the
+ * perimeter wall with its windows and the invisible ceiling included (owner
+ * 2026-11-30). Their
  * `_collider` meshes are physics only: a pointer collider on the ceiling would
  * swallow the throw clicks that arrive on the root entity.
  */
-export function setupArenaEnvironment(floorPivot: Entity, center: Vector3): void {
+export function setupArenaEnvironment(floorPivot: Entity): void {
   const maze = engine.addEntity()
   mazeEntity = maze
   Transform.create(maze, { parent: floorPivot, rotation: LAYOUT_YAW })
@@ -112,11 +116,16 @@ export function setupArenaEnvironment(floorPivot: Entity, center: Vector3): void
   })
 
   const enclosure = engine.addEntity()
-  Transform.create(enclosure, { position: center, rotation: LAYOUT_YAW })
+  Transform.create(enclosure, { parent: floorPivot, rotation: LAYOUT_YAW })
   GltfContainer.create(enclosure, {
     src: ENCLOSURE_MODEL,
     invisibleMeshesCollisionMask: ColliderLayer.CL_PHYSICS
   })
+
+  const windows = engine.addEntity()
+  Transform.create(windows, { parent: floorPivot, rotation: LAYOUT_YAW })
+  GltfContainer.create(windows, { src: WINDOWS_MODEL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
+  GltfNodeModifiers.create(windows, { modifiers: [{ path: '', castShadows: false }] })
 
   const spinners: Entity[] = []
   ARENA_AMMO_DUMPS.forEach((spot, i) => {

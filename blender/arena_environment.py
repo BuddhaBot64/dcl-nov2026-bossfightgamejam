@@ -15,7 +15,7 @@
 #   arena_maze.glb       Everything that rides the rotating floor. Origin = the floor pivot
 #                        (DCL (24, 0, 24)); furniture stands on FLOOR_Z (top of the floor collider).
 #                        Parent it to the floor pivot. Box colliders are in "Arena_Maze_collider".
-#   arena_enclosure.glb  Static perimeter wall + invisible ceiling (collider only), with colliders. Place at
+#   arena_enclosure.glb  Perimeter wall (turns with the floor since 2026-11-30) + invisible ceiling (collider only), with colliders. Place at
 #                        DCL (24, 0, 24), not parented to the floor.
 #
 # Layout (radii in metres from the printer):
@@ -39,7 +39,7 @@ SCENE_NAME = "Arena_Environment"
 
 FLOOR_Z = 0.18          # top of the floor collider (code: cylinder at y 0.08, height 0.18 -> 0.17)
 FLOOR_R = 23.0          # rotating floor radius (rotationPrototype FLOOR_RADIUS)
-WALL_R = 23.3           # centre line of the static perimeter wall
+WALL_R = 23.3           # centre line of the perimeter wall
 WALL_T = 0.15
 WALL_H = 3.8            # wall height = ceiling height (arena camera stays above ~14 m)
 DIVIDER_ANGLES = (30.0, 150.0, 270.0)

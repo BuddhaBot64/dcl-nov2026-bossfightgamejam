@@ -120,8 +120,8 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
     roughness: 1
   })
 
-  // Office maze rides the pivot; perimeter wall and glass ceiling are static.
-  setupArenaEnvironment(floorPivot, Vector3.create(CENTER_X, 0, CENTER_Z))
+  // Office maze rides the pivot; so do the perimeter wall and its invisible ceiling.
+  setupArenaEnvironment(floorPivot)
   setupCableSparks(floorPivot)
   setupBaskets(floorPivot)
 
