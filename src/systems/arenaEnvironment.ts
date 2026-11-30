@@ -26,6 +26,8 @@ const MAZE_MODEL = 'assets/models/arena/arena_maze.glb'
 const ENCLOSURE_MODEL = 'assets/models/arena/arena_enclosure.glb'
 /** blender/arena_windows.py: hung on the inside of the enclosure's wall. */
 const WINDOWS_MODEL = 'assets/models/arena/arena_windows.glb'
+/** blender/arena_posters.py: hung between the windows. */
+const POSTERS_MODEL = 'assets/models/arena/arena_posters.glb'
 const LAYOUT_YAW = Quaternion.fromEulerDegrees(0, 180, 0)
 
 /** Glow plate laid over a panel's 1 m inner square (panel top is 0.16 m). */
@@ -126,6 +128,11 @@ export function setupArenaEnvironment(floorPivot: Entity): void {
   Transform.create(windows, { parent: floorPivot, rotation: LAYOUT_YAW })
   GltfContainer.create(windows, { src: WINDOWS_MODEL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
   GltfNodeModifiers.create(windows, { modifiers: [{ path: '', castShadows: false }] })
+
+  const posters = engine.addEntity()
+  Transform.create(posters, { parent: floorPivot, rotation: LAYOUT_YAW })
+  GltfContainer.create(posters, { src: POSTERS_MODEL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
+  GltfNodeModifiers.create(posters, { modifiers: [{ path: '', castShadows: false }] })
 
   const spinners: Entity[] = []
   ARENA_AMMO_DUMPS.forEach((spot, i) => {
