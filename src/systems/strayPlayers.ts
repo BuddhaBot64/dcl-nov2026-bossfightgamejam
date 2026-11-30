@@ -14,7 +14,7 @@ import { LOUNGE_FLOOR_Y } from './loungeRoom'
 const ARENA_RADIUS = 23.5
 /** Feet height over ARENA_Y: higher is on top of the invisible ceiling (3.8-4 m). A toner launch peaks at 1.8 m. */
 const ARENA_HEIGHT = 3.7
-/** The lounge room is x 12-36, z 24-47.5 with a roof at 4.2 m; a little more sideways, for players pressed against its walls. */
+/** The lounge room is x 12-36, z 24-47.5 with an invisible lid at 5 m (loungeRoom.ts) that keeps feet under 3.4 m; a little more sideways, for players pressed against its walls. */
 const LOUNGE = { minX: 11.5, maxX: 36.5, minZ: 23.5, maxZ: 48, below: 1, above: 3.8 }
 /** Outside for this long counts, so a teleport's own moments don't. */
 const OUTSIDE_MS = 500
