@@ -61,8 +61,9 @@ export function setupHudDriver(): void {
       hud.healthHidden = true
       return
     }
+    // The results page has the screen to itself.
     // Spectators see no participant HUD, jam, stage, countdown or banners (GDD §13.4).
-    if (!isFighting()) {
+    if (!isFighting() || hud.results !== null) {
       hud.hudHidden = true
       hud.bannerHidden = true
       hud.panelSlots = []

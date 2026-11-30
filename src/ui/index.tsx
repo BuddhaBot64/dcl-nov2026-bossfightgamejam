@@ -2,7 +2,7 @@ import { engine } from '@dcl/sdk/ecs'
 import type { Layer } from '@stom66/dcl-ui-component-kit'
 import { SetupUiComponentKit } from '@stom66/dcl-ui-component-kit'
 import { bossFight } from '../themes/bossFight'
-import { bannerLayer, doomsdayTimerLayer, jamMeterLayer, playerStatusLayer } from '../themes/bossFight/layers'
+import { bannerLayer, doomsdayTimerLayer, jamMeterLayer, playerStatusLayer, resultsLayer } from '../themes/bossFight/layers'
 import { hudState } from './hudState'
 
 export function setupUi() {
@@ -27,5 +27,6 @@ export function setupUi() {
     sync(doomsdayTimerLayer, !hudState.hudHidden)
     sync(bannerLayer, !hudState.bannerHidden)
     sync(playerStatusLayer, !hudState.healthHidden || !hudState.ammoHidden)
+    sync(resultsLayer, hudState.results !== null)
   })
 }

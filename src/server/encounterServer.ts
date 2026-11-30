@@ -8,6 +8,7 @@ import { longestTravelMs } from '../shared/cableTiming'
 import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from '../shared/encounterSchemas'
 import { anyBasketLit } from './basketServer'
 import { isParticipant } from './participants'
+import { statsFor } from './statsServer'
 import { clientWentQuiet, playerPositions, positionRoster } from './playerPositions'
 
 // Server-authoritative encounter state machine:
@@ -295,10 +296,17 @@ export function setupEncounterServer(options: EncounterServerOptions): void {
   encounterRoom.onMessage('reportHit', safe('reportHit', (data, context) => {
     if (!context) return
     const s = EncounterState.getMutable(entity)
-    if (s.phase !== 'stage') return // no boss damage outside a stage (GDD §9.1)
+    if (s.phase !== 'stage') {
+      // No boss damage outside a stage (GDD §9.1). A ball that got there after
+      // the stage ended is no miss either: it doesn't count as thrown.
+      if (options.consumeThrowForHit(context.from, data.throwId)) statsFor(context.from).thrown -= 1
+      return
+    }
     const now = Date.now()
     // Each hit must match one server-approved throw (combat server).
     if (!options.consumeThrowForHit(context.from, data.throwId)) return
+
+    statsFor(context.from).hits += 1
 
     // The client flies the ball, so it says whether the ball caught fire; that needs a burning basket to exist.
     const burning = data.burning && anyBasketLit()

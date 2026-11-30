@@ -768,6 +768,24 @@ After victory, players receive a short performance and awards screen.
 
 The awards are purely for recognition and have no gameplay effect.
 
+## 16.0 Results Screen (owner, 30 Nov 2026)
+
+Every participant gets a printed performance review after victory or failure. The time taken is the most prominent thing on it. It also shows balls thrown, balls hit (with accuracy), times knocked out, damage taken, a score and a rank. A ball that reaches the printer after a stage has ended doesn't count as thrown.
+
+The score is out of 100:
+
+- **Time, 50 points:** all of them at the fastest win the rules allow (about 32 seconds solo), counting down evenly to none at five minutes.
+- **Accuracy, 30 points:** share of balls thrown that hit.
+- **Damage, 20 points:** all of them with no damage, none at 300.
+
+| Rank | S | A | B | C | D | F |
+| --- | --- | --- | --- | --- | --- | --- |
+| Score | 90+ | 75+ | 60+ | 45+ | below 45 | any failure |
+
+Two or more knockouts cap the rank at B, whatever the score; the page then says "MAX RANK B" beside the knockouts (owner, 30 Nov 2026).
+
+The fastest win assumes nobody misses, waits for paper or runs to a panel. Time is shared by the team; the other numbers are the player's own. The awards below are not built.
+
 ## 16.1 Competitive Awards
 
 These are awarded to the player with the highest result in each category.

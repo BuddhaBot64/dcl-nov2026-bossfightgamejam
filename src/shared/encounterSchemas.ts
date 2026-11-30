@@ -43,6 +43,15 @@ export const PlayerAmmo = engine.defineComponent('pjp:playerAmmo', {
   ammo: Schemas.Int
 })
 
+/** One per participant, created by the server (auto sync id); match on `address`. This encounter's numbers for the results screen. */
+export const PlayerStats = engine.defineComponent('pjp:playerStats', {
+  address: Schemas.String,
+  thrown: Schemas.Int,
+  hits: Schemas.Int,
+  knockouts: Schemas.Int,
+  damage: Schemas.Int
+})
+
 /** One per paper bundle. */
 export const PaperBundle = engine.defineComponent('pjp:paperBundle', {
   bundleId: Schemas.Int,

@@ -66,7 +66,7 @@ export function Sprite(props: { k: number; name: HudSpriteName; left: number; to
 				width: (s.pw + 2 * s.pad) * z,
 				height: (s.ph + 2 * s.pad) * z,
 			}}
-			uiBackground={{ textureMode: 'stretch', texture: { src: HUD_ATLAS.src }, uvs: spriteUvs(s) }}
+			uiBackground={{ textureMode: 'stretch', texture: { src: HUD_ATLAS.src[s.sheet] }, uvs: spriteUvs(s) }}
 		/>
 	)
 }
@@ -90,7 +90,7 @@ export function PaperBar(props: { k: number; fill: FillName; left: number; top: 
 				width: w * k,
 				height: height * k,
 			}}
-			uiBackground={{ textureMode: 'stretch', texture: { src: HUD_ATLAS.src }, uvs: spriteUvs(HUD_SPRITES[name], fraction) }}
+			uiBackground={{ textureMode: 'stretch', texture: { src: HUD_ATLAS.src[HUD_SPRITES[name].sheet] }, uvs: spriteUvs(HUD_SPRITES[name], fraction) }}
 		/>
 	)
 	return (

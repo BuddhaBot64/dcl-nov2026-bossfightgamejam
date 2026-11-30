@@ -6,6 +6,7 @@ import { ARENA_AMMO_DUMPS } from '../config/arenaLayout'
 import { distanceToFloorSpot } from '../shared/arenaFloor'
 import { isKnockedOut } from './healthServer'
 import { isParticipant } from './participants'
+import { statsFor } from './statsServer'
 import { playerPosition } from './playerPositions'
 import { BUNDLE_SYNC_BASE, encounterRoom, EncounterState, PaperBundle, PlayerAmmo } from '../shared/encounterSchemas'
 
@@ -91,6 +92,7 @@ export function setupCombatServer(): { consumeThrowForHit: (address: string, thr
     if (ammo.ammo <= 0) return
     ammo.ammo -= 1
     lastThrowAt.set(who, now)
+    statsFor(who).thrown += 1
     let mine = approvedThrows.get(who)
     if (!mine) approvedThrows.set(who, (mine = new Map()))
     mine.set(data.throwId, now)

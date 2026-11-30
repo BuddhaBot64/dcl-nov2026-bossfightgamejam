@@ -1,6 +1,25 @@
+import type { Rank } from '../shared/ranking'
+
 // Encounter HUD state (GDD §14). Written every frame by src/hud-driver.ts and
 // read by the UI Component Kit layers in src/themes/bossFight/layers.
 // Fills are percentages (0-100).
+/** The results page, ready to print. */
+export interface ResultsView {
+  won: boolean
+  rank: Rank
+  remark: string
+  score: string
+  time: string
+  fastest: string
+  thrown: string
+  hits: string
+  accuracy: string
+  knockouts: string
+  /** Knockouts kept the rank down to B. */
+  capped: boolean
+  damage: string
+}
+
 export interface HudState {
   hudHidden: boolean
   jamFill1: number
@@ -31,6 +50,8 @@ export interface HudState {
   knockedOut: boolean
   ammoHidden: boolean
   ammo: number
+  /** null = results page hidden. */
+  results: ResultsView | null
 }
 
 export const hudState: HudState = {
@@ -55,5 +76,6 @@ export const hudState: HudState = {
   invulnerable: false,
   knockedOut: false,
   ammoHidden: true,
-  ammo: 0
+  ammo: 0,
+  results: null
 }

@@ -254,10 +254,57 @@ def panel(on):
     render(OUT + "ui_panel_%s.png" % ("on" if on else "off"))
 
 
+def report():
+    """Results page: a tall printed report feeding out of a printer slot."""
+    stage(920, 680)
+    crumple(None, M("#ded9cc", 0.95), 8.2, 5.95, 11, 8, 0.24, 21, fold=0.55, edge=0.03).location = (0, -0.3, 0)
+    r = empty((0, 2.95, 0.15), (14, 0, 0))
+    block(r, M(BEIGE), 0, 0.0, 0, 9.0, 0.44, 0.5, 0.1)
+    block(r, M(SLATE), 0, -0.17, 0.1, 8.5, 0.1, 0.46, 0.03)
+    for i, c in enumerate((BLUE, AMBER, "#f6f3ee")):
+        block(r, M(c), 3.75 + i * 0.24, 0.05, 0.44, 0.16, 0.13, 0.12, 0.03)
+    render(OUT + "ui_report.png")
+
+
+def prism(m, n, r_out, r_in, z, d, cone=0.0):
+    """Star or polygon plate; cone raises its middle so every facet shades differently."""
+    bm = bmesh.new()
+    ring = [bm.verts.new(((r_out if i % 2 == 0 else r_in) * math.sin(i * math.pi / n), (r_out if i % 2 == 0 else r_in) * math.cos(i * math.pi / n), z)) for i in range(2 * n)]
+    low = [bm.verts.new((v.co.x, v.co.y, z - d)) for v in ring]
+    top = bm.verts.new((0, 0, z + cone))
+    for i in range(2 * n):
+        j = (i + 1) % (2 * n)
+        bm.faces.new((ring[j], ring[i], top))
+        bm.faces.new((ring[i], ring[j], low[j], low[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return mesh(bm, m)
+
+
+RANKS = {"S": ("#f5b81f", "#d98a0c", "#e0332b"), "A": ("#4fc24a", "#2f8f3a", "#2f8f3a"), "B": ("#4d8fe0", "#2f66b0", "#2f66b0"),
+         "C": ("#a56fd0", "#7a47a6", "#7a47a6"), "D": ("#9a9aa6", "#6d6d78", "#6d6d78"), "F": ("#e0332b", "#a31d18", "#4b4a55")}
+
+
+def medal(k):
+    """Award rosette for one rank (the letter is added in atlas.mjs)."""
+    stage(240, 260)
+    face, rim, tail = RANKS[k]
+    for s in (-1, 1):
+        o = block(None, M(tail), s * 0.36, -0.82, -0.5, 0.5, 1.0, 0.1, 0.04)
+        o.rotation_euler = (0, 0, s * 0.28)
+    prism(M(rim), 14 if k == "S" else 11, 1.1, 0.92, 0.0, 0.3, 0.1).location = (0, 0.13, 0)
+    prism(M(face), 8, 0.82, 0.80, 0.25, 0.2, 0.14).location = (0, 0.13, 0)
+    render(OUT + "ui_medal_%s.png" % k)
+
+
+def medals():
+    for k in RANKS:
+        medal(k)
+
+
 def panel_on(): panel(True)
 def panel_off(): panel(False)
 
 
-ALL = "head_neutral head_annoyed head_angry jambar fill_1 fill_2 fill_3 fill_hp fill_low ball tray badge portrait sheet_ slip_pink slip_red sticky panel_on panel_off".split()
+ALL = "head_neutral head_annoyed head_angry jambar fill_1 fill_2 fill_3 fill_hp fill_low ball tray badge portrait sheet_ slip_pink slip_red sticky panel_on panel_off report medals".split()
 for a in ARGS or ALL:
     globals()[a]()

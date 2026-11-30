@@ -4,6 +4,7 @@ import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { HEALTH_CONFIG } from '../config/encounterConfig'
 import { anyBasketLit } from './basketServer'
 import { isParticipant } from './participants'
+import { statsFor } from './statsServer'
 import { encounterRoom, EncounterState, PlayerHealth } from '../shared/encounterSchemas'
 
 // Server-owned player health (GDD §11):
@@ -77,10 +78,13 @@ export function setupHealthServer(): void {
     if (now - (lastHitBySource.get(sourceKey) ?? 0) < HEALTH_CONFIG.sameSourceCooldownMs) return
     lastHitBySource.set(sourceKey, now)
 
+    const stats = statsFor(context.from)
+    stats.damage += Math.min(h.hp, amount)
     h.hp = Math.max(0, h.hp - amount)
     console.log(`[SERVER] ${short(context.from)} hit by ${data.source}: -${amount} -> ${h.hp} HP`)
     if (h.hp === 0) {
       h.knockedOutUntil = now + HEALTH_CONFIG.knockoutMs
+      stats.knockouts += 1
       console.log(`[SERVER] ${short(context.from)} knocked out`)
     }
   }))

@@ -5,8 +5,9 @@ import { bannerLayer } from './banner.layer'
 import { doomsdayTimerLayer } from './doomsdayTimer.layer'
 import { jamMeterLayer } from './jamMeter.layer'
 import { playerStatusLayer } from './playerStatus.layer'
+import { resultsLayer } from './results.layer'
 
-export { bannerLayer, doomsdayTimerLayer, jamMeterLayer, playerStatusLayer }
+export { bannerLayer, doomsdayTimerLayer, jamMeterLayer, playerStatusLayer, resultsLayer }
 
 
 /**
@@ -19,5 +20,6 @@ export const layers: Layer[] = [
 	doomsdayTimerLayer,
 	playerStatusLayer,
 	bannerLayer,
+	resultsLayer,
 	toastHostLayer,
 ]

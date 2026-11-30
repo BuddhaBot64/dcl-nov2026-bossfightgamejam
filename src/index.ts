@@ -7,6 +7,7 @@ import { setupLounge } from './systems/lounge'
 import { setupHeartbeatWatcher, setupServerHeartbeat } from './shared/serverHeartbeat'
 import { setupEncounterServer } from './server/encounterServer'
 import { setupCombatServer } from './server/combatServer'
+import { setupStatsServer } from './server/statsServer'
 import { setupHealthServer } from './server/healthServer'
 import { setupAttackServer } from './server/attackServer'
 import { setupBasketServer } from './server/basketServer'
@@ -19,6 +20,7 @@ import { setupThrowing } from './systems/throwing'
 import { reportDamage, setupHealth } from './systems/health'
 import { setupHitBlink } from './systems/hitBlink'
 import { setupAttacks } from './systems/attacks'
+import { setupResults } from './systems/results'
 import { setupHudDriver } from './hud-driver'
 import { setupUi } from './ui'
 import { setupCrosshair } from './ui/crosshair'
@@ -31,6 +33,7 @@ export function main() {
     if (isServer()) {
         setupServerHeartbeat()
         setupPlayerPositions()
+        setupStatsServer()
         setupHealthServer()
         const combat = setupCombatServer()
         setupEncounterServer({ consumeThrowForHit: combat.consumeThrowForHit })
@@ -51,6 +54,7 @@ export function main() {
     setupHealth()
     setupHitBlink()
     setupAttacks()
+    setupResults()
     setupHudDriver()
     setupUi()
     setupCrosshair()

@@ -9,6 +9,7 @@ import path from 'path'
 const TMP = process.env.COVER_TMP
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+const SRC = ['hud-atlas.png', 'results-atlas.png']
 const W = 2048, H = 1024, S = 1.2, PAD = 8, GAP = 3
 
 const img = (n, x, y, w, extra = '') => `<img src="ui_${n}.png" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;${extra}">`
@@ -17,7 +18,8 @@ const hole = `<div style="position:absolute;left:12px;top:12px;width:44px;height
 
 /** name, width, height (HUD px), drawing, outlined */
 const parts = []
-const add = (name, w, h, body, outline = true) => parts.push({ name, w, h, body, outline })
+let sheet = 0
+const add = (name, w, h, body, outline = true) => parts.push({ name, w, h, body, outline, sheet })
 add('sheet', 1040, 260, img('sheet', 0, 0, 1040))
 add('jambar', 760, 130, img('jambar', 0, 0, 760) + [0, 1, 2].map((i) => well(52 + i * 208, 41, 202, 36)).join(''))
 add('slipPink', 340, 180, img('slip_pink', 0, 0, 340))
@@ -35,34 +37,44 @@ for (const c of ['1', '2', '3', 'hp', 'low']) {
   add('cap_' + c, 12, 36, `<div style="position:absolute;width:12px;height:36px;overflow:hidden;clip-path:polygon(0 0,3px 0,12px 20%,4px 42%,11px 65%,2px 84%,9px 100%,0 100%)">${img('fill_' + c, -60, 0, 202)}</div>`, false)
 }
 
-// Shelf packing, tallest first. Outlined parts get PAD around them; bar fills none (their edges must meet).
-let x = 0, y = 0, shelf = 0
-const placed = {}
-let html = ''
-for (const p of [...parts].sort((a, b) => b.h - a.h || b.w - a.w)) {
-  const pad = p.outline ? PAD : 0
-  const w = Math.ceil((p.w + 2 * pad) * S), h = Math.ceil((p.h + 2 * pad) * S)
-  if (x + w > W) { x = 0; y += shelf + GAP; shelf = 0 }
-  placed[p.name] = { x, y, w, h, pw: p.w, ph: p.h, pad }
-  html += `<div style="position:absolute;left:${x}px;top:${y}px;width:${w / S}px;height:${h / S}px;transform:scale(${S});transform-origin:0 0;overflow:hidden"><div class="${p.outline ? 'o' : ''}" style="position:absolute;left:${pad}px;top:${pad}px;width:${p.w}px;height:${p.h}px">${p.body}</div></div>`
-  x += w + GAP
-  shelf = Math.max(shelf, h)
-}
-console.log('used height', y + shelf)
-if (y + shelf > H) throw new Error('atlas full')
+// The results page, in a second picture.
+sheet = 1
+add('report', 920, 680, img('report', 0, 0, 920))
+const letter = (k) => `<div style="position:absolute;left:0;top:47px;width:240px;text-align:center;font:900 120px/1 'Arial Black';color:#fff;text-shadow:0 5px 0 #0006">${k}</div>`
+for (const k of 'SABCDF') add('medal_' + k, 240, 260, img('medal_' + k, 0, 0, 240) + letter(k))
 
-const file = path.join(TMP, 'atlas.html')
-writeFileSync(file, `<!doctype html><meta charset=utf-8><style>*{margin:0;box-sizing:border-box}
+// Shelf packing, tallest first. Outlined parts get PAD around them; bar fills none (their edges must meet).
+const placed = {}
+function pack(sheet) {
+  let x = 0, y = 0, shelf = 0, x0 = 0
+  let html = ''
+  for (const p of parts.filter((p) => p.sheet === sheet).sort((a, b) => b.h - a.h || b.w - a.w)) {
+    const pad = p.outline ? PAD : 0
+    const w = Math.ceil((p.w + 2 * pad) * S), h = Math.ceil((p.h + 2 * pad) * S)
+    if (x + w > W) { x = x0; y += shelf + GAP; shelf = 0 }
+    placed[p.name] = { sheet, x, y, w, h, pw: p.w, ph: p.h, pad }
+    html += `<div style="position:absolute;left:${x}px;top:${y}px;width:${w / S}px;height:${h / S}px;transform:scale(${S});transform-origin:0 0;overflow:hidden"><div class="${p.outline ? 'o' : ''}" style="position:absolute;left:${pad}px;top:${pad}px;width:${p.w}px;height:${p.h}px">${p.body}</div></div>`
+    x += w + GAP
+    if (p.name === 'report') x0 = x // the medals fill the space beside the page
+    else shelf = Math.max(shelf, h)
+  }
+  console.log(SRC[sheet], 'used height', y + shelf)
+  if (y + shelf > H) throw new Error('atlas full')
+  const file = path.join(TMP, 'atlas.html')
+  writeFileSync(file, `<!doctype html><meta charset=utf-8><style>*{margin:0;box-sizing:border-box}
 .o{filter:drop-shadow(2px 0 0 #1d1a26)drop-shadow(-2px 0 0 #1d1a26)drop-shadow(0 2px 0 #1d1a26)drop-shadow(0 -2px 0 #1d1a26)drop-shadow(0 5px 0 #0008)}</style>${html}`)
-const png = path.join(TMP, 'atlas.png')
-execFileSync(EDGE, ['--headless=new', '--allow-file-access-from-files', '--hide-scrollbars', '--force-device-scale-factor=1', '--default-background-color=00000000', `--window-size=${W},${H}`, `--screenshot=${png}`, '--virtual-time-budget=4000', pathToFileURL(file).href], { stdio: 'ignore' })
-copyFileSync(png, path.join(ROOT, 'assets/images/themes/bossFight/hud-atlas.png'))
+  const png = path.join(TMP, SRC[sheet])
+  execFileSync(EDGE, ['--headless=new', '--allow-file-access-from-files', '--hide-scrollbars', '--force-device-scale-factor=1', '--default-background-color=00000000', `--window-size=${W},${H}`, `--screenshot=${png}`, '--virtual-time-budget=4000', pathToFileURL(file).href], { stdio: 'ignore' })
+  copyFileSync(png, path.join(ROOT, 'assets/images/themes/bossFight', SRC[sheet]))
+}
+SRC.forEach((_, i) => pack(i))
+
 writeFileSync(path.join(ROOT, 'src/themes/bossFight/hudAtlas.ts'), `// Generated by blender/ui_mockup/atlas.mjs - do not edit.
 
-/** Where each HUD picture is: x, y, w, h in atlas pixels (from the top left); pw, ph its drawn size in HUD px without the outline margin. */
-export type HudSprite = { x: number; y: number; w: number; h: number; pw: number; ph: number; pad: number }
+/** Where each HUD picture is: its atlas (sheet); x, y, w, h in atlas pixels (from the top left); pw, ph its drawn size in HUD px without the outline margin. */
+export type HudSprite = { sheet: number; x: number; y: number; w: number; h: number; pw: number; ph: number; pad: number }
 
-export const HUD_ATLAS = { src: 'assets/images/themes/bossFight/hud-atlas.png', width: ${W}, height: ${H} }
+export const HUD_ATLAS = { src: [${SRC.map((f) => `'assets/images/themes/bossFight/${f}'`).join(', ')}], width: ${W}, height: ${H} }
 
 export const HUD_SPRITES = {
 ${Object.entries(placed).map(([n, p]) => `\t${n}: ${JSON.stringify(p).replace(/"/g, '').replace(/([:,])/g, '$1 ')},`).join('\n')}
