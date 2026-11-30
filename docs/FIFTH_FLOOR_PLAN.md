@@ -120,3 +120,6 @@ then, leave the submission alone.
   makes frames and streaks; window-view.png is no longer used. Phones not checked. Next: owner's look, teleport rule.
 - Painted dusk sky 2026-11-30 (owner): blender/city_sky.py + tools/gen-city-sky.mjs -> city_sky.glb (1.7k triangles), editor
   entity "City_Sky". Arena pixels measured identical with and without it.
+- Teleport rule 2026-11-30: src/systems/strayPlayers.ts (0.5 s outside, at once near the scene's edge; fighters too, which
+  ends a solo fight as abandoned after 3 s). Off the scene the Explorer refuses movePlayerTo. Left: phones, publishing.
+- Owner played a normal round with city, sky and teleport rule 2026-11-30: works as intended.

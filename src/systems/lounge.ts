@@ -35,7 +35,7 @@ function deploySpot(index: number, count: number): Vector3 {
   return Vector3.create(ARENA_CENTER.x + Math.cos(a) * DEPLOY_RADIUS, ARENA_Y + 0.4, ARENA_CENTER.z + Math.sin(a) * DEPLOY_RADIUS)
 }
 
-function loungeSpot(): Vector3 {
+export function loungeSpot(): Vector3 {
   return Vector3.create(22 + Math.random() * 4, LOUNGE_FLOOR_Y + 0.3, 42.5)
 }
 

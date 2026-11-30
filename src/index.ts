@@ -4,6 +4,7 @@ import './shared/encounterSchemas'
 import { setupCameraPrototype } from './systems/cameraPrototype'
 import { setupRotationPrototype } from './systems/rotationPrototype'
 import { setupLounge } from './systems/lounge'
+import { setupStrayPlayers } from './systems/strayPlayers'
 import { setupHeartbeatWatcher, setupServerHeartbeat } from './shared/serverHeartbeat'
 import { setupEncounterServer } from './server/encounterServer'
 import { setupCombatServer } from './server/combatServer'
@@ -63,4 +64,5 @@ export function main() {
     setupCameraPrototype()
     setupRotationPrototype(() => reportDamage('fireWall'))
     setupLounge()
+    setupStrayPlayers()
 }
