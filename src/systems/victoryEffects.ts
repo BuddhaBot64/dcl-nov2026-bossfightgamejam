@@ -90,8 +90,8 @@ const EFFECTS: Effect[] = [
   {
     // Short circuits.
     from: VICTORY.meltdownAt,
-    emitUntil: VICTORY.blowAt + 300,
-    until: VICTORY.blowAt + 1_500,
+    emitUntil: VICTORY.calmAt + 600,
+    until: VICTORY.calmAt + 2_000,
     position: Vector3.create(PRINTER_TOP.x, PRINTER_TOP.y - 1, PRINTER_TOP.z),
     rotation: UP,
     system: {

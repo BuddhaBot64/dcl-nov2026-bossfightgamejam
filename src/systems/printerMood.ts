@@ -3,7 +3,7 @@ import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { PRINTER_ENTITY_NAME, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
 import { PRINTER_SCREEN } from '../config/printerScreen'
 import { currentEncounter } from './encounterClient'
-import { meltdownProgress, VICTORY, victoryMs } from './victoryTimeline'
+import { calmMs, meltdownProgress, VICTORY, victoryMs } from './victoryTimeline'
 
 // How the printer looks in each stage (owner 2026-11-29). Stage 1: as modelled.
 // Stage 2: annoyed face, a little shaking. Stage 3: angry face, steam from its
@@ -25,9 +25,13 @@ const PUFF_ON_S = 0.55
 
 const FACES = [undefined, 'assets/images/printer-face-annoyed.png', 'assets/images/printer-face-angry.png']
 
-/** Victory: the shaking grows from Stage 3's to this many times it, and the head spins this often. */
+/** Victory: the shaking grows from Stage 3's to this many times it, then dies down to a tremble. */
 const MELTDOWN_SHAKE = 2.2
-const MELTDOWN_SPINS = 4
+const CALM_FADE_MS = 1100
+const CALM_TREMBLE = 0.12
+/** The head spins faster and faster for this many turns, then runs down over this long (a whole number of turns). */
+const MELTDOWN_SPINS = 3
+const SPIN_DOWN_MS = 2000
 /** The blow throws the printer up (m) for this long, and it comes down broken. */
 const HOP_M = 0.9
 const HOP_MS = 520
@@ -44,12 +48,14 @@ export function printerHeadShake(): Quaternion {
   return headShake
 }
 
-/** Degrees the head has spun in the meltdown, faster and faster (whole turns by the end). */
+/** Degrees the head has spun: faster and faster in the meltdown, then running down (4 more turns). */
 export function meltdownSpin(): number {
   const ms = victoryMs()
   if (ms === undefined || ms < VICTORY.spinAt || ms >= VICTORY.blowAt) return 0
-  const t = (ms - VICTORY.spinAt) / (VICTORY.blowAt - VICTORY.spinAt)
-  return 360 * MELTDOWN_SPINS * t * t
+  const spinUpMs = VICTORY.calmAt - VICTORY.spinAt
+  if (ms < VICTORY.calmAt) return 360 * MELTDOWN_SPINS * ((ms - VICTORY.spinAt) / spinUpMs) ** 2
+  const t = Math.min(1, (ms - VICTORY.calmAt) / SPIN_DOWN_MS)
+  return 360 * ((2 * MELTDOWN_SPINS * SPIN_DOWN_MS) / spinUpMs) * (t - (t * t) / 2)
 }
 
 /** 0 to 1, with one bounce at the end. */
@@ -158,8 +164,10 @@ export function setupPrinterMood(): void {
     }
     settled = false
 
-    const s = meltdown === undefined ? SHAKE[stage - 1] : SHAKE[2]
-    if (!(fighting || meltdown !== undefined) || s.hz === 0) {
+    const calm = calmMs()
+    const dying = meltdown !== undefined || calm !== undefined
+    const s = dying ? SHAKE[2] : SHAKE[stage - 1]
+    if (!(fighting || dying) || s.hz === 0) {
       if (shaking) {
         shaking = false
         headShake = Quaternion.Identity()
@@ -172,7 +180,10 @@ export function setupPrinterMood(): void {
     // Sines at unrelated speeds, so it rattles instead of swaying.
     shaking = true
     const w = clock * s.hz * Math.PI * 2
-    const grow = meltdown === undefined ? 1 : 1 + (MELTDOWN_SHAKE - 1) * meltdown
+    const grow = meltdown !== undefined ? 1 + (MELTDOWN_SHAKE - 1) * meltdown
+      : calm !== undefined ? Math.max(CALM_TREMBLE, MELTDOWN_SHAKE * Math.max(0, 1 - calm / CALM_FADE_MS) ** 2)
+      : 1
+    const shakeHead = s.head * Math.min(1, grow)
     const move = s.move * grow
     const tilt = s.tilt * grow
     const m = Transform.getMutable(body)
@@ -185,6 +196,6 @@ export function setupPrinterMood(): void {
       base.rotation,
       Quaternion.fromEulerDegrees(Math.sin(w * 1.13 + 2) * tilt, Math.sin(w * 0.71) * tilt, Math.sin(w * 0.91 + 4) * tilt)
     )
-    headShake = Quaternion.fromEulerDegrees(Math.sin(w * 1.07) * s.head * 0.5, Math.sin(w * 1.31 + 3) * s.head, Math.sin(w * 0.87 + 1) * s.head * 0.6)
+    headShake = Quaternion.fromEulerDegrees(Math.sin(w * 1.07) * shakeHead * 0.5, Math.sin(w * 1.31 + 3) * shakeHead, Math.sin(w * 0.87 + 1) * shakeHead * 0.6)
   })
 }

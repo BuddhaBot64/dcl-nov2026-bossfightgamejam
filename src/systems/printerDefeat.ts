@@ -16,7 +16,10 @@ const FLICKERS = [
   { at: 480, ms: 70, dark: 0.6 },
   { at: 1400, ms: 130, dark: 0.85 },
   { at: 2100, ms: 120, dark: 0.9 },
-  { at: 2600, ms: 160, dark: 0.95 }
+  { at: 2600, ms: 160, dark: 0.95 },
+  { at: 4100, ms: 220, dark: 0.85 },
+  { at: 4900, ms: 140, dark: 0.6 },
+  { at: 5200, ms: 300, dark: 0.92 }
 ]
 /** The last words: how dark the screen stays behind them, and the flicker as they come and go. */
 const WORDS_DARK = 0.12

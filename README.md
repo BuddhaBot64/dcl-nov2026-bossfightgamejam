@@ -106,6 +106,7 @@ The printer boss, activation panels, ammo piles, cables and other custom props w
 | [office printer](https://freesound.org/people/monotraum/sounds/212038/) | monotraum (Freesound) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Sound: Printer running |
 | [bell ding 1](https://freesound.org/people/5ro4/sounds/611113/) | 5ro4 (Freesound) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Sound: Panel stepped on |
 | [horn_fail_wahwah_1](https://freesound.org/people/TaranP/sounds/362206/) | TaranP (Freesound) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Sound: Failure |
+| [Exploding washing machine](https://freesound.org/people/anderlk/sounds/618489/) | anderlk (Freesound) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Sound: The printer winding down and exploding |
 | [Urban Boss Battle](https://opengameart.org/content/urban-boss-battle) | MintoDog | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Battle music |
 | [Win Jingle](https://opengameart.org/content/win-jingle) | Fupi | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Victory jingle |
 | [Decentraland SDK7](https://github.com/decentraland/js-sdk-toolchain) | Decentraland Foundation | Apache 2.0 | Scene runtime |

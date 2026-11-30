@@ -14,7 +14,7 @@ const PULL_BACK = { from: VICTORY.wordsEndAt + 50, to: VICTORY.wordsEndAt + 2_00
 /** Close on the printer's head; creeps nearer until the blow. */
 const CLOSE_LOOK = Vector3.create(ARENA_CENTER.x, ARENA_Y + 4.4, ARENA_CENTER.z)
 const CLOSE_OFFSET = Vector3.create(0, 5.6, -8)
-const CREEP = { start: 1.15, end: 0.9 }
+const CREEP = { start: 1.15, end: 0.82 }
 /** Wide: over a point this share of the way from the printer to the player, so both are in it. */
 const WIDE_SHARE = 0.45
 /** More for a player north of the printer, who would be behind the memo. */
@@ -29,7 +29,7 @@ function smooth(ms: number, { from, to }: { from: number; to: number }): number 
 /** Shake strength in metres. */
 function shakeAt(ms: number): number {
   const decay = (at: number, size: number, forMs: number) => (ms < at || ms > at + forMs ? 0 : size * (1 - (ms - at) / forMs) ** 2)
-  const rumble = ms > VICTORY.meltdownAt && ms < VICTORY.blowAt ? 0.07 * ((ms - VICTORY.meltdownAt) / (VICTORY.blowAt - VICTORY.meltdownAt)) : 0
+  const rumble = ms > VICTORY.meltdownAt && ms < VICTORY.calmAt ? 0.07 * ((ms - VICTORY.meltdownAt) / (VICTORY.calmAt - VICTORY.meltdownAt)) : decay(VICTORY.calmAt, 0.07, 1_100)
   return rumble + decay(0, 0.3, 400) + decay(VICTORY.blowAt, 0.6, 800)
 }
 

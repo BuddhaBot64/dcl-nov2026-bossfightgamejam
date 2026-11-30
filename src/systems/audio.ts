@@ -5,7 +5,7 @@ import { AttackState, BasketState, TonerBlastState } from '../shared/encounterSc
 import { serverNow } from '../shared/serverHeartbeat'
 import { currentEncounter, isFighting } from './encounterClient'
 import { healthView } from './health'
-import { meltdownProgress, VICTORY, victoryMs } from './victoryTimeline'
+import { calmMs, meltdownProgress, VICTORY, victoryMs } from './victoryTimeline'
 
 // Sound and music (GDD §15). Clips are cut from assets/SFX by tools/build-audio.mjs.
 // Everything plays `global` (no distance falloff): the arena is seen from a
@@ -24,6 +24,10 @@ const HAYWIRE_FAST = 1.15
 const MUSIC_DUCK = 0.5
 /** Zaps follow each other this closely while the electricity runs to the printer. */
 const ZAP_GAP_MS = 600
+/** victory-explosion.ogg: the motor's whine running down, then the blast this far in. */
+const EXPLOSION_LEAD_MS = 2_600
+/** The haywire loop runs down over this long once the shaking does. */
+const HAYWIRE_FADE_MS = 1_000
 /** The haywire loop climbs to this speed, and this much louder, during the victory meltdown. */
 const HAYWIRE_MELTDOWN = 1.7
 const HAYWIRE_MELTDOWN_LEVEL = 1.6
@@ -121,6 +125,7 @@ export function setupAudio(): void {
   const zap = clip('zap.ogg', 0.7, 2)
   const countdown = clip('countdown.ogg', 0.8, 1)
   const hurry = clip('hurry.ogg', 0.5, 1)
+  const explosion = clip('victory-explosion.ogg', 1, 1)
   const victory = clip('victory.ogg', 0.9, 1)
   const failure = clip('failure.ogg', 0.9, 1)
   const oofs = Array.from({ length: OOFS }, (_, n) => clip(`oof-${n + 1}.ogg`, 0.8, 1))
@@ -140,7 +145,7 @@ export function setupAudio(): void {
   let nextZap = 0
   let blowDue = false
   let wordsDue = false
-  let deathDue = false
+  let whineDue = false
   let jingleDue = false
   let lastSeconds = Infinity
   let lastHp = -1
@@ -164,25 +169,26 @@ export function setupAudio(): void {
         console.log(`[CLIENT] sound: ${slam.file}`)
       }
       if (!first && e.phase === 'countdown') play(countdown, level, 1, 0)
-      blowDue = wordsDue = deathDue = jingleDue = !first && e.phase === 'victory'
+      blowDue = wordsDue = whineDue = jingleDue = !first && e.phase === 'victory'
       if (!first && e.phase === 'failure') play(failure, level, 1, 0)
       lastPhase = e.phase
     }
     const wonFor = victoryMs() ?? 0
     const meltdown = meltdownProgress()
+    const calm = calmMs()
+    if (whineDue && wonFor >= VICTORY.blowAt - EXPLOSION_LEAD_MS) {
+      whineDue = false
+      // Too late to be in step with the blow (tab hidden): leave it out.
+      if (wonFor < VICTORY.blowAt - EXPLOSION_LEAD_MS + LATE_MS) play(explosion, level, 1, 0)
+    }
     if (blowDue && wonFor >= VICTORY.blowAt) {
       blowDue = false
       play(slams[2], level, 1, 0)
-      play(tonerBlast, level, 0.8, 0)
       play(paperEject, level, 0.9, 0)
     }
     if (wordsDue && wonFor >= VICTORY.wordsAt) {
       wordsDue = false
       play(ding, level, 0.8, 0)
-    }
-    if (deathDue && wonFor >= VICTORY.wordsEndAt - 400) {
-      deathDue = false
-      play(windDown, level, 1, 0)
     }
     if (jingleDue && wonFor >= VICTORY.partyAt) {
       jingleDue = false
@@ -195,7 +201,10 @@ export function setupAudio(): void {
     fireWalls(inStage && e.stage >= 2 ? level : 0)
     running(inStage ? level : 0)
     if (meltdown !== undefined) haywire(level * HAYWIRE_MELTDOWN_LEVEL, HAYWIRE_FAST + (HAYWIRE_MELTDOWN - HAYWIRE_FAST) * (Math.floor(meltdown * 10) / 10))
-    else haywire(inStage && e.stage >= 2 ? level : 0, e.stage >= 3 ? HAYWIRE_FAST : 1)
+    else if (calm !== undefined && calm < HAYWIRE_FADE_MS) {
+      const left = 1 - Math.floor((calm / HAYWIRE_FADE_MS) * 10) / 10
+      haywire(level * HAYWIRE_MELTDOWN_LEVEL * left, 0.6 + (HAYWIRE_MELTDOWN - 0.6) * left)
+    } else haywire(inStage && e.stage >= 2 ? level : 0, e.stage >= 3 ? HAYWIRE_FAST : 1)
     music(inStage || e.phase === 'activation' ? level * (activating ? MUSIC_DUCK : 1) : 0, MUSIC_PITCH[stageIndex])
 
     // Panels: a ding as one is stepped on, zaps while the electricity runs to the printer.
