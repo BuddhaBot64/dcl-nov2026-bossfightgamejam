@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/thumbnail.jpg" alt="The circular office maze seen from above, with the giant printer boss at its centre" width="800">
+  <img src="docs/images/itch/1-tower-at-dusk.jpg" alt="A round office maze on top of a tower in a city at dusk, with the giant printer boss at its centre" width="800">
 </p>
 
 # Paper Jam Panic
@@ -7,6 +7,8 @@
 **A cooperative boss fight against a malfunctioning office printer, built in Decentraland for the November 2026 Decentraland Game Jam.**
 
 You and your co-workers are dropped into a chaotic open-plan office to face **POSP, Destroyer of Workplaces**. Your only weapon is paper: scavenge it, throw it, and jam the printer before the Involuntary Redundancy countdown runs out. The fight is designed around one player and also supports groups.
+
+**[Play it in Decentraland](https://decentraland.org/jump/?realm=rgl35.dcl.eth)** (World: `rgl35.dcl.eth`)
 
 ## How to play
 
@@ -31,7 +33,7 @@ New here? Read the [workplace safety briefing](docs/TUTORIAL.md).
 | --- | --- |
 | **Stage 1** | Paper Spray and Staple Burst. The floor is still. |
 | **Activation Phase** | Attacks stop. Stand on every lit floor panel at the same time to continue. |
-| **Stage 2** | The floor starts to rotate, three fire walls sweep the arena, and Toner Blast joins in. |
+| **Stage 2** | The floor starts to rotate, three fire walls sweep the arena, and the printer adds Toner Blast to its attacks. |
 | **Activation Phase** | The panels again. Run out of time and the previous stage is replayed. |
 | **Stage 3** | Everything is faster, and the floor reverses direction at random (watch the printer's screen). |
 
@@ -39,22 +41,27 @@ New here? Read the [workplace safety briefing](docs/TUTORIAL.md).
 
 - **Paper Spray:** bursts of red-edged sheets that fly through furniture. Slip between them.
 - **Staple Burst:** staples fired into the air like mortar shells, aimed at every player. Red crosshairs mark where they land, and a hit pins you in place.
-- **Toner Blast:** an expanding wave that knocks you back. Get too close to the printer and it launches you over the maze.
+- **Toner Blast:** an expanding wave that knocks you back. Get too close to the printer, in any stage, and it launches you over the maze.
 - **Fire walls:** 50 damage from your 100 health. They also set the waste baskets alight: throw paper over a burning basket and the hit counts 1.5 times.
 
 ## Screenshots
 
 | | |
 | --- | --- |
-| ![The printer boss towering over wrecked office furniture](docs/images/boss-portrait.jpg) | ![The office in darkness, with electricity running along the cables to the printer](docs/images/blackout.jpg) |
+| ![The angry printer boss blowing steam over wrecked office furniture](docs/images/itch/2-the-boss.png) | ![Four co-workers facing the printer boss](docs/images/itch/3-standoff.png) |
+| ![The Executive Lounge, with a glass floor over the arena and the button that joins the fight](docs/images/itch/4-executive-lounge.png) | ![The office in darkness, with electricity running along the cables to the printer](docs/images/itch/5-blackout.png) |
+
+Staged in the game with camera lighting and stand-in players.
 
 ## Features
 
 - Server-authoritative multiplayer: the server runs the encounter, ammunition, health and attack schedule
-- A rotating office maze with desks, cubicles and a meeting room
+- A rotating office maze with desks, cubicles and a meeting room, on the fifth floor of a tower
+- A low-poly city and dusk sky around the arena
 - An angled top-down arena camera with mouse-aimed throwing
 - An Executive Lounge for joining the fight or spectating from above
 - Sound effects for every attack, hit and panel, and battle music that speeds up with each stage
+- A results screen with your time, throws, knockouts and a rank
 - Victory, failure and a full encounter reset
 
 The [Game Design Document](docs/GDD.md) covers the full design, including ideas that are not in the current build, such as emergency paper drops and post-fight awards.
@@ -85,7 +92,7 @@ npm run start
 
 ## Credits
 
-The printer boss, activation panels, ammo piles, cables and other custom props were made for this project in Blender.
+The printer boss, activation panels, ammo piles, cables, city, sky, Executive Lounge and other custom props were made for this project in Blender. The posters and safety signs were made for it too.
 
 | Asset | Author | Licence | Used for |
 | --- | --- | --- | --- |

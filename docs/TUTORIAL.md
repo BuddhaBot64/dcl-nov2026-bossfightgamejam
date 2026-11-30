@@ -1,6 +1,6 @@
 # Workplace safety briefing
 
-*Draft. Attendance is mandatory.*
+*Attendance is mandatory.*
 
 The printer has gone rogue. It's printing **everything you've said about your boss behind their back.** You have **5 minutes** to jam it before it prints the most incriminating email.
 
