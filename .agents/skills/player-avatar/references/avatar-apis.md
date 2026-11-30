@@ -2,7 +2,7 @@
 
 ## AvatarShape — Full Fields
 
-Create NPC avatars in your scene:
+Create NPC avatars in your scene. On a player entity the same component restyles that player, and fields apply differently: `{baseDir}/references/scene-wearables.md`.
 
 ```typescript
 import { AvatarShape } from '@dcl/sdk/ecs'
@@ -12,7 +12,7 @@ AvatarShape.create(entity, {
 	name: 'NPC Name', // Display name
 	bodyShape: 'urn:decentraland:off-chain:base-avatars:BaseMale', // or BaseFemale
 	wearables: [
-		// Array of wearable URNs
+		// Catalog URNs, or paths of wearable .glb files shipped in the scene
 		'urn:decentraland:off-chain:base-avatars:eyebrows_00',
 		'urn:decentraland:off-chain:base-avatars:mouth_00',
 		'urn:decentraland:off-chain:base-avatars:eyes_00',
@@ -43,7 +43,7 @@ The path is relative to the **project root, exactly as the file sits on disk** �
 
 ### Common Base Wearable URNs
 
-**Required minimums (avatar won't render without face features):**
+**Face features** (without them the avatar shows the default eyes, eyebrows and mouth; list one of each to choose the face):
 
 - `urn:decentraland:off-chain:base-avatars:eyebrows_00` through `eyebrows_07`
 - `urn:decentraland:off-chain:base-avatars:mouth_00` through `mouth_04`
@@ -156,6 +156,12 @@ onLeaveScene((userId) => {
 	console.log('Player left:', userId)
 })
 ```
+
+- **Local player: tracked by position** (SDK 7.34.0+). Each tick the helper tests `Transform.get(engine.PlayerEntity)` against the parcels in `scene.json` (read once through `getSceneInformation().metadataJson`): `onEnterScene` fires each time the player steps onto those parcels, `onLeaveScene` each time they step off, so both fire repeatedly in one session. Nothing fires for the local player until the parcels are read; if the metadata has no parcels or gives no answer within 10 s (logs `[players] getSceneInformation did not answer…`), the helper falls back to the component path below.
+- **`@dcl/sdk@auth-server` builds older than 7.34 keep the old behaviour**: the local player gets `onEnterScene` once at scene start and never `onLeaveScene` (its `AvatarBase` is never removed). The tag carries the position tracking only once it is rebuilt on 7.34.0+, and a `--save-exact` install stays on the build it got: check the installed `node_modules/@dcl/sdk/package.json` version and reinstall from the tag (**authoritative-server** → Setup).
+- **Remote players: tracked by components.** `onEnterScene` fires when an entity gains `PlayerIdentityData` + `AvatarBase`, `onLeaveScene` when its `AvatarBase` is removed.
+- **A teleport out of a nearby scene can leave the local player "inside".** The Explorer writes the player's transform to a scene other than the current one only on frames where it changed and only within about 64 m, so a teleport away may never reach the scene and `onLeaveScene` does not fire. Gate anything that must end on exit (timers, a round) on `getPlayer()` position checks too, not on `onLeaveScene` alone.
+- The `[DEPRECATED]` observables `onEnterSceneObservable`, `onLeaveSceneObservable`, `onPlayerConnectedObservable` and `onPlayerDisconnectedObservable` (`@dcl/sdk/observables`) are fed by this helper, so they also fire for the local player on every walk in and out.
 
 ### Avatar Change Listeners
 

@@ -23,8 +23,8 @@ Both are ordinary React-ECS and run anywhere; the editable contract is a *subset
 | Open a web page | `openExternalUrl` | **scene-runtime** |
 | Clickable objects in 3D space | pointer events | **add-interactivity** |
 | On-screen buttons that fire InputActions (mobile) | `uiInputBinding` on a `UiEntity` + `TouchScreenControls` | `{baseDir}/references/ui-components.md`, **advanced-input** |
-| A custom font (`fontSrc`) on any text | Load **fonts** before writing it: its first rule is an SDK-version check (`fontSrc` needs 7.31.0+ and fails silently below), and it says which clients show the font | **fonts** |
-| Login / nickname entry, chat box, friends list, emote menu, avatar dress-up, loading screen | **Don't build it** — the Explorer already provides each one; build a scene version only if the design needs a different one | `{baseDir}/../create-scene/references/platform-provided.md` |
+| A custom font (`fontSrc`) on any text | Load **fonts** before writing it: its first rule is an SDK-version check (`fontSrc` needs 7.31.0+ and fails silently below), and it says which clients show a `.ttf` and which a Google Fonts family name (the desktop client shows only `.ttf`) | **fonts** |
+| Login / nickname entry, chat box, friends list, emote menu, profile outfit editor, loading screen | **Don't build it** — the Explorer already provides each one; build a scene version only if the design needs a different one. Dressing players in scene outfits is different: a UI that picks a costume and writes it is fine | `{baseDir}/../create-scene/references/platform-provided.md`; scene outfits: **player-avatar** → *Dress the Player* |
 
 ## Choosing the mode
 
@@ -371,6 +371,11 @@ When **Choosing the mode** sends a UI to coded, everything above about elements,
 
 Virtual-screen and version-gate tables, hybrid scenes, module-level state with conditional rendering, and the from-scratch widget patterns: `{baseDir}/references/coded-ui.md`.
 
+## Player-supplied text and texture preloading
+
+- **Text players supply carries markup too.** A display name, team or room title shown in a `Label` (or a `TextShape`) can contain the same tags you use for styling. Strip `<`, `>` and control characters before display, on the server too if names pass through one. When a name hasn't loaded yet, show a neutral placeholder ("Player"), never the wallet address.
+- **Don't keep textures loaded by drawing hidden UI images.** The UI tree is rebuilt every frame, so each hidden image costs script time: 95 hidden 1-pixel images took one scene's idle tick from 4.5 to 7.1 ms (measured 2026-11). Preload with `AssetLoad` instead (**optimize-scene** → Asset Preloading), and preload art that only appears later after the player can move.
+
 ## Gotchas (verified against engine test scenes)
 
 - **`Input` and `Dropdown` are not React controlled components.** `onChange` / `onSubmit` fire with the current value, but the field does not re-read `value` / `selectedIndex` every frame. To clear an `Input`, set `value` to a non-empty sentinel (`' '`) for one frame, then `''`. Trust your scene state, never the rendered field: a controlled `Input` does not follow a programmatic reset (open client issue), and re-writing the same string afterwards fires no `onChange`. `onSubmit` (Enter) commits and clears the field, and the client emits `onSubmit` *then* `onChange`. Removing a focused `Input` inside its own handler is safe. `Dropdown` `onChange` receives the **index**; with `acceptEmpty` the empty entry is index-shifted. Details: `{baseDir}/references/ui-components.md` → Input.
@@ -451,7 +456,7 @@ Run over **every** `.tsx` under `src/ui/` you write or adapt. Each item is a sil
 
 ## Cross-references
 
-- **Custom fonts**: `fontSrc` (a `.ttf` shipped with the scene) on `Label`, `Button`, `Input`, `Dropdown` and `uiText`, always with `font` as the fallback. SDK version, where it renders, editable-UI handling and testing: **fonts**.
+- **Custom fonts**: `fontSrc` (a `.ttf` shipped with the scene, or a Google Fonts family name that the desktop client renders as the fallback) on `Label`, `Button`, `Input`, `Dropdown` and `uiText`, always with `font` as the fallback. SDK version, where it renders, editable-UI handling and testing: **fonts**.
 - **Platform detection**: `getPlatform()` / `isMobile()` from `@dcl/sdk/platform` (wrapped by `usePlatform()` in editable UI). See **advanced-input**.
 - **Localized UI text**: `getPlayerLanguage()` (same module) returns the player's client language as a BCP-47 tag, with `onPlayerLanguageChanged` for mid-session switches. It returns `'en'` until the explorer answers, so read it in a system (the driver), not at module scope. See **advanced-input** > "Player language". SDK **7.30.0+**.
 - **Sending the player to a client panel**: `openExplorerUi` opens the map / backpack / places / events panels, and `openExplorerUiAndWait` (`@dcl/sdk/explorer-ui`) resolves when the player closes it. Requires a user gesture. See **scene-runtime** > "openExplorerUi -- Open Explorer Panels" and "openExplorerUiAndWait -- Wait Until the Panel Closes".

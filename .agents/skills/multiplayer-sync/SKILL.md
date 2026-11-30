@@ -309,9 +309,11 @@ onLeaveScene((userId) => {
 })
 ```
 
-### SDK Observables (low-level)
+Both fire repeatedly, for the local player too: the local player is tracked by position against the scene's parcels (SDK 7.34.0+), so `onEnterScene` fires each time they step onto the parcels and `onLeaveScene` each time they step off; remote players are tracked by their `PlayerIdentityData` / `AvatarBase` components. That makes them usable for zone logic at the scene boundary (start a round on entry, pause it on exit), with one gap: a teleport away from a nearby scene may never fire `onLeaveScene`. An `@dcl/sdk@auth-server` build older than 7.34 still fires `onEnterScene` once for the local player and never `onLeaveScene`; check the installed version before relying on this. Timing details and that gap: **player-avatar** → `references/avatar-apis.md` → Scene Entry/Exit.
 
-The SDK also exposes lower-level observables (`onPlayerClickedObservable`, `onEnterSceneObservable`, `onLeaveSceneObservable`, `onRealmChangedObservable`, `onPlayerExpressionObservable`, `onProfileChangedObservable`) from `@dcl/sdk/observables`. These are the primitives underlying the `onEnterScene`/`onLeaveScene` helpers above.
+### SDK Observables (low-level, `[DEPRECATED]`)
+
+`@dcl/sdk/observables` also exports `onPlayerClickedObservable`, `onEnterSceneObservable`, `onLeaveSceneObservable`, `onPlayerConnectedObservable`, `onPlayerDisconnectedObservable`, `onRealmChangedObservable`, `onPlayerExpressionObservable` and `onProfileChanged`, all `[DEPRECATED]` SDK6 carry-overs. The enter/leave and connected/disconnected ones are fed by the `onEnterScene` / `onLeaveScene` helper above, so they fire for the local player on every walk in and out, not once per session. Use the helper.
 
 ## Remote players' Transforms are scene-relative
 
@@ -323,6 +325,7 @@ Some components that *look* multiplayer are evaluated or stored **per client**, 
 
 - **`Billboard`** (camera-facing) is recomputed in each client, so every player sees it facing their own camera; it needs no `syncEntity`. A `Billboard` with a `targetEntity` faces that entity instead, so all players see it oriented the same way: use it when the orientation must agree (e.g. a sign pointing at a shared object). Details: **advanced-rendering** → *Billboard (Face the Camera)*.
 - **`AvatarNametag`** (the rank/role plate above an avatar, `@dcl/sdk` 7.28.0+) is client-local: writing it on a remote player's entity changes only what the writing client sees, and `syncEntity` cannot relay it (player entities are engine-owned). If every player should see the same plate on everyone, each client must compute and write the whole set itself. It is not rendered on mobile, so never make it the only carrier of information a player needs (**player-avatar** → *Custom Nametag Plates* → Gotchas).
+- **`AvatarShape` on a player entity** (scene wearables: a costume or uniform on a real player) shows only on the client that writes it, and nothing relays it. For everyone to see it, every client writes it on every player from synced state: each client syncs its own choice on an entity of its own (this skill), or an authoritative server validates the choices; both in **player-avatar** → `references/scene-wearables.md` → *Everyone sees it*.
 
 Two ways to make a client-local visual agree across clients:
 

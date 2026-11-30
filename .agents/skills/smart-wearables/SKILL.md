@@ -1,6 +1,6 @@
 ---
 name: smart-wearables
-description: Build a Decentraland smart wearable, a wearable that runs SDK7 code (a portable experience) while equipped. Covers the project layout, the strict `wearable.json` schema behind the Builder's "wearable config file is invalid" error, the 3 MB uncompressed limit and what silently blows it, how the preview differs from the published wearable, what other players see (emote props and bone particles yes; scene entities, ParticleSystem and sound no), multiplayer (no MessageBus or Multiplayer Server; third-party server only), the four `requiredPermissions` gates (USE_FETCH, USE_WEBSOCKET, USE_WEB3_API, OPEN_EXTERNAL_LINK) and the equip-time prompt, wearer-only sound, preloading, and pack/upload. Use when the user wants a smart wearable or a wearable with abilities (jetpack, double jump, pet, glide), or hits Builder errors uploading `smart-wearable.zip`. Do NOT use for plain wearables without code, ordinary scenes (see create-scene), or spawning portable experiences from a scene (see scene-runtime).
+description: Build a Decentraland smart wearable, a wearable that runs SDK7 code (a portable experience) while equipped. Covers the project layout, the strict `wearable.json` schema behind the Builder's "wearable config file is invalid" error, the 3 MB uncompressed limit, how the preview differs from the published wearable, what other players see (emote props and bone particles yes; scene entities, ParticleSystem and sound no), multiplayer (no MessageBus or Multiplayer Server; third-party server only), the four `requiredPermissions` gates (USE_FETCH, USE_WEBSOCKET, USE_WEB3_API, OPEN_EXTERNAL_LINK) and the equip-time prompt, wearer-only sound, preloading, and pack/upload. Use when the user wants a smart wearable or a wearable with abilities (jetpack, double jump, pet, glide), or hits Builder errors uploading `smart-wearable.zip`. Do NOT use for plain wearables, scene wearables (see player-avatar), ordinary scenes (see create-scene), or spawning portable experiences from a scene (see scene-runtime).
 ---
 
 # Smart Wearables
@@ -37,7 +37,7 @@ Scaffold with `npx @dcl/sdk-commands init --project smart-wearable` (the Creator
 | `models/male/*.glb`, `models/female/*.glb` | One GLB per body shape when the shapes differ (they do for any body-hugging wearable). One GLB for both is fine for rigid accessories. |
 | `src/index.ts` | `main()` runs when the player equips the wearable. |
 | `package.json` | Add `"pack": "sdk-commands pack-smart-wearable"` to `scripts` if missing. |
-| `.dclignore` | Same as a scene's. Everything not ignored goes into the zip. |
+| `.dclignore` | Same as a scene's. Everything not ignored goes into the zip, and every wearer downloads it: if the wearable's server lives in the same repository, ignore its folders (source, tests, service files) and list the zip (`unzip -l`) before each upload. |
 
 ## RULE: `wearable.json` must match the Builder schema exactly
 

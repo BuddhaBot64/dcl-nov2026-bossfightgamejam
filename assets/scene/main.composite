@@ -745,7 +745,7 @@
       "data": {
         "0": {
           "json": {
-            "name": "Paper Jam Panic (TEST)",
+            "name": "Paper Jam Panic",
             "description": "The office printer is printing everything you've ever said about your boss. Grab paper, dodge staples and jam it before it prints that email.",
             "thumbnail": "assets/cover-1920x1080.png",
             "ageRating": "A",
@@ -754,14 +754,40 @@
             ],
             "author": "BuddhaBot",
             "email": "",
-            "tags": [],
+            "tags": [
+              ""
+            ],
             "layout": {
               "base": {
-                "x": 1,
-                "y": 1
+                "x": 0,
+                "y": 0
               },
               "parcels": [
                 {
+                  "x": -1,
+                  "y": -1
+                },
+                {
+                  "x": 0,
+                  "y": -1
+                },
+                {
+                  "x": 1,
+                  "y": -1
+                },
+                {
+                  "x": 2,
+                  "y": -1
+                },
+                {
+                  "x": 3,
+                  "y": -1
+                },
+                {
+                  "x": -1,
+                  "y": 0
+                },
+                {
                   "x": 0,
                   "y": 0
                 },
@@ -778,8 +804,8 @@
                   "y": 0
                 },
                 {
-                  "x": 4,
-                  "y": 0
+                  "x": -1,
+                  "y": 1
                 },
                 {
                   "x": 0,
@@ -798,8 +824,8 @@
                   "y": 1
                 },
                 {
-                  "x": 4,
-                  "y": 1
+                  "x": -1,
+                  "y": 2
                 },
                 {
                   "x": 0,
@@ -818,8 +844,8 @@
                   "y": 2
                 },
                 {
-                  "x": 4,
-                  "y": 2
+                  "x": -1,
+                  "y": 3
                 },
                 {
                   "x": 0,
@@ -836,30 +862,6 @@
                 {
                   "x": 3,
                   "y": 3
-                },
-                {
-                  "x": 4,
-                  "y": 3
-                },
-                {
-                  "x": 0,
-                  "y": 4
-                },
-                {
-                  "x": 1,
-                  "y": 4
-                },
-                {
-                  "x": 2,
-                  "y": 4
-                },
-                {
-                  "x": 3,
-                  "y": 4
-                },
-                {
-                  "x": 4,
-                  "y": 4
                 }
               ]
             },
@@ -878,11 +880,8 @@
                     ]
                   },
                   "y": {
-                    "$case": "range",
-                    "value": [
-                      32.29999923706055,
-                      32.29999923706055
-                    ]
+                    "$case": "single",
+                    "value": 32.29999923706055
                   },
                   "z": {
                     "$case": "range",

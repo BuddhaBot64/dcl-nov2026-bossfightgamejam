@@ -1,6 +1,6 @@
 ---
 name: scene-runtime
-description: Cross-cutting runtime APIs for Decentraland SDK7 scenes. Use when the user needs async work (executeTask), HTTP (fetch/signedFetch) or WebSocket, timers, realm/scene metadata, restricted actions (teleportTo / realm change, external URLs, NFT dialog, explorer panels, clipboard), system execution order/priority, or to write scene tests. Do NOT use for UI (see build-ui), multiplayer sync (see multiplayer-sync), avatar/player data (see player-avatar), or polling-based input (see advanced-input).
+description: "Cross-cutting runtime APIs for Decentraland SDK7 scenes. Use when the user needs async work (executeTask), HTTP (fetch/signedFetch) or WebSocket, timers, realm/scene metadata, restricted actions (teleportTo / realm change, external URLs, NFT dialog, explorer panels, clipboard), system execution order/priority or tick rate, or to write scene tests. Do NOT use for UI (see build-ui), multiplayer sync (see multiplayer-sync), avatar/player data (see player-avatar), or polling-based input (see advanced-input)."
 ---
 
 # Scene Runtime APIs
@@ -43,6 +43,19 @@ const { headers } = await getHeaders({ url: "https://your-server.com/api" });
 ```
 
 `signedFetch` returns `{ ok, status, statusText, headers, body }` where `body` is a **string** (call `JSON.parse(response.body)` yourself — there is no `.json()`). The signed identity headers are added automatically; your backend verifies them per ADR-44.
+
+### Your own backend: what to check besides the signature
+
+Verifying the signature proves *who* signed, not *for which scene*. Any scene or smart wearable the player visits can call `getHeaders({ url: 'https://your-server/...' })` (above) with your URL, with no prompt, and send those headers to your server within the time window. So the backend must also check the **signed metadata** (ADR-289). When your own scene builds headers with `getHeaders` for a POST, pass the same `init` (method and body) you will send: without them the headers are signed as a `get` with no body and fail a method check.
+
+- **Scene id, then realm.** The signer is always `decentraland-kernel-scene`, for every scene and wearable on both clients: checking it only rules out non-scene signers. The **scene id** is what binds a request to your scene: accept the scene id of your current deployment. On a World, also pin the realm (`realm.serverName` is the World name). A Genesis City scene is reached through several realms, so a fixed realm allow-list there can lock players out. The scene id changes on every publish: look it up from the content server (cache it, re-check on a mismatch) and accept recent ids for a short grace period so players who haven't reloaded still get in. Don't keep a hand-written list; one forgotten update after a publish locks everyone out. On a World, parcel coordinates prove nothing. The request host is not part of the signed text.
+- **A smart wearable worn inside your realm** signs with that realm too. Decide whether it may act as your scene; if not, tell them apart by the signed scene id.
+- **Body.** The signed text covers the body only through `metadata.hashPayload`, the SHA-256 hex of the UTF-8 body. When `hashPayload` is present **and non-empty**, compare it with `sha256(body)` and refuse a mismatch; otherwise valid headers can be sent with a different body. (The desktop client writes an empty string, not null, when there is no body.) `@dcl/crypto-middleware` does not check it for you. When it is absent, as on every phone request, nothing binds the body: for calls that change state, carry a nonce or single-use ticket in the body, or make the call idempotent.
+- **Time.** Accept seconds of clock skew, not minutes, in both directions: `@dcl/crypto-middleware` only refuses expired timestamps, so also refuse one more than a few seconds in the future. Then remember used signatures for their lifetime so one can't be replayed.
+- **The two clients sign different metadata.** The mobile client (godot-explorer, as of 2026-11) sends no `hashPayload`, and always sends `isGuest: false` and `tld: "org"` (`network` is `"mainnet"` on both clients). So verify `hashPayload` when present rather than requiring it (requiring it refuses every phone player), and don't rely on `isGuest` to tell guests apart on phones.
+- **Roll it out log-only first.** Log what the check *would* refuse across at least one real publish, on desktop and mobile, before enforcing it, with each request's client and which metadata fields it carried.
+
+Once signed in, keep the session's limits per wallet rather than per connection (one wallet can open many sockets), make any ticket you hand out single-use, and send it in the first socket message rather than the URL. Check what your **host** logs, not only your own log lines: request logs can keep each player's IP, approximate location and the full URL. Fail closed: if a secret or setting the backend needs is missing, refuse everyone instead of treating everyone as verified, and keep test-only sign-ins behind `isPreview` in the scene *and* a check on the server.
 
 > **Permission**: a scene needs none — scenes and portable experiences run with every permission granted. Only a **smart wearable** must declare `"USE_FETCH"` for `fetch` (and `"USE_WEBSOCKET"` for sockets) in `requiredPermissions`, or the call fails with `Fetch API: permission denied`; `signedFetch` is gated by no permission (**smart-wearables** → Permissions). `fetch` and `signedFetch` need no prior player interaction.
 
@@ -161,6 +174,8 @@ engine.addSystem(function waitForSceneRevealed() {
 
 `engine.addSystem(fn, priority?, name?)` runs `fn(dt)` every frame. The `priority` parameter controls **when** in the frame it runs relative to other systems.
 
+**Tick rate = render frame rate, for the scene the player stands in.** At 60 FPS its systems run 60 times a second (`dt` ≈ 1/60), with no 30-tick cap. Every other loaded scene, and every portable experience, ticks at the slower rate of its distance partition. So scale every gradual change by `dt`, and measure frame rate with `EngineInfo.frameNumber` over `totalRuntime`, never by counting your own ticks, which reads low in a portable experience and in any scene the player is not standing in (**optimize-scene** → *Low-FPS settings prompt*).
+
 **HIGHER priority number = runs EARLIER in the frame** (systems sort descending), the opposite of Unity/Godot. "Make this run first" means a **large** number; a system with priority `1` runs almost last.
 
 Key numbers:
@@ -261,6 +276,8 @@ pointerEventsSystem.onPointerDown(
 ```
 
 `ExplorerUi` enum values (imported from `@dcl/sdk/ecs`): `EU_SETTINGS` (0), `EU_MAP` (1), `EU_BACKPACK` (2), `EU_CAMERA_REEL` (3), `EU_COMMUNITIES` (4), `EU_PLACES` (5), `EU_EVENTS` (6). The enum is shared between `openExplorerUi` and `ExplorerUiEventsResult` -- no casts needed when comparing. `EU_ITEM_PURCHASE` also exists in the SDK types but the explorer has no purchase flow and answers `REJECTED_FEATURE_DISABLED`; do not use it.
+
+Reusable pattern with `EU_SETTINGS`: detect a low frame rate and offer a button that opens the settings panel, **optimize-scene** → *Low-FPS settings prompt*.
 
 ### openExplorerUiAndWait -- Wait Until the Panel Closes
 
