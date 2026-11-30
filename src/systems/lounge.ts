@@ -3,6 +3,7 @@ import { isStateSyncronized } from '@dcl/sdk/network'
 import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import { ARENA_CENTER, ARENA_SAFE_RADIUS } from '../config/encounterConfig'
+import { ARENA_Y, isOnArenaLevel } from '../shared/arenaHeight'
 import { encounterRoom } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
 import { playButton } from './audio'
@@ -18,7 +19,6 @@ import { currentFloorAngle } from './rotationPrototype'
 // - after the result is shown, everyone in the arena returns to the lounge
 // The server owns the participant list (encounterServer.ts).
 
-const ARENA_MAX_Y = 6
 const DEPLOY_RADIUS = ARENA_SAFE_RADIUS // outside the purple circle, so deploying never sets off a Toner Blast
 
 /** Part of each 120 deg gap that players are spread over, staying clear of the wall paths. */
@@ -32,7 +32,7 @@ function deploySpot(index: number, count: number): Vector3 {
   const inGap = Math.ceil((count - gap) / 3)
   const offset = ((slot + 0.5) / inGap - 0.5) * GAP_SPREAD
   const a = Math.PI / 3 + (gap * Math.PI * 2) / 3 + offset - currentFloorAngle()
-  return Vector3.create(ARENA_CENTER.x + Math.cos(a) * DEPLOY_RADIUS, 0.4, ARENA_CENTER.z + Math.sin(a) * DEPLOY_RADIUS)
+  return Vector3.create(ARENA_CENTER.x + Math.cos(a) * DEPLOY_RADIUS, ARENA_Y + 0.4, ARENA_CENTER.z + Math.sin(a) * DEPLOY_RADIUS)
 }
 
 function loungeSpot(): Vector3 {
@@ -65,7 +65,7 @@ export function setupLounge(): void {
     if (!e) return
     const phase = e.phase
     const player = Transform.getOrNull(engine.PlayerEntity)?.position
-    const inArena = !!player && player.y < ARENA_MAX_Y
+    const inArena = !!player && isOnArenaLevel(player.y)
 
     if (phase !== lastPhase) {
       // Deploy: everyone on the locked list goes in together ('stage' covers a
@@ -74,7 +74,7 @@ export function setupLounge(): void {
       const deploy = lastPhase !== '' && (phase === 'countdown' || (phase === 'stage' && lastPhase === 'joining'))
       if (deploy && index >= 0 && !inArena) {
         console.log(`[CLIENT] deploying as participant ${index + 1}/${e.participants.length}`)
-        void movePlayerTo({ newRelativePosition: deploySpot(index, e.participants.length), cameraTarget: Vector3.create(ARENA_CENTER.x, 1, ARENA_CENTER.z) })
+        void movePlayerTo({ newRelativePosition: deploySpot(index, e.participants.length), cameraTarget: Vector3.create(ARENA_CENTER.x, ARENA_Y + 1, ARENA_CENTER.z) })
       }
       // lastPhase '' = first state seen since the scene (re)loaded: a reload
       // always starts in the lounge, even mid-encounter (owner request

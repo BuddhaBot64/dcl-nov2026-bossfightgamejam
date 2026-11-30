@@ -1,7 +1,8 @@
 import { engine, MainCamera, PointerLock, Transform, VirtualCamera } from '@dcl/sdk/ecs'
 import { Quaternion, Vector3 } from '@dcl/sdk/math'
+import { ARENA_Y, isOnArenaLevel } from '../shared/arenaHeight'
 
-const ARENA_CENTER = Vector3.create(24, 0.6, 24)
+const ARENA_CENTER = Vector3.create(24, ARENA_Y + 0.6, 24)
 /** Extra pull of the camera aim toward the player at the far south edge (owner request). */
 const SOUTH_EXTRA_FOCUS = 0.25
 
@@ -11,7 +12,7 @@ function clampToParcel(value: number): number {
 
 export function setupCameraPrototype(): void {
   const camera = engine.addEntity()
-  const initialPosition = Vector3.create(24, 12.6, 20)
+  const initialPosition = Vector3.create(24, ARENA_Y + 12.6, 20)
   Transform.create(camera, {
     position: initialPosition,
     rotation: Quaternion.fromLookAt(initialPosition, ARENA_CENTER)
@@ -27,7 +28,7 @@ export function setupCameraPrototype(): void {
     const player = Transform.getOrNull(engine.PlayerEntity)
     // Use the angled arena camera only on the arena floor; the lounge above
     // keeps the normal player camera.
-    const inArena = !player || player.position.y < 6
+    const inArena = !player || isOnArenaLevel(player.position.y)
     if (inArena !== arenaCameraActive) {
       arenaCameraActive = inArena
       MainCamera.createOrReplace(engine.CameraEntity, inArena ? { virtualCameraEntity: camera } : {})

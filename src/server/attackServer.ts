@@ -2,6 +2,7 @@ import { engine } from '@dcl/sdk/ecs'
 import { syncEntity } from '@dcl/sdk/network'
 import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { ARENA_CENTER, ATTACK_CONFIG } from '../config/encounterConfig'
+import { isOnArenaLevel } from '../shared/arenaHeight'
 import { currentFloorAngle } from '../shared/arenaFloor'
 import { attackDurationMs, tonerBlastWaveMs } from '../shared/attackPatterns'
 import { ATTACK_SYNC_ID, AttackState, encounterRoom, EncounterState, TONER_BLAST_SYNC_ID, TonerBlastState } from '../shared/encounterSchemas'
@@ -50,9 +51,8 @@ function setupTonerBlast(): void {
   })
 }
 
-/** Arena extent: inside the perimeter wall, below the lounge (matches the participant check). */
+/** Arena extent: inside the perimeter wall, on the arena level (matches the participant check). */
 const ARENA_RADIUS = 23.5
-const ARENA_MAX_Y = 6
 
 /**
  * Staple Burst: the direction of the line from the printer through every player
@@ -69,7 +69,7 @@ function stapleTargets(now: number): number[] {
     const dx = position.x - ARENA_CENTER.x
     const dz = position.z - ARENA_CENTER.z
     const r = Math.hypot(dx, dz)
-    if (r > ARENA_RADIUS || position.y > ARENA_MAX_Y) continue
+    if (r > ARENA_RADIUS || !isOnArenaLevel(position.y)) continue
     const angle = Math.atan2(dz, dx) - currentFloorAngle(at)
     const shared = lines.some((l) => Math.cos(l - angle) > 0 && r * Math.abs(Math.sin(l - angle)) < mergeWithin)
     if (!shared) lines.push(angle)

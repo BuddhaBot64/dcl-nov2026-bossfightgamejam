@@ -20,6 +20,7 @@ import { ARENA_FLOOR_Y } from '../config/arenaLayout'
 import { setupArenaEnvironment } from './arenaEnvironment'
 import { setupBaskets } from './baskets'
 import { setupCableSparks } from './cableSparks'
+import { ARENA_Y, isOnArenaLevel } from '../shared/arenaHeight'
 import { currentFloorAngle, currentFloorSpeed, FIRE_WALL_COUNT, FIRE_WALL_RISE_MS, fireWallAngle, fireWallsWanted } from '../shared/arenaFloor'
 
 export { currentFloorAngle }
@@ -27,6 +28,10 @@ export { currentFloorAngle }
 const CENTER_X = 24
 const CENTER_Z = 24
 const FLOOR_RADIUS = 23
+/** The solid floor reaches under the perimeter wall and is thick, so nobody can slip out at the edge and fall to the street. */
+const PHYSICS_FLOOR_RADIUS = 24
+const PHYSICS_FLOOR_TOP = 0.17
+const PHYSICS_FLOOR_THICKNESS = 1
 const TWO_PI = Math.PI * 2
 const FIRE_WALL_RADIUS = 12 // centre of the 24 m damage box
 /** Row of cartoon flames (blender/fire_wall.py): origin at the arena centre, running along local -x, clip Burn. */
@@ -88,15 +93,15 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
   // Stationary physics floor: rotating a collider makes the avatar stutter.
   const floor = engine.addEntity()
   Transform.create(floor, {
-    position: Vector3.create(CENTER_X, 0.08, CENTER_Z),
-    scale: Vector3.create(FLOOR_RADIUS, 0.18, FLOOR_RADIUS)
+    position: Vector3.create(CENTER_X, ARENA_Y + PHYSICS_FLOOR_TOP - PHYSICS_FLOOR_THICKNESS / 2, CENTER_Z),
+    scale: Vector3.create(PHYSICS_FLOOR_RADIUS, PHYSICS_FLOOR_THICKNESS, PHYSICS_FLOOR_RADIUS)
   })
   MeshCollider.setCylinder(floor, 1, 1)
 
   // Everything that rides on the floor is parented to this pivot, so turning
   // the arena is one Transform write per frame however many props it carries.
   const floorPivot = engine.addEntity()
-  Transform.create(floorPivot, { position: Vector3.create(CENTER_X, 0, CENTER_Z) })
+  Transform.create(floorPivot, { position: Vector3.create(CENTER_X, ARENA_Y, CENTER_Z) })
 
   const checkerSurface = engine.addEntity()
   Transform.create(checkerSurface, {
@@ -178,12 +183,12 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
       // Rising: the flames grow out of the floor, flaring a little past full height on the way.
       // Out: parked far below so no part can show.
       const wallTransform = Transform.getMutable(wall.entity)
-      wallTransform.position = Vector3.create(CENTER_X, wallRise > 0 ? ARENA_FLOOR_Y : -20, CENTER_Z)
+      wallTransform.position = Vector3.create(CENTER_X, wallRise > 0 ? ARENA_Y + ARENA_FLOOR_Y : -20, CENTER_Z)
       wallTransform.scale = Vector3.create(1, Math.max(0.01, wallRise + 0.25 * Math.sin(Math.PI * wallRise * wallRise)), 1)
       wallTransform.rotation = yawFromAngle(angle + Math.PI)
       // The damage trigger stays far below the floor until the wall is fully up.
       const triggerTransform = Transform.getMutable(wall.trigger)
-      triggerTransform.position = Vector3.create(x, wallRise >= 1 ? 1.55 : -20, z)
+      triggerTransform.position = Vector3.create(x, wallRise >= 1 ? ARENA_Y + 1.55 : -20, z)
       triggerTransform.rotation = rotation
     }
 
@@ -211,7 +216,7 @@ export function setupRotationPrototype(onFireWallContact?: () => void): void {
     const dx = player.x - CENTER_X
     const dz = player.z - CENTER_Z
     const radius = Math.hypot(dx, dz)
-    const onFloor = radius > 0.3 && radius < FLOOR_RADIUS - 0.5 && player.y < 2.5
+    const onFloor = radius > 0.3 && radius < FLOOR_RADIUS - 0.5 && isOnArenaLevel(player.y, 2.5)
     if (!onFloor) {
       Physics.removeForceFromPlayer(carryForceSource)
       heldRadius = undefined

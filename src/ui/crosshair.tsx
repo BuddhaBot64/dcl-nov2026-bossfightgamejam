@@ -2,12 +2,12 @@ import { engine, PrimaryPointerInfo, Transform, UiCanvasInformation } from '@dcl
 import { Color4 } from '@dcl/sdk/math'
 import { isMobile } from '@dcl/sdk/platform'
 import ReactEcs, { ReactEcsRenderer, UiEntity } from '@dcl/sdk/react-ecs'
+import { isOnArenaLevel } from '../shared/arenaHeight'
 
 // Crosshair that follows the mouse cursor in the arena. A scene can't replace
 // or hide the system cursor, so this is drawn at its hot spot instead. Nothing
 // here has a pointerFilter, so clicks still reach the world.
 
-const ARENA_MAX_PLAYER_Y = 6
 const ARM_LENGTH = 14
 const ARM_WIDTH = 3
 const GAP = 8 // from the centre to the start of each arm
@@ -45,7 +45,7 @@ const ARMS: { x: number; y: number; w: number; h: number }[] = [
 
 function Crosshair() {
   const player = Transform.getOrNull(engine.PlayerEntity)
-  if (!player || player.position.y >= ARENA_MAX_PLAYER_Y || isMobile()) return null
+  if (!player || !isOnArenaLevel(player.position.y) || isMobile()) return null
   const cursor = PrimaryPointerInfo.getOrNull(engine.RootEntity)?.screenCoordinates
   const canvas = UiCanvasInformation.getOrNull(engine.RootEntity)
   if (!cursor || !canvas || canvas.width <= 0 || canvas.height <= 0) return null

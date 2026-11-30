@@ -15,6 +15,7 @@ import {
 import { isStateSyncronized } from '@dcl/sdk/network'
 import { Color4, Vector3 } from '@dcl/sdk/math'
 import { AMMO_CONFIG, BURNING_CONFIG, PRINTER_ENTITY_NAME, PRINTER_HITBOX } from '../config/encounterConfig'
+import { ARENA_Y, isOnArenaLevel } from '../shared/arenaHeight'
 import { encounterRoom, PlayerAmmo } from '../shared/encounterSchemas'
 import { playPaperHit, playPaperPickup, playPaperThrow } from './audio'
 import { passesBurningBasket } from './baskets'
@@ -30,7 +31,8 @@ import { isLocallyKnockedOut } from './health'
 
 const ARENA_MIN = 0.5
 const ARENA_MAX = 47.5
-const ARENA_MAX_PLAYER_Y = 6
+/** Where throws aimed at the floor land. */
+const AIM_Y = ARENA_Y + 0.1
 const DEBUG_THROWS = false // log misses and aim origin
 const DEBUG_AIM_AT_PRINTER = false // test only: preview tools cannot move the cursor
 
@@ -91,7 +93,7 @@ export function setupThrowing(): void {
   MeshRenderer.setCylinder(reticle, 1, 1)
 
   const shots: Shot[] = []
-  let aim = Vector3.create(24, 0.1, 24)
+  let aim = Vector3.create(24, AIM_Y, 24)
   let lastRootTimestamp = 0
   let lastThrowAt = 0
   let nextThrowId = 1
@@ -126,14 +128,14 @@ export function setupThrowing(): void {
     const screen = pointer?.screenCoordinates
     if (screen && canvas && canvas.width > 0 && canvas.height > 0) {
       const w = ARENA_MAX - ARENA_MIN
-      aim = Vector3.create(clamp(ARENA_MIN + (screen.x / canvas.width) * w), 0.1, clamp(ARENA_MAX - (screen.y / canvas.height) * w))
+      aim = Vector3.create(clamp(ARENA_MIN + (screen.x / canvas.width) * w), AIM_Y, clamp(ARENA_MAX - (screen.y / canvas.height) * w))
     }
     if (camera && ray && ray.y < -0.001) {
-      const d = -camera.position.y / ray.y
-      if (d > 0) aim = Vector3.create(clamp(camera.position.x + ray.x * d), 0.1, clamp(camera.position.z + ray.z * d))
+      const d = (ARENA_Y - camera.position.y) / ray.y
+      if (d > 0) aim = Vector3.create(clamp(camera.position.x + ray.x * d), AIM_Y, clamp(camera.position.z + ray.z * d))
     }
     const player = Transform.getOrNull(engine.PlayerEntity)
-    const inArena = !!player && player.position.y < ARENA_MAX_PLAYER_Y
+    const inArena = !!player && isOnArenaLevel(player.position.y)
     const phase = currentEncounter()?.phase
     const armed = inArena && phase === 'stage' && isFighting() && !isLocallyKnockedOut()
     const r = Transform.getMutable(reticle)
@@ -160,9 +162,9 @@ export function setupThrowing(): void {
       const clicked = cmd.hit?.position
       const printerPos = printer ? Transform.getOrNull(printer)?.position : undefined
       const target = DEBUG_AIM_AT_PRINTER && printerPos
-        ? Vector3.create(printerPos.x, 0.1, printerPos.z)
+        ? Vector3.create(printerPos.x, AIM_Y, printerPos.z)
         : clicked && (cmd.hit?.length ?? 0) > 0
-        ? Vector3.create(clamp(clicked.x), Math.max(0.1, clicked.y), clamp(clicked.z))
+        ? Vector3.create(clamp(clicked.x), Math.max(AIM_Y, clicked.y), clamp(clicked.z))
         : aim
       const flat = Math.hypot(target.x - start.x, target.z - start.z)
       const duration = Math.max(0.25, flat / AMMO_CONFIG.projectileSpeed)

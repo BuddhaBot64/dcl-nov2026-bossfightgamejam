@@ -1,4 +1,5 @@
 import { AudioSource, engine, Entity, Transform } from '@dcl/sdk/ecs'
+import { isOnArenaLevel } from '../shared/arenaHeight'
 import { stapleLine } from '../shared/attackPatterns'
 import { AttackState, BasketState, TonerBlastState } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
@@ -12,7 +13,6 @@ import { healthView } from './health'
 const DIR = 'assets/Audio/'
 /** Level of the fight's sounds for someone in the lounge. */
 const LOUNGE_LEVEL = 0.35
-const ARENA_MAX_PLAYER_Y = 6
 /** A cue more than this late (tab hidden, just loaded) is skipped. */
 const LATE_MS = 400
 /** One track for the whole fight; it speeds up (and rises a little) per stage. PROVISIONAL */
@@ -44,7 +44,7 @@ function clip(file: string, volume: number, voices: number): Clip {
 
 function listenerLevel(): number {
   const p = Transform.getOrNull(engine.PlayerEntity)?.position
-  return p && p.y < ARENA_MAX_PLAYER_Y ? 1 : LOUNGE_LEVEL
+  return p && isOnArenaLevel(p.y) ? 1 : LOUNGE_LEVEL
 }
 
 /** Play a clip on its next voice, with a little pitch variation so repeats don't sound mechanical. */

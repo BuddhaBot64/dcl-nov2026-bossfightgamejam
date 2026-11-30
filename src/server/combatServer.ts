@@ -87,7 +87,7 @@ export function setupCombatServer(): { consumeThrowForHit: (address: string, thr
     if (isKnockedOut(context.from)) return // knocked-out players can't throw
     const now = Date.now()
     const who = key(context.from)
-    if (now - (lastThrowAt.get(who) ?? 0) < AMMO_CONFIG.throwCooldownMs) return
+    if (now - (lastThrowAt.get(who) ?? 0) < AMMO_CONFIG.serverThrowCooldownMs) return
     const ammo = PlayerAmmo.getMutable(ammoEntity(who))
     if (ammo.ammo <= 0) return
     ammo.ammo -= 1

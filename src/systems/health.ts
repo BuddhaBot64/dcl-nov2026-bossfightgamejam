@@ -3,6 +3,7 @@ import { isStateSyncronized } from '@dcl/sdk/network'
 import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import { ARENA_CENTER, HEALTH_CONFIG } from '../config/encounterConfig'
+import { ARENA_Y, isOnArenaLevel } from '../shared/arenaHeight'
 import { encounterRoom, PlayerHealth } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
 import { currentFloorAngle } from './rotationPrototype'
@@ -78,14 +79,13 @@ function respawnSpot(): Vector3 {
   }
   return Vector3.create(
     ARENA_CENTER.x + Math.cos(best) * HEALTH_CONFIG.respawnRadius,
-    0.4,
+    ARENA_Y + 0.4,
     ARENA_CENTER.z + Math.sin(best) * HEALTH_CONFIG.respawnRadius
   )
 }
 
-/** Arena extent: inside the perimeter wall, below the lounge (matches the server's participant check). */
+/** Arena extent: inside the perimeter wall, on the arena level (matches the server's participant check). */
 const ARENA_RADIUS = 23.5
-const ARENA_MAX_Y = 6
 
 type InputLock = 'none' | 'noJump' | 'frozen'
 let inputLock: InputLock = 'none'
@@ -113,7 +113,7 @@ export function setupHealth(): void {
     // No jumping on the arena level (GDD 4.1). Height alone decides it, so it
     // also holds right up against the perimeter wall and before the server has
     // a health record for us.
-    const onArenaLevel = !!p && p.y < ARENA_MAX_Y
+    const onArenaLevel = !!p && isOnArenaLevel(p.y)
 
     const h = myHealth()
     if (!h) {
@@ -139,7 +139,7 @@ export function setupHealth(): void {
     if (lastRespawnCount >= 0 && h.respawnCount !== lastRespawnCount && inArena) {
       const spot = respawnSpot()
       console.log(`[CLIENT] respawning at (${spot.x.toFixed(1)}, ${spot.z.toFixed(1)})`)
-      void movePlayerTo({ newRelativePosition: spot, cameraTarget: Vector3.create(ARENA_CENTER.x, 1, ARENA_CENTER.z) })
+      void movePlayerTo({ newRelativePosition: spot, cameraTarget: Vector3.create(ARENA_CENTER.x, ARENA_Y + 1, ARENA_CENTER.z) })
     }
     lastRespawnCount = h.respawnCount
   })

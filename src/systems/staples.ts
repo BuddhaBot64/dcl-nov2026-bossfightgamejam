@@ -1,6 +1,7 @@
 import { Entity, engine, GltfContainer, Material, MaterialTransparencyMode, MeshRenderer, Transform } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { ARENA_CENTER, ATTACK_CONFIG } from '../config/encounterConfig'
+import { ARENA_Y, isOnArenaLevel } from '../shared/arenaHeight'
 import { currentFloorAngle } from '../shared/arenaFloor'
 import { stapleLine } from '../shared/attackPatterns'
 import { AttackState } from '../shared/encounterSchemas'
@@ -56,7 +57,7 @@ export function setupStaples(): void {
   const cfg = ATTACK_CONFIG.stapleBurst
   // Turns with the floor; staples and crosshairs are placed in its space.
   const root = engine.addEntity()
-  Transform.create(root, { position: Vector3.create(ARENA_CENTER.x, 0, ARENA_CENTER.z) })
+  Transform.create(root, { position: Vector3.create(ARENA_CENTER.x, ARENA_Y, ARENA_CENTER.z) })
 
   const pool: Staple[] = []
   let used = 0 // pool[0..used) belong to the current attack
@@ -95,7 +96,7 @@ export function setupStaples(): void {
 
     const player = Transform.getOrNull(engine.PlayerEntity)?.position
     const health = healthView()
-    if (!player || player.y >= 3 || !health || health.knockedOutMs > 0 || health.invulnerable) return
+    if (!player || !isOnArenaLevel(player.y, 3) || !health || health.knockedOutMs > 0 || health.invulnerable) return
     if (isPinned() || isLaunched()) return // one staple pins; the next ones don't add to it
     const a = s.angle + floorAngle
     const off = Math.hypot(ARENA_CENTER.x + Math.cos(a) * s.r - player.x, ARENA_CENTER.z + Math.sin(a) * s.r - player.z)

@@ -12,6 +12,7 @@ import {
   engine
 } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { ARENA_Y, isOnArenaLevel } from '../shared/arenaHeight'
 import { buildLoungeSigns } from './loungeSigns'
 
 // The Executive Lounge: a walled glass-floored room over the north half of the
@@ -21,8 +22,7 @@ import { buildLoungeSigns } from './loungeSigns'
 // The room reaches over the printer, between the arena and its camera, so it
 // and the people in it are hidden from a player who is down in the arena.
 
-export const LOUNGE_FLOOR_Y = 12
-const ARENA_MAX_Y = 6
+export const LOUNGE_FLOOR_Y = ARENA_Y + 12
 const ROOM_MODEL = 'assets/models/lounge/executive_lounge.glb'
 const STATION_MODEL = 'assets/models/lounge/participation_station.glb'
 /** The room spans x 12-36, z 24-47.5; its model's origin is above the arena's centre. */
@@ -139,7 +139,7 @@ export function buildLounge(): Station {
   let hidden = false
   engine.addSystem(() => {
     const player = Transform.getOrNull(engine.PlayerEntity)?.position
-    const hide = !!player && player.y < ARENA_MAX_Y
+    const hide = !!player && isOnArenaLevel(player.y)
     if (hide === hidden) return
     hidden = hide
     for (const e of shown) VisibilityComponent.createOrReplace(e, { visible: !hide })

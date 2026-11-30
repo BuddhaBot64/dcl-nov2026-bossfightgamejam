@@ -4,6 +4,7 @@ import { AUTH_SERVER_PEER_ID } from '@dcl/sdk/network/message-bus-sync'
 import { ENCOUNTER_CONFIG, jamForHit, PANEL_CLAIM_RADIUS } from '../config/encounterConfig'
 import { ARENA_PANELS } from '../config/arenaLayout'
 import { ARENA_CENTER_X, ARENA_CENTER_Z, distanceToFloorSpot, FloorMotion, floorSettlesAt, reanchorFloor, floorSpeedForStage, FLOOR_ACCELERATION } from '../shared/arenaFloor'
+import { isOnArenaLevel } from '../shared/arenaHeight'
 import { longestTravelMs } from '../shared/cableTiming'
 import { ENCOUNTER_SYNC_ID, encounterRoom, EncounterPhase, EncounterState } from '../shared/encounterSchemas'
 import { anyBasketLit } from './basketServer'
@@ -38,9 +39,8 @@ function safe<T extends unknown[]>(name: string, fn: (...args: T) => void): (...
   }
 }
 
-/** Arena floor extent for counting combatants: inside the perimeter wall, below the lounge. */
+/** Arena floor extent for counting combatants: inside the perimeter wall, on the arena level. */
 const ARENA_RADIUS = 23.5
-const ARENA_MAX_Y = 6
 
 /** When the current participants were deployed (server clock). */
 let deployedAt = 0
@@ -54,7 +54,7 @@ function playersInArena(): { address: string; position: { x: number; y: number; 
   return playerPositions().filter(
     ({ address, position: p }) =>
       isParticipant(address) && !clientWentQuiet(address, deployedAt) &&
-      p.y < ARENA_MAX_Y && Math.hypot(p.x - ARENA_CENTER_X, p.z - ARENA_CENTER_Z) < ARENA_RADIUS
+      isOnArenaLevel(p.y) && Math.hypot(p.x - ARENA_CENTER_X, p.z - ARENA_CENTER_Z) < ARENA_RADIUS
   )
 }
 

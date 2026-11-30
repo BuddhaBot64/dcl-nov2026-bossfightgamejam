@@ -4,6 +4,7 @@ import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import { CLEAR_CELL, CLEAR_ROWS, CLEAR_SIZE } from '../config/clearFloor'
 import { ARENA_CENTER, ATTACK_CONFIG, RING_WALLS, TONER_ZONE_RADIUS } from '../config/encounterConfig'
+import { ARENA_Y, isOnArenaLevel } from '../shared/arenaHeight'
 import { currentFloorAngle, floorToWorld } from '../shared/arenaFloor'
 import { encounterRoom, TonerBlastState } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
@@ -32,7 +33,7 @@ const LANDED_HEIGHT = 0.15
 const LANDED_MS = 80
 /** How far from where they came down to look for clear floor (nobody may be left inside a wall or desk). */
 const CLEAR_SEARCH_M = 3
-const FLOOR_Y = 0.25
+const FLOOR_Y = ARENA_Y + 0.25
 /** Metres flown outward per unit of outward impulse, at launchUp 7.5 (measured in Explorer: 33 -> 16 m). */
 const FLIGHT_PER_IMPULSE = 0.485
 /** Landing areas less player clearance: the corridor between the second and third ring walls, and outside the third. */
@@ -50,7 +51,7 @@ export function placeTonerRing(ring: Entity[], radius: number): void {
   ring.forEach((e, i) => {
     const a = (i / TONER_SEGMENTS) * Math.PI * 2
     const t = Transform.getMutable(e)
-    t.position = Vector3.create(ARENA_CENTER.x + Math.cos(a) * radius, 0.6, ARENA_CENTER.z + Math.sin(a) * radius)
+    t.position = Vector3.create(ARENA_CENTER.x + Math.cos(a) * radius, ARENA_Y + 0.6, ARENA_CENTER.z + Math.sin(a) * radius)
     t.rotation = yawToward(a + Math.PI / 2)
     t.scale = Vector3.create((Math.PI * 2 * radius) / TONER_SEGMENTS + 0.1, 1.1, 0.35)
   })
@@ -126,7 +127,7 @@ function updateFlight(): void {
   if (p) {
     const spot = nearestClearSpot(p.x, p.z, flight.area)
     const off = Math.hypot(spot.x - p.x, spot.z - p.z)
-    if (p.y < 3 && off > CLEAR_CELL) void movePlayerTo({ newRelativePosition: Vector3.create(spot.x, FLOOR_Y + 0.15, spot.z) })
+    if (isOnArenaLevel(p.y, 3) && off > CLEAR_CELL) void movePlayerTo({ newRelativePosition: Vector3.create(spot.x, FLOOR_Y + 0.15, spot.z) })
     const r = (q: Vector3) => Math.hypot(q.x - ARENA_CENTER.x, q.z - ARENA_CENTER.z).toFixed(1)
     console.log(`[CLIENT] toner launch landed after ${elapsed} ms: r ${r(flight.from)} -> ${r(p)}, apex ${flight.apex.toFixed(2)} m, moved ${off.toFixed(2)} m to clear floor`)
   }
@@ -170,7 +171,7 @@ export function setupTonerBlast(): void {
     const player = Transform.getOrNull(engine.PlayerEntity)?.position
     const distance = player ? Math.hypot(player.x - ARENA_CENTER.x, player.z - ARENA_CENTER.z) : Infinity
     const health = healthView()
-    const inside = !!player && player.y < 3 && distance < TONER_ZONE_RADIUS && !isLaunched() &&
+    const inside = !!player && isOnArenaLevel(player.y, 3) && distance < TONER_ZONE_RADIUS && !isLaunched() &&
       !!health && health.knockedOutMs === 0 && !health.invulnerable
 
     if (inside && !blasting && isStateSyncronized() && Date.now() - lastReport >= REPORT_MS) {

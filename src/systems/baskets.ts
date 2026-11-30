@@ -2,6 +2,7 @@ import { Animator, ColliderLayer, engine, Entity, GltfContainer, Transform } fro
 import { Quaternion, Vector3 } from '@dcl/sdk/math'
 import { ARENA_FLOOR_Y } from '../config/arenaLayout'
 import { ARENA_BASKETS } from '../config/basketLayout'
+import { isOnArenaLevel } from '../shared/arenaHeight'
 import { floorToWorld } from '../shared/arenaFloor'
 import { BasketState } from '../shared/encounterSchemas'
 import { serverNow } from '../shared/serverHeartbeat'
@@ -18,8 +19,8 @@ type Clip = (typeof CLIPS)[number]
 const IGNITE_MS = 1_000
 /** Player centre to basket centre when touching: pressed against one measures 0.57-0.60 m in Explorer. */
 const TOUCH_RADIUS = 0.65
-/** Feet height below which a player can be touching it (standing on the rim included). */
-const TOUCH_MAX_Y = ARENA_FLOOR_Y + 0.75
+/** Feet height over ARENA_Y below which a player can be touching it (standing on the rim included). */
+const TOUCH_HEIGHT = ARENA_FLOOR_Y + 0.75
 /** How often touching is reported while it lasts (the server accepts one hit per second). */
 const REPORT_MS = 250
 
@@ -84,7 +85,7 @@ export function setupBaskets(floorPivot: Entity): void {
     }
 
     const p = Transform.getOrNull(engine.PlayerEntity)?.position
-    if (!p || p.y > TOUCH_MAX_Y || Date.now() - lastReport < REPORT_MS) return
+    if (!p || !isOnArenaLevel(p.y, TOUCH_HEIGHT) || Date.now() - lastReport < REPORT_MS) return
     const health = healthView()
     if (!health || health.knockedOutMs > 0 || health.invulnerable) return
     for (let i = 0; i < ARENA_BASKETS.length; i++) {

@@ -10,6 +10,7 @@ import {
 } from '@dcl/sdk/ecs'
 import { Quaternion, Vector3 } from '@dcl/sdk/math'
 import { ARENA_CENTER, HIT_BLINK_CONFIG } from '../config/encounterConfig'
+import { ARENA_Y } from '../shared/arenaHeight'
 import { PlayerHealth } from '../shared/encounterSchemas'
 
 // A player who loses health blinks translucent -> opaque three times. Health is
@@ -23,7 +24,7 @@ const { blinks, translucentMs, opaqueMs } = HIT_BLINK_CONFIG
 const CYCLE_MS = translucentMs + opaqueMs
 /** Covers the arena floor and stays below the lounge. */
 const AREA_SIZE = Vector3.create(48, 7, 48)
-const AREA_CENTER_Y = 2.5
+const AREA_CENTER_Y = ARENA_Y + 2.5
 
 /** See-through stand-in figure, origin at the feet (blender/blink_figure.py; its opacity is set there). */
 const FIGURE_MODEL = 'assets/models/arena/blink_figure.glb'

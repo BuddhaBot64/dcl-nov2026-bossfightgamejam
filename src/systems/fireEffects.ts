@@ -1,6 +1,7 @@
 import { Entity, engine, ParticleSystem, PBParticleSystem_BlendMode, PBParticleSystem_SimulationSpace, Transform } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { ARENA_CENTER, BURNING_CONFIG } from '../config/encounterConfig'
+import { ARENA_Y } from '../shared/arenaHeight'
 import { serverNow } from '../shared/serverHeartbeat'
 import { currentEncounter } from './encounterClient'
 
@@ -52,7 +53,7 @@ export function setupFireEffects(): void {
   trail = emitter(120, 110, 0.5, [0.3, 0.5], [0.2, 0.7], Vector3.create(0.1, 0.1, 0.1))
   // Over the printer body, flames clear of its faces (box is turned with the emitter: x, depth, height).
   printerFire = emitter(220, 170, 1.2, [1.1, 2.0], [1.2, 2.6], Vector3.create(5.2, 4.2, 1.2))
-  Transform.getMutable(printerFire).position = Vector3.create(ARENA_CENTER.x, 3.2, ARENA_CENTER.z)
+  Transform.getMutable(printerFire).position = Vector3.create(ARENA_CENTER.x, ARENA_Y + 3.2, ARENA_CENTER.z)
   engine.addSystem(() => {
     const since = serverNow() - Number(currentEncounter()?.burnedAt ?? 0)
     setActive(printerFire!, since >= 0 && since < BURNING_CONFIG.printerBurnMs)

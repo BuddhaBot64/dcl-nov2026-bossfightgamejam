@@ -5,6 +5,7 @@ import {
 } from '@dcl/sdk/ecs'
 import { Color4, Vector3 } from '@dcl/sdk/math'
 import { ARENA_CENTER, ATTACK_CONFIG, ENCOUNTER_CONFIG, PRINTER_HEAD_ENTITY_NAME, RING_WALLS, tonerLandRadius } from '../config/encounterConfig'
+import { ARENA_Y, isOnArenaLevel } from '../shared/arenaHeight'
 import { floorReversingNow } from '../shared/arenaFloor'
 import { spraySheets } from '../shared/attackPatterns'
 import { AttackState } from '../shared/encounterSchemas'
@@ -90,7 +91,7 @@ export function setupAttacks(): void {
     if (a.kind === 'paperSpray') {
       const p = ATTACK_CONFIG.paperSpray
       for (const { angle, delayMs } of spraySheets(a.seed, a.stage)) {
-        const start = Vector3.create(ARENA_CENTER.x + Math.cos(angle) * PRINTER_FRONT_R, p.projectileY, ARENA_CENTER.z + Math.sin(angle) * PRINTER_FRONT_R)
+        const start = Vector3.create(ARENA_CENTER.x + Math.cos(angle) * PRINTER_FRONT_R, ARENA_Y + p.projectileY, ARENA_CENTER.z + Math.sin(angle) * PRINTER_FRONT_R)
         const entity = paperSheet(start, Vector3.create(0, 0, 0), yawToward(angle))
         spray.push({ entity, angle, launchAt: a.executeAt + delayMs })
       }
@@ -159,7 +160,7 @@ export function setupAttacks(): void {
     const player = Transform.getOrNull(engine.PlayerEntity)?.position
     const px = player ? player.x - ARENA_CENTER.x : 0
     const pz = player ? player.z - ARENA_CENTER.z : 0
-    const onFloor = !!player && player.y < 3
+    const onFloor = !!player && isOnArenaLevel(player.y, 3)
     const vulnerable = (() => {
       const h = healthView()
       return !!h && h.knockedOutMs === 0 && !h.invulnerable
@@ -184,7 +185,7 @@ export function setupAttacks(): void {
         }
         const t = Transform.getMutable(sheet.entity)
         t.scale = Vector3.create(0.45, 0.06, 0.32)
-        t.position = Vector3.create(x, p.projectileY, z)
+        t.position = Vector3.create(x, ARENA_Y + p.projectileY, z)
         return true
       })
     }

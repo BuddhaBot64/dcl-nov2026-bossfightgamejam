@@ -48,6 +48,8 @@ export const AMMO_CONFIG = {
   startingAmmo: 3,
   /** Firing cooldown. GDD §6.3: TBD. PROVISIONAL */
   throwCooldownMs: 400,
+  /** The server accepts throws this close together: messages can arrive bunched up, and a refused throw loses its hit. Owner-approved 2026-11-30. */
+  serverThrowCooldownMs: 300,
   /** A reported hit must match a server-approved throw this recent. */
   throwHitWindowMs: 6_000,
   /** A taken bundle reappears after this long. Owner decision 2026-11-27 (GDD said no respawn). */
