@@ -2,6 +2,7 @@ import { Entity, engine, ParticleSystem, PBParticleSystem, PBParticleSystem_Blen
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { ARENA_CENTER } from '../config/encounterConfig'
 import { ARENA_Y, isOnArenaLevel } from '../shared/arenaHeight'
+import { partyCenter } from './victoryCamera'
 import { VICTORY, victoryMs } from './victoryTimeline'
 
 // Particles of the victory sequence: smoke and sparks while the printer melts
@@ -12,6 +13,8 @@ import { VICTORY, victoryMs } from './victoryTimeline'
 const FIRE_PUFF = { src: 'assets/images/fire-puff.png' }
 const SPARKS = { src: 'assets/images/cable-spark-sheet.png' }
 const UP = Quaternion.fromEulerDegrees(-90, 0, 0)
+/** Up, leaning north: away from the camera, so no page flies into it. */
+const UP_AND_AWAY = Quaternion.fromEulerDegrees(-74, 0, 0)
 const DOWN = Quaternion.fromEulerDegrees(90, 0, 0)
 const WHITE = Color4.White()
 const CLEAR = Color4.create(1, 1, 1, 0)
@@ -20,15 +23,13 @@ const CLEAR = Color4.create(1, 1, 1, 0)
 const PRINTER_TOP = Vector3.create(ARENA_CENTER.x, ARENA_Y + 4, ARENA_CENTER.z)
 /** Just under the lounge floor. */
 const CONFETTI_Y = ARENA_Y + 10.5
-const CONFETTI_SPAN = 26
+const CONFETTI_SPAN = 28
 
 /** Over what the local player's camera shows: between the printer and them. Local visuals, so each player gets their own. */
 function confettiSpot(): Vector3 {
   const p = Transform.getOrNull(engine.PlayerEntity)?.position
-  const share = p && isOnArenaLevel(p.y) ? 0.6 : 0
-  const x = ARENA_CENTER.x + (p ? (p.x - ARENA_CENTER.x) * share : 0)
-  const z = ARENA_CENTER.z + (p ? (p.z - ARENA_CENTER.z) * share : 0)
-  return Vector3.create(x, CONFETTI_Y, z)
+  const c = partyCenter(p && isOnArenaLevel(p.y) ? p : undefined)
+  return Vector3.create(c.x, CONFETTI_Y, c.z)
 }
 
 type Effect = {
@@ -43,7 +44,7 @@ type Effect = {
 
 function confetti(a: Color4, b: Color4, spin: Quaternion): Effect {
   return {
-    from: VICTORY.blowAt + 250,
+    from: VICTORY.partyAt,
     emitUntil: VICTORY.confettiEndsAt,
     until: VICTORY.confettiEndsAt + 5_000,
     position: confettiSpot,
@@ -66,16 +67,16 @@ function confetti(a: Color4, b: Color4, spin: Quaternion): Effect {
 
 const EFFECTS: Effect[] = [
   {
-    // Black smoke.
+    // Black smoke, gone before the last words.
     from: VICTORY.meltdownAt,
-    emitUntil: VICTORY.blowAt + 6_000,
-    until: VICTORY.blowAt + 9_000,
+    emitUntil: VICTORY.blowAt - 300,
+    until: VICTORY.blowAt + 1_500,
     position: PRINTER_TOP,
     rotation: UP,
     system: {
       rate: 45,
       maxParticles: 100,
-      lifetime: 2.2,
+      lifetime: 1.6,
       texture: FIRE_PUFF,
       initialSize: { start: 1.2, end: 2 },
       sizeOverTime: { start: 0.6, end: 2 },
@@ -135,12 +136,12 @@ const EFFECTS: Effect[] = [
   {
     // Every page it ever swallowed.
     from: VICTORY.blowAt,
-    emitUntil: VICTORY.blowAt + 1_800,
-    until: VICTORY.blowAt + 6_000,
+    emitUntil: VICTORY.blowAt + 1_100,
+    until: VICTORY.blowAt + 5_000,
     position: PRINTER_TOP,
-    rotation: UP,
+    rotation: UP_AND_AWAY,
     system: {
-      rate: 110,
+      rate: 180,
       maxParticles: 260,
       lifetime: 3.6,
       initialSize: { start: 0.4, end: 0.7 },
@@ -150,7 +151,7 @@ const EFFECTS: Effect[] = [
       billboard: false,
       rotationOverTime: Quaternion.fromEulerDegrees(170, 60, 110),
       blendMode: PBParticleSystem_BlendMode.PSB_ALPHA,
-      shape: ParticleSystem.Shape.Cone({ angle: 38, radius: 0.8 })
+      shape: ParticleSystem.Shape.Cone({ angle: 30, radius: 0.8 })
     }
   },
   confetti(Color4.create(1, 0.82, 0.1, 1), Color4.create(1, 0.15, 0.5, 1), Quaternion.fromEulerDegrees(150, 40, 90)),

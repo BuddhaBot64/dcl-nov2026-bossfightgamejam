@@ -123,4 +123,4 @@ then, leave the submission alone.
 - Teleport rule 2026-11-30: src/systems/strayPlayers.ts (0.5 s outside, at once near the scene's edge; fighters too, which
   ends a solo fight as abandoned after 3 s). Off the scene the Explorer refuses movePlayerTo. Left: phones, publishing.
 - Owner played a normal round with city, sky and teleport rule 2026-11-30: works as intended.
-- Victory fanfare, parts 1-3 (paper and confetti, re-timing, printer death) 2026-11-30; see TDD "Victory sequence". Next: camera move.
+- Victory fanfare, parts 1-3 (paper and confetti, re-timing, printer death) 2026-11-30; see TDD "Victory sequence". Then camera move, emotes and last words, same day. Left: owner's look and listen, phones, two players.

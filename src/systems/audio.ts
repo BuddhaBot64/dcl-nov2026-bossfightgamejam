@@ -139,6 +139,8 @@ export function setupAudio(): void {
   let lastHeld: number[] = []
   let nextZap = 0
   let blowDue = false
+  let wordsDue = false
+  let deathDue = false
   let jingleDue = false
   let lastSeconds = Infinity
   let lastHp = -1
@@ -162,7 +164,7 @@ export function setupAudio(): void {
         console.log(`[CLIENT] sound: ${slam.file}`)
       }
       if (!first && e.phase === 'countdown') play(countdown, level, 1, 0)
-      blowDue = jingleDue = !first && e.phase === 'victory'
+      blowDue = wordsDue = deathDue = jingleDue = !first && e.phase === 'victory'
       if (!first && e.phase === 'failure') play(failure, level, 1, 0)
       lastPhase = e.phase
     }
@@ -172,10 +174,17 @@ export function setupAudio(): void {
       blowDue = false
       play(slams[2], level, 1, 0)
       play(tonerBlast, level, 0.8, 0)
-      play(windDown, level, 1, 0)
       play(paperEject, level, 0.9, 0)
     }
-    if (jingleDue && wonFor >= VICTORY.jingleAt) {
+    if (wordsDue && wonFor >= VICTORY.wordsAt) {
+      wordsDue = false
+      play(ding, level, 0.8, 0)
+    }
+    if (deathDue && wonFor >= VICTORY.wordsEndAt - 400) {
+      deathDue = false
+      play(windDown, level, 1, 0)
+    }
+    if (jingleDue && wonFor >= VICTORY.partyAt) {
       jingleDue = false
       play(victory, level, 1, 0)
     }

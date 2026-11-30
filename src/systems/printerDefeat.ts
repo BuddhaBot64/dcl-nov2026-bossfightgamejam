@@ -6,7 +6,8 @@ import { VICTORY, victoryMs } from './victoryTimeline'
 
 // The end of Stage 3 (owner 2026-11-29): the printer's screen cracks with the
 // final hit, flickers through the meltdown and goes black at the blow
-// (victoryTimeline.ts) with everything on it (face and result card). It stays dead until the encounter resets. Local visuals only;
+// (victoryTimeline.ts) with everything on it (face and result card). It comes
+// back for its last words, then dies for good. It stays dead until the encounter resets. Local visuals only;
 // the server's resultAt keeps every client in step.
 
 /** Brownouts on the way down: when (ms after the hit), for how long, how dark. */
@@ -17,12 +18,20 @@ const FLICKERS = [
   { at: 2100, ms: 120, dark: 0.9 },
   { at: 2600, ms: 160, dark: 0.95 }
 ]
+/** The last words: how dark the screen stays behind them, and the flicker as they come and go. */
+const WORDS_DARK = 0.12
+const WORDS_FLICKER_MS = 70
+const WORDS_EDGE_MS = 280
 /** Distances out from the screen, in front of the result card and its text (printerScreen.ts). */
 const DARK_OUT = 0.05
 const CRACK_OUT = 0.058
 
 function darkness(ms: number): number {
-  if (ms >= VICTORY.blowAt) return 1
+  if (ms >= VICTORY.blowAt) {
+    if (ms < VICTORY.wordsAt || ms >= VICTORY.wordsEndAt) return 1
+    const edge = Math.min(ms - VICTORY.wordsAt, VICTORY.wordsEndAt - ms)
+    return edge < WORDS_EDGE_MS && Math.floor(edge / WORDS_FLICKER_MS) % 2 === 1 ? 0.9 : WORDS_DARK
+  }
   const flicker = FLICKERS.find((f) => ms >= f.at && ms < f.at + f.ms)
   return flicker ? flicker.dark : 0
 }

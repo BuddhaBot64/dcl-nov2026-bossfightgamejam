@@ -36,7 +36,7 @@ export const ENCOUNTER_CONFIG = {
   /** How long the failure result stays up before the encounter resets. PROVISIONAL */
   resultShowMs: 8_000,
   /** The same for a victory, whose sequence (systems/victoryTimeline.ts) is longer. Owner-approved 2026-11-30. */
-  victoryShowMs: 14_000,
+  victoryShowMs: 15_000,
   /** Minimum gap between one player's accepted hits (server-side guard). */
   hitCooldownMs: 400
 } as const
