@@ -1,7 +1,7 @@
 # The freestanding sign the safety notices hang on: a black rubber foot, a grey post and a grey-rimmed board.
 # Run headless from the project folder:
 #   blender --background --factory-startup --python blender/safety_sign.py
-# Writes blender/safety_sign.blend and assets/models/lounge/safety_sign.glb. Nine stand in the lounge, so keep it light.
+# Writes blender/safety_sign.blend and assets/models/lounge/safety_sign.glb. Nine stand in the lounge (at 75%: SIZE there), so keep it light.
 # Origin at bottom centre. The picture (1.6 x 2.0 m, centre 2.0 m up) is a plane added by src/systems/loungeSigns.ts.
 import math
 import os

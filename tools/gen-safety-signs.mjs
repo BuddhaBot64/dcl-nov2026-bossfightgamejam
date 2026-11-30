@@ -2,9 +2,10 @@
 // and the sheet of them used in the lounge -> assets/images/safety-signs.png.
 //   node tools/gen-safety-signs.mjs            (needs Microsoft Edge; EDGE=path to use another Chromium)
 import { execFileSync } from 'child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import os from 'os'
 import path from 'path'
+import pngjs from 'pngjs'
 import { fileURLToPath, pathToFileURL } from 'url'
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../docs/images/tutorial')
@@ -63,7 +64,7 @@ const SIGNS = [
     speed(172, 95) + speed(234, 270) + speed(262, 440, 3, 40) + sheet(320, 120, 0.95, -14) + sheet(385, 295, 0.95, 12) + sheet(385, 465, 0.95, -8) +
     person([545, 110], [[545, 205], [545, 320]], [[545, 330], [535, 430], [540, 525]], [[550, 330], [580, 425], [570, 525]], [[545, 195], [520, 270], [535, 350]], [[550, 195], [578, 270], [562, 350]]) +
     sheet(680, 165, 0.95, 10) + sheet(690, 395, 0.95, -12),
-    'PAPER SPRAY', 'Furniture won't help.|Use the gaps.'],
+    'PAPER SPRAY', "Furniture won't help.|Use the gaps."],
   ['6-staple-burst', 'CAUTION', cross(110, 535, 0.85) + cross(322, 535, 0.95) + cross(650, 535, 0.95) +
     person([400, 125], [[400, 220], [400, 330]], [[385, 340], [345, 430], [322, 515]], [[415, 340], [480, 415], [460, 500]], [[385, 215], [305, 175], [275, 85]], [[415, 215], [495, 175], [525, 85]]) +
     staple(322, 495, 0.8, 0) + staple(110, 375, 1.05, 0) + staple(650, 225, 1.05, 0) + [110, 650].map((x, i) => [-34, 34].map((d) => `<rect x="${x + d - 5}" y="${(i ? 225 : 375) - 175}" width="10" height="${110}" rx="5" fill="${K}"/>`).join('')).join(''),
@@ -106,7 +107,13 @@ mkdirSync(OUT, { recursive: true })
 function shot(name, w, h, body, dir = OUT) {
   const html = path.join(tmp, `${name}.html`)
   writeFileSync(html, `<!doctype html><meta charset="utf-8"><style>*{margin:0}svg{display:block}body{width:${w}px;height:${h}px;overflow:hidden}</style>${body}`)
-  execFileSync(EDGE, ['--headless', '--disable-gpu', '--hide-scrollbars', '--default-background-color=00000000', `--user-data-dir=${path.join(tmp, 'profile')}`, `--window-size=${w},${h}`, `--screenshot=${path.join(dir, `${name}.png`)}`, pathToFileURL(html).href], { stdio: 'ignore' })
+  execFileSync(EDGE, ['--headless', '--disable-gpu', '--hide-scrollbars', '--default-background-color=00000000', `--user-data-dir=${path.join(tmp, 'profile')}`, `--window-size=${w + 200},${h + 200}`, `--screenshot=${path.join(dir, `${name}.png`)}`, pathToFileURL(html).href], { stdio: 'ignore' })
+  // Edge's page is a little smaller than its window, so it is given room and the picture cut out.
+  const file = path.join(dir, `${name}.png`)
+  const full = pngjs.PNG.sync.read(readFileSync(file))
+  const cut = new pngjs.PNG({ width: w, height: h })
+  pngjs.PNG.bitblt(full, cut, 0, 0, w, h, 0, 0)
+  writeFileSync(file, pngjs.PNG.sync.write(cut))
   console.log('wrote', name)
 }
 for (const s of SIGNS) shot(s[0], W, H, sign(s))

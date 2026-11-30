@@ -1,8 +1,8 @@
 import { ColliderLayer, Entity, GltfContainer, Material, MeshCollider, MeshRenderer, Transform, engine } from '@dcl/sdk/ecs'
 import { Color3, Quaternion, Vector3 } from '@dcl/sdk/math'
 
-// The tutorial: freestanding safety signs (blender/safety_sign.py) on the
-// lounge's glass floor, one picture each from the 3 x 3 sheet drawn by
+// The tutorial: freestanding safety signs (blender/safety_sign.py) about the
+// lounge, one picture each from the 3 x 3 sheet drawn by
 // tools/gen-safety-signs.mjs.
 
 const SIGN_MODEL = 'assets/models/lounge/safety_sign.glb'
@@ -12,18 +12,21 @@ const GRID = 3
 const PICTURE = { width: 1.6, height: 2, centerY: 2, front: 0.034 }
 const BOARD_TOP = 3.04
 
-/** One per picture, in order; yaw 0 faces north, towards players walking in from the elevators. The first stands by
- *  the station, the rest in pairs down both sides, turned in to the aisle. */
+/** Owner 2026-11-30: 25% smaller than modelled. */
+const SIZE = 0.75
+
+/** One per picture, in order; yaw 0 faces north (the spawn), negative turns west, positive east. Owner 2026-11-30:
+ *  1 by the station, 2 and 3 straight in front of the spawn area, the rest scattered about the room. */
 const SPOTS: { x: number; z: number; yaw: number }[] = [
-  { x: 26.5, z: 27.6, yaw: -25 },
-  { x: 28.2, z: 40.2, yaw: -38 },
-  { x: 19.8, z: 40.2, yaw: 38 },
-  { x: 28.2, z: 36.9, yaw: -38 },
-  { x: 19.8, z: 36.9, yaw: 38 },
-  { x: 28.2, z: 33.6, yaw: -38 },
-  { x: 19.8, z: 33.6, yaw: 38 },
-  { x: 28.2, z: 30.3, yaw: -38 },
-  { x: 19.8, z: 30.3, yaw: 38 }
+  { x: 26.5, z: 27.6, yaw: -25 }, // report for duty
+  { x: 25.4, z: 37.2, yaw: -6 }, // grab paper (players look south, so east is on their left)
+  { x: 22.6, z: 37.2, yaw: 6 }, // jam the printer
+  { x: 31.4, z: 39.5, yaw: -62 }, // lit panels: outside the executive office
+  { x: 17.2, z: 43.3, yaw: 80 }, // paper spray: by the bar stools
+  { x: 14.8, z: 39.2, yaw: 62 }, // staple burst: at the end of the bar
+  { x: 17.2, z: 31.1, yaw: 60 }, // toner blast: between the sofas and the window chairs
+  { x: 30.7, z: 32.6, yaw: -65 }, // fire walls: beside the conference table
+  { x: 20.3, z: 26.6, yaw: 25 } // burning bins: at the window
 ]
 
 function pictureUvs(index: number): number[] {
@@ -43,7 +46,8 @@ export function buildLoungeSigns(floorY: number): { models: Entity[]; pictures: 
     const stand = engine.addEntity()
     Transform.create(stand, {
       position: Vector3.create(spot.x, floorY, spot.z),
-      rotation: Quaternion.fromEulerDegrees(0, 180 + spot.yaw, 0) // a plane's picture faces -Z
+      rotation: Quaternion.fromEulerDegrees(0, 180 + spot.yaw, 0), // a plane's picture faces -Z
+      scale: Vector3.create(SIZE, SIZE, SIZE)
     })
     GltfContainer.create(stand, { src: SIGN_MODEL, visibleMeshesCollisionMask: 0, invisibleMeshesCollisionMask: 0 })
     models.push(stand)
