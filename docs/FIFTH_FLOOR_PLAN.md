@@ -10,7 +10,7 @@ in a grid around the outside on a 5 x 5 layout. The owner is not a programmer: e
 `before-fifth-floor`, e441589). Do not edit that folder for this work. Neither branch nor tag is on GitHub.
 
 **Do not publish** without the owner's say-so: this scene still points at `rgl35.dcl.eth`, so publishing
-replaces the live jam entry. If it is published, first remove "(TEST)" from the scene name.
+replaces the live jam entry. The "(TEST)" was removed from its name on 2026-11-30.
 Keep `@dcl/sdk` at its exact version (multiplayer server).
 
 ## Awaiting the owner
