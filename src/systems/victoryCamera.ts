@@ -16,7 +16,7 @@ const CLOSE_LOOK = Vector3.create(ARENA_CENTER.x, ARENA_Y + 4.4, ARENA_CENTER.z)
 const CLOSE_OFFSET = Vector3.create(0, 5.6, -8)
 const CREEP = { start: 1.15, end: 0.82 }
 /** Wide: over a point this share of the way from the printer to the player, so both are in it. */
-const WIDE_SHARE = 0.45
+const WIDE_SHARE = 0.6
 /** More for a player north of the printer, who would be behind the memo. */
 const WIDE_SHARE_NORTH = 0.85
 const WIDE_OFFSET = Vector3.create(0, 16, -10)
