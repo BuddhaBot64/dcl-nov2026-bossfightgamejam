@@ -6,11 +6,18 @@ export interface HudState {
   jamFill1: number
   jamFill2: number
   jamFill3: number
-  stageLabel: string
+  /** 1-3: picks the boss's face on the jam meter. */
+  stage: number
   timerLabel: string
   timerUrgent: boolean
   bannerHidden: boolean
+  /** Small print at the top of the page. */
+  bannerHead: string
   bannerText: string
+  /** Second line; empty = one big line. With panel slots showing, the seconds beside them. */
+  bannerSub: string
+  /** Which line is red. */
+  bannerRed: 'text' | 'sub'
   /** Small banner with just a number in it (the join countdown). */
   bannerCompact: boolean
   /** Activation panel slots under the banner: one per required panel, true = activated. Empty = hidden. */
@@ -20,10 +27,10 @@ export interface HudState {
   healthHidden: boolean
   healthFill: number
   healthLabel: string
+  invulnerable: boolean
   knockedOut: boolean
   ammoHidden: boolean
-  ammoLabel: string
-  ammoEmpty: boolean
+  ammo: number
 }
 
 export const hudState: HudState = {
@@ -31,19 +38,22 @@ export const hudState: HudState = {
   jamFill1: 0,
   jamFill2: 0,
   jamFill3: 0,
-  stageLabel: 'STAGE 1',
+  stage: 1,
   timerLabel: '5:00',
   timerUrgent: false,
   bannerHidden: true,
+  bannerHead: '',
   bannerText: '',
+  bannerSub: '',
+  bannerRed: 'text',
   bannerCompact: false,
   panelSlots: [],
   panelFlash: false,
   healthHidden: true,
   healthFill: 100,
   healthLabel: '100 / 100',
+  invulnerable: false,
   knockedOut: false,
   ammoHidden: true,
-  ammoLabel: '5 / 5',
-  ammoEmpty: false
+  ammo: 0
 }

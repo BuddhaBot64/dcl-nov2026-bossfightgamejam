@@ -94,6 +94,7 @@ The printer boss, activation panels, ammo piles, cables and other custom props w
 | [DUCK UI Component Kit](https://www.npmjs.com/package/@stom66/dcl-ui-component-kit) | stom66 | MIT | HUD and stock UI textures |
 | [Font Awesome Free](https://fontawesome.com) | Fonticons, Inc. | [Icons: CC BY 4.0](https://fontawesome.com/license/free) | Icon texture atlas bundled with DUCK |
 | [game-icons.net](https://game-icons.net) | Lorc, Delapouite and contributors | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), some CC0 ([full credits](assets/fonts/LICENSE-game-icons.md)) | Icon font bundled with DUCK (converted from SVG) |
+| [Archivo Black](https://github.com/Omnibus-Type/ArchivoBlack) | The Archivo Black Project Authors (Omnibus-Type) | [SIL OFL 1.1](assets/fonts/ArchivoBlack-OFL.txt) | HUD lettering |
 | [beep beep](https://freesound.org/people/Kodack/sounds/258193/) | Kodack (Freesound) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Sound: Attack warning |
 | [Explosion (Pas)](https://freesound.org/people/studiomandragore/sounds/401628/) | studiomandragore (Freesound) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Sound: Toner Blast |
 | [Ball_Impact](https://freesound.org/people/Galbenshire/sounds/464574/) | Galbenshire (Freesound) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Sound: Paper hitting the printer |

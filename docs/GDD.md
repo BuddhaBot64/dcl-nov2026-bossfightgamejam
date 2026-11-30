@@ -513,7 +513,7 @@ During an Activation Phase:
 - A lit panel with a player on it glows steady green; stepping off releases it.
 - While panels are lit, electricity keeps running along the cable from the printer to every lit panel, and the panel crackles, so players can find it. This includes panels already held (owner decision, 29 Nov 2026).
 - It stops once every lit panel is occupied. Electricity then runs back from all of them to the printer at the same time (owner decision, 29 Nov 2026).
-- The HUD shows how many lit panels are occupied (for example "1/2 OCCUPIED"), with one slot per required panel.
+- The HUD shows one slot per required panel; a slot turns green and reads "OCCUPIED" while that many panels are held.
 
 The Activation Phase succeeds only when every lit panel is occupied at the same moment, so each player must stand on a different panel (owner decision, 28 Nov 2026). From then it can no longer fail by timeout or by stepping off. The next boss stage begins, with its announcement, only when the last electricity reaches the printer (owner decision, 28 Nov 2026), and the floor speeds back up to its stage speed.
 
@@ -701,9 +701,16 @@ The HUD should be minimal and unobtrusive.
 | Top right    | Involuntary Redundancy countdown      |
 | Bottom right | Paper ammunition        |
 | Bottom right | Player health, directly under the ammunition (the bottom left is covered by the Explorer chat) |
-| Centre       | Announcements and, during Activation Phases, panel slots and the activation countdown |
+| Top centre, under the Jam Meter | Announcements and, during Activation Phases, panel slots and the activation countdown |
 
-The ammunition counter uses a simple numerical format, for example `3 / 5`.
+The HUD is drawn as low-poly office objects in the cover's lettering (30 Nov 2026; mock-ups in `docs/ui-mockup/`):
+
+- Jam Meter: a printer front whose three windows fill with crumpled paper, beside the printer's face for the current stage.
+- Countdown: a pink slip that turns red for the last 30 seconds.
+- Ammunition: paper balls in a tray, one per sheet, and "NO PAPER" when it is empty.
+- Health: a staff badge with the player's own picture.
+- Announcements: a page feeding out of a printer slot, just under the Jam Meter. The boss's name hides while one is showing.
+- Join countdown: a sticky note.
 
 The Jam Meter remains visible throughout the encounter and fills continuously across its three sections. It shows no percentage (owner, 29 Nov 2026).
 

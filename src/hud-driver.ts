@@ -1,5 +1,5 @@
 import { engine } from '@dcl/sdk/ecs'
-import { AMMO_CONFIG, ENCOUNTER_CONFIG, HEALTH_CONFIG } from './config/encounterConfig'
+import { ENCOUNTER_CONFIG, HEALTH_CONFIG } from './config/encounterConfig'
 import { healthView } from './systems/health'
 import { displayedAmmo } from './systems/throwing'
 import { serverNow } from './shared/serverHeartbeat'
@@ -24,6 +24,15 @@ function mmss(ms: number): string {
   return `${m}:${s < 10 ? '0' : ''}${s}`
 }
 
+/** Show the banner page: small print, main line, optional second line. */
+function banner(head: string, text: string, sub = '', red: 'text' | 'sub' = 'sub'): void {
+  hud.bannerHidden = false
+  hud.bannerHead = head
+  hud.bannerText = text
+  hud.bannerSub = sub
+  hud.bannerRed = sub === '' ? 'text' : red
+}
+
 /** How long the "panel activated" flash and the stage-change messages stay up. */
 const PANEL_FLASH_MS = 1_500
 const MESSAGE_MS = 3_000
@@ -43,6 +52,7 @@ export function setupHudDriver(): void {
       hud.bannerHidden = e?.phase !== 'joining'
       if (e?.phase === 'joining') {
         hud.bannerCompact = true
+        hud.bannerHead = 'STARTS IN'
         hud.bannerText = `${Math.max(0, Math.ceil((Number(e.countdownEndsAt) - serverNow()) / 1000))}`
       }
       hud.panelSlots = []
@@ -67,20 +77,18 @@ export function setupHudDriver(): void {
     if (health) {
       hud.healthFill = Math.round((health.hp / HEALTH_CONFIG.maxHealth) * 100)
       hud.knockedOut = health.knockedOutMs > 0
-      hud.healthLabel = health.knockedOutMs > 0
-        ? 'KNOCKED OUT'
-        : `${health.hp} / ${HEALTH_CONFIG.maxHealth}${health.invulnerable ? '  PROTECTED' : ''}`
+      hud.invulnerable = health.invulnerable
+      hud.healthLabel = `${health.hp} / ${HEALTH_CONFIG.maxHealth}`
     }
     const ammo = displayedAmmo()
     hud.ammoHidden = ammo === null || e.phase === 'countdown'
-    hud.ammoEmpty = ammo === 0
-    if (ammo !== null) hud.ammoLabel = ammo > 0 ? `${ammo} / ${AMMO_CONFIG.maxAmmo}` : `0 / ${AMMO_CONFIG.maxAmmo}  NO PAPER`
+    if (ammo !== null) hud.ammo = ammo
     const now = serverNow()
     hud.hudHidden = false
     hud.jamFill1 = fill(e.jam, 0, T1)
     hud.jamFill2 = fill(e.jam, T1, T2)
     hud.jamFill3 = fill(e.jam, T2, 100)
-    hud.stageLabel = e.phase === 'activation' ? 'ACTIVATION' : `STAGE ${e.stage}`
+    hud.stage = e.stage
 
     // Activation panels: slots under the banner, and a short flash when one is pressed.
     if (e.panelsActivated > lastPanelsActivated && e.phase === 'activation') panelFlashUntil = now + PANEL_FLASH_MS
@@ -104,35 +112,28 @@ export function setupHudDriver(): void {
     hud.timerUrgent = urgent
 
     if (health && health.knockedOutMs > 0 && (e.phase === 'stage' || e.phase === 'activation')) {
-      hud.bannerHidden = false
-      hud.bannerText = `KNOCKED OUT - BACK IN ${Math.ceil(health.knockedOutMs / 1000)}`
+      hud.panelSlots = []
+      banner('SICK LEAVE', 'KNOCKED OUT', `BACK IN ${Math.ceil(health.knockedOutMs / 1000)}`, 'text')
     } else if (e.phase === 'countdown') {
-      hud.bannerHidden = false
-      hud.bannerText = `GET READY  ${Math.max(1, Math.ceil((Number(e.countdownEndsAt) - now) / 1000))}`
+      banner('NEW PRINT JOB', 'GET READY', `${Math.max(1, Math.ceil((Number(e.countdownEndsAt) - now) / 1000))}`)
     } else if (e.phase === 'activation') {
-      hud.bannerHidden = false
-      if (Number(e.panelsLitAt) === 0) hud.bannerText = 'PRINTER HALTED - FLOOR STOPPING'
-      else if (Number(e.activationDoneAt) > 0) hud.bannerText = 'POWER SURGE HEADING FOR THE PRINTER'
-      else {
+      if (Number(e.panelsLitAt) === 0) banner('INTERNAL MEMO', 'PRINTER HALTED', 'FLOOR STOPPING')
+      else if (Number(e.activationDoneAt) > 0) {
+        hud.panelSlots = []
+        banner('INTERNAL MEMO', 'POWER SURGE', 'HEADING FOR THE PRINTER', 'text')
+      } else {
         // Every lit panel must be stood on at the same time (owner rule 2026-11-28).
         const secs = Math.max(0, Math.ceil((Number(e.activationEndsAt) - now) / 1000))
-        const one = e.panelsRequired === 1
-        hud.bannerText = one
-          ? `STAND ON THE GLOWING PANEL  ${secs}s`
-          : `ONE PLAYER PER GLOWING PANEL  ${e.panelsActivated}/${e.panelsRequired} OCCUPIED  ${secs}s`
+        banner('INTERNAL MEMO', e.panelsRequired === 1 ? 'STAND ON THE GLOWING PANEL' : 'ONE PLAYER PER GLOWING PANEL', `${secs}s`)
       }
     } else if (e.phase === 'stage' && now - Number(e.activationFailedAt) < MESSAGE_MS) {
-      hud.bannerHidden = false
-      hud.bannerText = 'ACTIVATION FAILED - JAM REVERTED'
+      banner('INTERNAL MEMO', 'ACTIVATION FAILED', 'JAM REVERTED', 'text')
     } else if (e.phase === 'stage' && now - stageStartedAt < MESSAGE_MS && e.stage > 1 && !justFailed) {
-      hud.bannerHidden = false
-      hud.bannerText = `ALL PANELS ACTIVATED - STAGE ${e.stage}`
+      banner('ALL PANELS ACTIVATED', `STAGE ${e.stage}`)
     } else if (e.phase === 'victory') {
-      hud.bannerHidden = false
-      hud.bannerText = 'PAPER JAM: SYSTEM FAILURE - YOU WIN!'
+      banner('PRINT JOB CANCELLED', 'PAPER JAM: SYSTEM FAILURE', 'YOU WIN!')
     } else if (e.phase === 'failure') {
-      hud.bannerHidden = false
-      hud.bannerText = 'INVOLUNTARY REDUNDANCY COMPLETE'
+      banner('MOST INCRIMINATING EMAIL', 'INVOLUNTARY REDUNDANCY', 'COMPLETE')
     } else {
       hud.bannerHidden = true
     }

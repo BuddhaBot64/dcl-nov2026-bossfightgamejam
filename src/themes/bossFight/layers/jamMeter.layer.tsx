@@ -1,18 +1,24 @@
 import { Color4 } from '@dcl/sdk/math'
-import ReactEcs from '@dcl/sdk/react-ecs'
+import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
 
-import { Column, Layer, ProgressBar, Row, Text, ZoneType, getTheme } from '@stom66/dcl-ui-component-kit'
+import { Layer, ZoneType } from '@stom66/dcl-ui-component-kit'
 
 import { hudState } from '../../../ui/hudState'
-import { Aligned } from './aligned'
-import { HUD } from './hudColors'
+import type { HudSpriteName } from '../hudAtlas'
+import { Canvas, Caption, hudScale, PaperBar, Sprite } from './hudParts'
 
 
-const BOSS_NAME = 'POSP, Destroyer of Workplaces'
+const BOSS_NAME = 'POSP, DESTROYER OF WORKPLACES'
+const NAME_COLOR = Color4.fromHexString('#ffd77aff')
+const PLATE = Color4.fromHexString('#1d1a26ff')
+const FACES: HudSpriteName[] = ['head_neutral', 'head_annoyed', 'head_angry']
+/** Left edge and spacing of the three windows in the printer front. */
+const WINDOW_X = 202
+const WINDOW_STEP = 208
 
 
 // MARK: JamMeterLayer
-/** Top-centre boss jam meter: three stage segments and the boss name (no percentage, owner 2026-11-29). */
+/** Top-centre boss jam meter: a printer front whose three windows fill with paper, and the boss's face for the stage. */
 export class JamMeterLayer extends Layer {
 	constructor() {
 		super({
@@ -24,40 +30,28 @@ export class JamMeterLayer extends Layer {
 	}
 
 	protected body() {
-		const theme   = getTheme()
-		const segment = (id: string, value: number, color: Color4) => (
-			<ProgressBar
-				key             = {id}
-				id              = {id}
-				value           = {value}
-				width           = {204}
-				height          = {26}
-				fillColor       = {color}
-				backgroundColor = {HUD.track}
-				borderColor     = {HUD.panelBorder}
-				borderRadius    = {theme.border.radiusSmall}
-			/>
-		)
+		const k    = hudScale(0.92, 0.76)
+		const s    = hudState
+		const face = FACES[Math.max(0, Math.min(2, s.stage - 1))]
 
 		return (
-			<Column
-				width           = {660}
-				padding         = {{ top: 10, right: 12, bottom: 8, left: 12 }}
-				backgroundColor = {theme.colors.body}
-				borderColor     = {HUD.panelBorder}
-				borderWidth     = {theme.border.width}
-				borderRadius    = {theme.border.radiusSmall}
-				spacing         = {4}
-			>
-				<Row justifyContent="space-between" spacing={0}>
-					{segment('jam_seg_1', hudState.jamFill1, HUD.jam1)}
-					{segment('jam_seg_2', hudState.jamFill2, HUD.jam2)}
-					{segment('jam_seg_3', hudState.jamFill3, HUD.jam3)}
-				</Row>
-				<Aligned width={636} align="center">
-					<Text value={BOSS_NAME} fontSize={12} textWrap="nowrap" fontColor={HUD.stage} uiTransform={{ width: 'auto' }} />
-				</Aligned>
-			</Column>
+			<Canvas k={k} width={910} height={170}>
+				<Sprite k={k} name="jambar" left={150} top={2} />
+				<PaperBar k={k} fill="1" left={WINDOW_X} top={43} width={202} height={36} value={s.jamFill1} />
+				<PaperBar k={k} fill="2" left={WINDOW_X + WINDOW_STEP} top={43} width={202} height={36} value={s.jamFill2} />
+				<PaperBar k={k} fill="3" left={WINDOW_X + WINDOW_STEP * 2} top={43} width={202} height={36} value={s.jamFill3} />
+				<Sprite k={k} name={face} left={0} top={0} />
+				{/* The boss's name makes room for banners. */}
+				<UiEntity
+					uiTransform={{
+						display: s.bannerHidden ? 'flex' : 'none', positionType: 'absolute',
+						position: { left: 260 * k, top: 124 * k }, width: 540 * k, height: 34 * k, borderRadius: 8 * k,
+					}}
+					uiBackground={{ color: PLATE }}
+				>
+					<Caption k={k} value={BOSS_NAME} left={0} top={0} width={540} height={34} size={21} color={NAME_COLOR} />
+				</UiEntity>
+			</Canvas>
 		)
 	}
 }
