@@ -5,6 +5,7 @@ import { AttackState, BasketState, TonerBlastState } from '../shared/encounterSc
 import { serverNow } from '../shared/serverHeartbeat'
 import { currentEncounter, isFighting } from './encounterClient'
 import { healthView } from './health'
+import { meltdownProgress, VICTORY, victoryMs } from './victoryTimeline'
 
 // Sound and music (GDD §15). Clips are cut from assets/SFX by tools/build-audio.mjs.
 // Everything plays `global` (no distance falloff): the arena is seen from a
@@ -23,8 +24,9 @@ const HAYWIRE_FAST = 1.15
 const MUSIC_DUCK = 0.5
 /** Zaps follow each other this closely while the electricity runs to the printer. */
 const ZAP_GAP_MS = 600
-/** The victory jingle waits for the printer's last crash. */
-const VICTORY_DELAY_MS = 900
+/** The haywire loop climbs to this speed, and this much louder, during the victory meltdown. */
+const HAYWIRE_MELTDOWN = 1.7
+const HAYWIRE_MELTDOWN_LEVEL = 1.6
 /** Involuntary Redundancy countdown: the beeps play as each of these is reached (seconds left). */
 const HURRY_AT = [30, 20, 10, 6, 4, 2]
 const OOFS = 10
@@ -136,7 +138,8 @@ export function setupAudio(): void {
   let lastLit: number[] = []
   let lastHeld: number[] = []
   let nextZap = 0
-  let victoryAt = 0
+  let blowDue = false
+  let jingleDue = false
   let lastSeconds = Infinity
   let lastHp = -1
   let lastOof = -1
@@ -152,18 +155,29 @@ export function setupAudio(): void {
 
     if (e.phase !== lastPhase) {
       if (lastPhase === 'stage' && (e.phase === 'activation' || e.phase === 'victory')) {
-        play(slams[stageIndex], level, 1, 0)
-        play(windDown, level, 1, 0)
-        console.log(`[CLIENT] sound: ${slams[stageIndex].file}`)
+        // The final hit gets a smaller crash; the printer's own comes with the blow.
+        const slam = slams[e.phase === 'victory' ? 0 : stageIndex]
+        play(slam, level, 1, 0)
+        if (e.phase === 'activation') play(windDown, level, 1, 0)
+        console.log(`[CLIENT] sound: ${slam.file}`)
       }
       if (!first && e.phase === 'countdown') play(countdown, level, 1, 0)
-      if (!first && e.phase === 'victory') victoryAt = now + VICTORY_DELAY_MS
+      blowDue = jingleDue = !first && e.phase === 'victory'
       if (!first && e.phase === 'failure') play(failure, level, 1, 0)
       lastPhase = e.phase
     }
-    if (victoryAt > 0 && now >= victoryAt) {
-      victoryAt = 0
-      if (e.phase === 'victory') play(victory, level, 1, 0)
+    const wonFor = victoryMs() ?? 0
+    const meltdown = meltdownProgress()
+    if (blowDue && wonFor >= VICTORY.blowAt) {
+      blowDue = false
+      play(slams[2], level, 1, 0)
+      play(tonerBlast, level, 0.8, 0)
+      play(windDown, level, 1, 0)
+      play(paperEject, level, 0.9, 0)
+    }
+    if (jingleDue && wonFor >= VICTORY.jingleAt) {
+      jingleDue = false
+      play(victory, level, 1, 0)
     }
 
     // Loops. The activation sound runs until the panels are all held (power surge) or the activation ends.
@@ -171,14 +185,15 @@ export function setupAudio(): void {
     activation(activating ? level : 0)
     fireWalls(inStage && e.stage >= 2 ? level : 0)
     running(inStage ? level : 0)
-    haywire(inStage && e.stage >= 2 ? level : 0, e.stage >= 3 ? HAYWIRE_FAST : 1)
+    if (meltdown !== undefined) haywire(level * HAYWIRE_MELTDOWN_LEVEL, HAYWIRE_FAST + (HAYWIRE_MELTDOWN - HAYWIRE_FAST) * (Math.floor(meltdown * 10) / 10))
+    else haywire(inStage && e.stage >= 2 ? level : 0, e.stage >= 3 ? HAYWIRE_FAST : 1)
     music(inStage || e.phase === 'activation' ? level * (activating ? MUSIC_DUCK : 1) : 0, MUSIC_PITCH[stageIndex])
 
     // Panels: a ding as one is stepped on, zaps while the electricity runs to the printer.
     const held = e.panelsHeldSince.map(Number)
     if (!first && held.some((t, n) => t > 0 && !(lastHeld[n] > 0))) play(ding, level, 1, 0)
     lastHeld = held
-    if (e.phase === 'activation' && now < Number(e.activationDoneAt) && now >= nextZap) {
+    if (((e.phase === 'activation' && now < Number(e.activationDoneAt)) || meltdown !== undefined) && now >= nextZap) {
       nextZap = now + ZAP_GAP_MS
       play(zap, level)
     }

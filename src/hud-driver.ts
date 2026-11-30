@@ -4,6 +4,7 @@ import { healthView } from './systems/health'
 import { displayedAmmo } from './systems/throwing'
 import { serverNow } from './shared/serverHeartbeat'
 import { currentEncounter, isFighting } from './systems/encounterClient'
+import { VICTORY, victoryMs } from './systems/victoryTimeline'
 import { hudState as hud } from './ui/hudState'
 
 // Drives the HUD state (read by the UI Component Kit layers) from the server's
@@ -132,7 +133,9 @@ export function setupHudDriver(): void {
     } else if (e.phase === 'stage' && now - stageStartedAt < MESSAGE_MS && e.stage > 1 && !justFailed) {
       banner('ALL PANELS ACTIVATED', `STAGE ${e.stage}`)
     } else if (e.phase === 'victory') {
-      banner('PRINT JOB CANCELLED', 'PAPER JAM: SYSTEM FAILURE', 'YOU WIN!')
+      // After the printer's death, so it isn't covered.
+      if ((victoryMs() ?? 0) >= VICTORY.memoAt) banner('PRINT JOB CANCELLED', 'PAPER JAM: SYSTEM FAILURE', 'YOU WIN!')
+      else hud.bannerHidden = true
     } else if (e.phase === 'failure') {
       banner('MOST INCRIMINATING EMAIL', 'INVOLUNTARY REDUNDANCY', 'COMPLETE')
     } else {

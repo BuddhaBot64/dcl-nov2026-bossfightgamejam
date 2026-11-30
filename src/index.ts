@@ -16,6 +16,7 @@ import { setupPlayerPositions } from './server/playerPositions'
 import { setupEncounterClient } from './systems/encounterClient'
 import { setupPrinterMood } from './systems/printerMood'
 import { setupPrinterDefeat } from './systems/printerDefeat'
+import { setupVictoryEffects } from './systems/victoryEffects'
 import { setupFireEffects } from './systems/fireEffects'
 import { setupThrowing } from './systems/throwing'
 import { reportDamage, setupHealth } from './systems/health'
@@ -52,6 +53,7 @@ export function main() {
     setupFireEffects()
     setupPrinterMood()
     setupPrinterDefeat()
+    setupVictoryEffects()
     setupHealth()
     setupHitBlink()
     setupAttacks()

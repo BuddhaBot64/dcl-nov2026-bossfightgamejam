@@ -1,7 +1,7 @@
 import { Entity, engine, MainCamera, Material, PlayerIdentityData, Transform } from '@dcl/sdk/ecs'
 import { isStateSyncronized } from '@dcl/sdk/network'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
-import { printerHeadShake } from './printerMood'
+import { meltdownSpin, printerHeadShake } from './printerMood'
 import { PRINTER_ENTITY_NAME, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
 import { PRINTER_SCREEN } from '../config/printerScreen'
 import { arenaPieces } from './arenaEnvironment'
@@ -130,8 +130,6 @@ export function setupEncounterClient(): void {
   const panelLooks: string[] = []
   let head: Entity | null = null
   let printer: Entity | null = null
-  let lastVictoryAt = 0
-  let wasVictory = false
 
   let lastPhase = ''
   let punchedAt = 0
@@ -141,8 +139,6 @@ export function setupEncounterClient(): void {
   engine.addSystem((dt: number) => {
     const e = currentEncounter()
     const now = Date.now()
-    if (e?.phase === 'victory' && !wasVictory) lastVictoryAt = now
-    wasVictory = e?.phase === 'victory'
     // A stage only leads to activation when the jam clears it (the last one leads to victory).
     if (lastPhase === 'stage' && e?.phase === 'activation') punchedAt = now
     lastPhase = e?.phase ?? ''
@@ -199,9 +195,6 @@ export function setupEncounterClient(): void {
     if (head && cam && body) {
       const worldYaw = (Math.atan2(cam.position.x - body.position.x, cam.position.z - body.position.z) * 180) / Math.PI
       const bodyYaw = (2 * Math.atan2(body.rotation.y, body.rotation.w) * 180) / Math.PI
-      // Final malfunction: the head shudders for a moment when the printer jams (GDD §12.2).
-      const jammedFor = e?.phase === 'victory' ? now - lastVictoryAt : Infinity
-      const shake = jammedFor < 2500 ? Math.sin(jammedFor / 25) * 12 * (1 - jammedFor / 2500) : 0
       const bodyTurn = Quaternion.fromEulerDegrees(0, -bodyYaw, 0)
       let facing = Quaternion.multiply(bodyTurn, Quaternion.fromEulerDegrees(0, worldYaw, 0))
 
@@ -220,8 +213,8 @@ export function setupEncounterClient(): void {
       }
       // The spin is about the vertical, so a tilted-back head turns without cutting into the body.
       const punch = punchMotion(now - punchedAt)
-      facing = Quaternion.multiply(Quaternion.fromEulerDegrees(0, punch.spin, 0), facing)
-      facing = Quaternion.multiply(facing, Quaternion.fromEulerDegrees(shake * 0.6, shake + punch.shake, shake * 0.4))
+      facing = Quaternion.multiply(Quaternion.fromEulerDegrees(0, punch.spin + meltdownSpin(), 0), facing)
+      facing = Quaternion.multiply(facing, Quaternion.fromEulerDegrees(0, punch.shake, 0))
 
       const headTransform = Transform.getMutable(head)
       if (headBaseY === null) headBaseY = headTransform.position.y

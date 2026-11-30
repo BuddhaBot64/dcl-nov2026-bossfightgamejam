@@ -4,13 +4,14 @@ import { PlayerStats } from '../shared/encounterSchemas'
 import { accuracy, fastestPossibleMs, knockoutsCapRank, Performance, rankFor, scoreFor } from '../shared/ranking'
 import { hudState as hud } from '../ui/hudState'
 import { currentEncounter, isFighting } from './encounterClient'
+import { VICTORY } from './victoryTimeline'
 
 // The results screen: comes up after the victory/failure banner, follows the
 // player back to the lounge, and goes on a click, after a while, or when the
 // next join window opens.
 
-/** After the result, so the ending and its banner are seen first. */
-const SHOW_AFTER_MS = 3_500
+/** After a failure, so the ending and its banner are seen first (a victory waits for VICTORY.resultsAt). */
+const FAILURE_SHOW_AFTER_MS = 3_500
 const SHOW_FOR_MS = 25_000
 
 const REMARKS = {
@@ -85,15 +86,16 @@ export function setupResults(): void {
     }
     if (!result) return
     const since = now - endedAt
-    if (!shown && since >= SHOW_AFTER_MS) {
+    const showAfter = result.won ? VICTORY.resultsAt : FAILURE_SHOW_AFTER_MS
+    if (!shown && since >= showAfter) {
       shown = true
       fill(result)
     } else if (shown && hud.results === null) {
       result = null // closed by the player
-    } else if (since >= SHOW_AFTER_MS + SHOW_FOR_MS) {
+    } else if (since >= showAfter + SHOW_FOR_MS) {
       result = null
       closeResults()
-    } else if (shown && since < SHOW_AFTER_MS + 4_000) {
+    } else if (shown && since < showAfter + 4_000) {
       fill(result)
     }
   })

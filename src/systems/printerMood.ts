@@ -3,11 +3,13 @@ import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import { PRINTER_ENTITY_NAME, PRINTER_HEAD_ENTITY_NAME } from '../config/encounterConfig'
 import { PRINTER_SCREEN } from '../config/printerScreen'
 import { currentEncounter } from './encounterClient'
+import { meltdownProgress, VICTORY, victoryMs } from './victoryTimeline'
 
 // How the printer looks in each stage (owner 2026-11-29). Stage 1: as modelled.
 // Stage 2: annoyed face, a little shaking. Stage 3: angry face, steam from its
 // head, violent shaking. The face stays through activation and the result; the
-// shaking and steam only run during a stage, like the attacks. Local visuals
+// shaking and steam only run during a stage, like the attacks, and at their
+// worst in the victory meltdown. Local visuals
 // only: nothing here is synced.
 
 type Shake = { move: number; tilt: number; head: number; hz: number }
@@ -23,11 +25,39 @@ const PUFF_ON_S = 0.55
 
 const FACES = [undefined, 'assets/images/printer-face-annoyed.png', 'assets/images/printer-face-angry.png']
 
+/** Victory: the shaking grows from Stage 3's to this many times it, and the head spins this often. */
+const MELTDOWN_SHAKE = 2.2
+const MELTDOWN_SPINS = 4
+/** The blow throws the printer up (m) for this long, and it comes down broken. */
+const HOP_M = 0.9
+const HOP_MS = 520
+const SLUMP_TILT = Quaternion.fromEulerDegrees(4, 0, -7)
+/** The dead head drops with a bounce: nose down, and to one side. */
+const DROOP_MS = 900
+const DROOP_PITCH = 24
+const DROOP_ROLL = 15
+
 let headShake = Quaternion.Identity()
 
 /** Extra head rotation for this frame (applied by the code that turns the head to the camera). */
 export function printerHeadShake(): Quaternion {
   return headShake
+}
+
+/** Degrees the head has spun in the meltdown, faster and faster (whole turns by the end). */
+export function meltdownSpin(): number {
+  const ms = victoryMs()
+  if (ms === undefined || ms < VICTORY.spinAt || ms >= VICTORY.blowAt) return 0
+  const t = (ms - VICTORY.spinAt) / (VICTORY.blowAt - VICTORY.spinAt)
+  return 360 * MELTDOWN_SPINS * t * t
+}
+
+/** 0 to 1, with one bounce at the end. */
+function bounceOut(t: number): number {
+  if (t >= 1) return 1
+  if (t < 0.55) return (t / 0.55) ** 2
+  const u = (t - 0.55) / 0.45
+  return 1 - 1.2 * u * (1 - u)
 }
 
 /** A face over the one in the head model: behind the warning card, in front of the screen. */
@@ -80,6 +110,7 @@ export function setupPrinterMood(): void {
   let shownStage = 0
   let clock = 0
   let shaking = false
+  let settled = false
 
   engine.addSystem((dt: number) => {
     clock += dt
@@ -107,11 +138,28 @@ export function setupPrinterMood(): void {
       })
     }
 
-    const puffing = fighting && stage === 3 && clock % PUFF_PERIOD_S < PUFF_ON_S
+    const meltdown = meltdownProgress()
+    const puffing = meltdown !== undefined || (fighting && stage === 3 && clock % PUFF_PERIOD_S < PUFF_ON_S)
     for (const j of jets) if (ParticleSystem.get(j).active !== puffing) ParticleSystem.getMutable(j).active = puffing
 
-    const s = SHAKE[stage - 1]
-    if (!fighting || s.hz === 0) {
+    // Dead: thrown up by the blow, then down, leaning and hanging its head until the reset.
+    const deadFor = (victoryMs() ?? 0) - VICTORY.blowAt
+    if (deadFor >= 0) {
+      if (settled) return
+      settled = deadFor > HOP_MS + DROOP_MS
+      shaking = true // so the reset puts it back
+      const air = Math.min(1, deadFor / HOP_MS)
+      const m = Transform.getMutable(body)
+      m.position = Vector3.create(base.position.x, base.position.y + HOP_M * 4 * air * (1 - air), base.position.z)
+      m.rotation = Quaternion.multiply(base.rotation, Quaternion.slerp(Quaternion.Identity(), SLUMP_TILT, air))
+      const drop = bounceOut(Math.max(0, deadFor - HOP_MS * 0.6) / DROOP_MS)
+      headShake = Quaternion.fromEulerDegrees(DROOP_PITCH * drop, 0, DROOP_ROLL * drop)
+      return
+    }
+    settled = false
+
+    const s = meltdown === undefined ? SHAKE[stage - 1] : SHAKE[2]
+    if (!(fighting || meltdown !== undefined) || s.hz === 0) {
       if (shaking) {
         shaking = false
         headShake = Quaternion.Identity()
@@ -124,15 +172,18 @@ export function setupPrinterMood(): void {
     // Sines at unrelated speeds, so it rattles instead of swaying.
     shaking = true
     const w = clock * s.hz * Math.PI * 2
+    const grow = meltdown === undefined ? 1 : 1 + (MELTDOWN_SHAKE - 1) * meltdown
+    const move = s.move * grow
+    const tilt = s.tilt * grow
     const m = Transform.getMutable(body)
     m.position = Vector3.create(
-      base.position.x + Math.sin(w) * s.move,
-      base.position.y + Math.abs(Math.sin(w * 0.83)) * s.move * 0.5,
-      base.position.z + Math.sin(w * 1.27 + 1) * s.move
+      base.position.x + Math.sin(w) * move,
+      base.position.y + Math.abs(Math.sin(w * 0.83)) * move * 0.5,
+      base.position.z + Math.sin(w * 1.27 + 1) * move
     )
     m.rotation = Quaternion.multiply(
       base.rotation,
-      Quaternion.fromEulerDegrees(Math.sin(w * 1.13 + 2) * s.tilt, Math.sin(w * 0.71) * s.tilt, Math.sin(w * 0.91 + 4) * s.tilt)
+      Quaternion.fromEulerDegrees(Math.sin(w * 1.13 + 2) * tilt, Math.sin(w * 0.71) * tilt, Math.sin(w * 0.91 + 4) * tilt)
     )
     headShake = Quaternion.fromEulerDegrees(Math.sin(w * 1.07) * s.head * 0.5, Math.sin(w * 1.31 + 3) * s.head, Math.sin(w * 0.87 + 1) * s.head * 0.6)
   })
